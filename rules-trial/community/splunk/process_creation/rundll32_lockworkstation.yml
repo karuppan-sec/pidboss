@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Rundll32 LockWorkStation
+id: fa90f372-f91d-11eb-816c-acde48001122
+status: test
+description: The following analytic detects the execution of the rundll32.exe command with the user32.dll,LockWorkStation parameter, which is used to lock the workstation via command line. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it is an uncommon method to lock a screen and has been observed in CONTI ransomware tooling for defense evasion. If confirmed malicious, this technique could indicate an attempt to evade detection and hinder incident response efforts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/rundll32_lockworkstation.yml
+- https://threadreaderapp.com/thread/1423361119926816776.html
+author: Teoderick Contreras, Splunk
+date: 2021-08-09
+license: Apache-2.0
+tags:
+- attack.t1218.011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \rundll32.exe
+    CommandLine|contains: user32.dll,LockWorkStation
+  condition: selection
+level: medium

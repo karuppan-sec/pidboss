@@ -1,0 +1,21 @@
+id: keys-read-by-dropped-program
+title: Program from a download or temporary folder opened login keys
+# Medium: developers do run freshly built tools from temporary folders.
+level: medium
+tags: [attack.credential-access, attack.t1552.001, attack.t1552.004]
+logsource: {category: file_access, product: windows}
+detection:
+  keys:
+    FileName|re|i: '\\\.ssh\\id_[^\\.]+$|\\\.aws\\credentials$|\\\.azure\\(msal_token_cache|accessTokens)|\\\.kube\\config$|\\\.docker\\config\.json$|\\\.git-credentials$|\\gcloud\\(credentials\.db|application_default_credentials\.json)$'
+  dropped:
+    Image|re|i: '\\(Temp|Downloads|Users\\Public|PerfLogs)\\|^C:\\ProgramData\\[^\\]+$'
+  script_host:
+    Image|re|i: '\\(wscript|cscript|mshta|rundll32|regsvr32)\.exe$'
+  condition: keys and (dropped or script_host)
+tests:
+  match:
+    - {FileName: 'C:\Users\a\.ssh\id_ed25519', Image: 'C:\Users\a\AppData\Local\Temp\7z01\invoice.exe'}
+    - {FileName: 'C:\Users\a\.aws\credentials', Image: 'C:\Windows\System32\wscript.exe'}
+  ignore:
+    - {FileName: 'C:\Users\a\.ssh\id_ed25519', Image: 'C:\Windows\System32\OpenSSH\ssh.exe'}
+    - {FileName: 'C:\Users\a\.ssh\id_ed25519.pub', Image: 'C:\Users\a\Downloads\x.exe'}

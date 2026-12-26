@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: General attempts to access local email store
+id: c3e585d2-f1d0-4789-85a2-cdf7642fdf8b
+status: test
+description: Use this query to find attempts to access files in the local path containing Outlook emails.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Qakbot/General%20attempts%20to%20access%20local%20email%20store.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.collection
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i|all:
+    - (?:^|[^0-9a-z])EmailStorage
+    - (?:^|[^0-9a-z])Outlook(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Abusing settingcontent-ms
+id: 07a17371-bea3-41e5-91d1-99728cd44955
+status: test
+description: |-
+  Sample query that search for .settingcontent-ms that has been downloaded from the web.
+  Through Microsoft Edge, Internet Explorer, Google Chrome, Mozilla Firefox, Microsoft Outlook.
+  For questions @MiladMSFT on Twitter or milad.aslaner@microsoft.com.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Abusing%20settingcontent-ms.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith:
+    - \browser_broker.exe
+    - \chrome.exe
+    - \iexplore.exe
+    - \firefox.exe
+    - \outlook.exe
+    TargetFilename|endswith: .settingcontent-ms
+  condition: selection
+level: medium

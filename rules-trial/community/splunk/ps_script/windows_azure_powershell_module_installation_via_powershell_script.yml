@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Azure PowerShell Module Installation Via PowerShell Script
+id: 344bed10-9a8b-4398-8bf3-ec9114125260
+status: test
+description: |-
+  This analytic detects the installation of Azure AD and cloud management modules via PowerShell Script Block Logging.
+  Tools such as AADInternals, AzureAD, MSOnline, and Az.Resources provide deep access to Azure Active Directory objects, user accounts, service principals, and tenant configurations making them high-value targets for adversaries conducting reconnaissance, privilege escalation, or persistence operations post-compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_azure_powershell_module_installation_via_powershell_script.yml
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1078
+- attack.t1021.007
+- attack.t1136.003
+- attack.t1098
+- attack.t1069.003
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - Install-Module -Name AADInternals
+    - Install-Module -Name Az.Resources
+    - Install-Module -Name AzureAd
+    - Install-Module -Name MSOnline
+    - Install-Module AADInternals
+    - Install-Module Az.Resources
+    - Install-Module AzureAd
+    - Install-Module MSOnline
+  condition: selection
+level: medium

@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Modifying the registry to add a ransom message notification
+id: acd4112f-5271-4680-ab2a-f07952d71888
+status: test
+description: Identify registry modifications that is indicative of a ransom note tied to DEV-0270.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/DEV-0270/Modifying%20the%20registry%20to%20add%20a%20ransom%20message%20notification.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|contains|all:
+    - '"reg"'
+    - '"HKLM\SOFTWARE\Policies\\'
+    - '@'
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+    - /v(?:$|[^0-9a-z])
+    - /t(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])REG_DWORD(?:$|[^0-9a-z])
+    - /d(?:$|[^0-9a-z])
+    - /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RecoveryKeyMessage(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Your drives are Encrypted!
+  condition: selection
+level: medium

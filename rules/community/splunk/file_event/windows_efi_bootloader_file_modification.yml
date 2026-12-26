@@ -1,0 +1,45 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows EFI Bootloader File Modification
+id: 28e1dbcd-9fd2-4de0-a637-f2b30db5dbb9
+status: test
+description: |-
+  Detects where a process writes to critical EFI bootloader files (bootmgfw.efi or bootx64.efi) within the \EFI\Boot\ directory.
+  These files are responsible for initializing the Windows Boot Manager during system startup.
+  Modification or replacement of these files is highly unusual in normal operations and may indicate an attempt to install a bootkit, persist malicious code at the firmware level, or otherwise tamper with the system boot process.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_efi_bootloader_file_modification.yml
+- https://www.bleepingcomputer.com/news/security/new-hybridpetya-ransomware-can-bypass-uefi-secure-boot/
+- https://www.welivesecurity.com/en/eset-research/under-cloak-uefi-secure-boot-introducing-cve-2024-7344/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1542.003
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: ^(?:(?:\\\\\?\\)?(?:[a-z]:|Volume\{[0-9a-f-]+\})|\\Device\\HarddiskVolume\d+)\\EFI\\Boot\\(?:bootmgfw|bootx64)\.efi$
+  filter_media:
+    Image|re|i: (?:\\(?:rufus[^\\]*|SetupHost|MediaCreationTool[^\\]*)|^C:\\Windows\\explorer|^C:\\Program Files\\7-Zip\\7z(?:G|FM))\.exe$
+  filter_windows:
+    Image: C:\Windows\bfsvc.exe
+  condition: selection and not filter_media and not filter_windows
+level: high
+changed:
+  why: The path was found in any folder, so unpacking an image or making a boot stick counted. It now has to be at the top of a drive.
+  was: cb561dabad768105
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    TargetFilename: \\?\Volume{112b78eb-26e7-49e3-9e90-922fd8cfb387}\EFI\Boot\bootmgfw.efi
+  - Image: C:\Windows\System32\cmd.exe
+    TargetFilename: S:\EFI\Boot\bootx64.efi
+  ignore:
+  - Image: C:\Program Files\7-Zip\7zG.exe
+    TargetFilename: D:\iso\ubuntu\EFI\boot\bootx64.efi
+  - Image: C:\Windows\bfsvc.exe
+    TargetFilename: \Device\HarddiskVolume1\EFI\Boot\bootx64.efi
+  - TargetFilename: E:\efi\boot\bootx64.efi
+    Image: C:\Windows\explorer.exe

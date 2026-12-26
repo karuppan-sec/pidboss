@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Network Sniffing Tool Executed
+id: 0c594353-e12d-4867-92f6-2a1b8a1faf5f
+status: test
+description: |-
+  The following analytic detects the execution of common network sniffing tools on Windows systems, including Wireshark, WinPcap, tcpdump, and similar utilities.
+  This activity is significant because attackers use packet capture tools to intercept and analyze network traffic, enabling credential theft, sensitive data harvesting, and reconnaissance of internal network communications.
+  While these tools have legitimate administrative uses, their presence in unexpected environments may indicate an adversary conducting man-in-the-middle attacks or exfiltrating sensitive information traversing the network.
+  If confirmed malicious, this could lead to the exposure of credentials, session tokens, and confidential data, facilitating lateral movement and further compromise of the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_network_sniffing_tool_executed.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1040/T1040.md
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1040/T1040.yaml#L86
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1040/T1040.yaml#L154
+author: Raven Tait, Splunk
+date: 2026-07-30
+license: Apache-2.0
+tags:
+- attack.t1040
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \dumpcap.exe
+    - \netcap.exe
+    - \netmon.exe
+    - \tcpdump.exe
+    - \tshark.exe
+    - \windump.exe
+    - \winpcap.exe
+    - \wireshark.exe
+  condition: selection
+level: medium

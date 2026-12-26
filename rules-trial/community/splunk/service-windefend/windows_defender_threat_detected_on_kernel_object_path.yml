@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Defender Threat Detected on Kernel Object Path
+id: 702631e8-90ce-43db-90fd-cf0228edc8ad
+status: test
+description: |-
+  The following analytic detects a Windows Defender malware detection or remediation event where the scanned path resolves through the NT object manager namespace (\globalroot\).
+  It leverages Windows Defender Operational log EventCodes 1116 and 1117 to identify this activity.
+  In the ShieldBreak exploit, this is how Defender is coerced into hydrating a cloud file placeholder and copying attacker content through a symbolic link chain that ultimately writes into C:\Windows\System32.
+  If confirmed malicious, this activity indicates an attempt to weaponize Windows Defender's own scanning pipeline for local privilege escalation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_defender_threat_detected_on_kernel_object_path.yml
+- https://www.cyderes.com/howler-cell/rogueplanet-windows-zero-day
+- https://www.threatlocker.com/blog/nightmareeclipse-releases-new-poc-shieldbreak-exploits-same-weakness-as-rogueplanet
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-08-17
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1211
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID:
+    - 1116
+    - 1117
+    Path|contains: \globalroot\\
+  condition: selection
+level: high

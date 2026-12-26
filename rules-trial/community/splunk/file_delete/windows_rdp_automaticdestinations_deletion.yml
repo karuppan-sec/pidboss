@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Rdp AutomaticDestinations Deletion
+id: e40a40a1-9fea-4554-abdf-b164422f0627
+status: test
+description: This detection identifies the deletion of files within the AutomaticDestinations folder, located under a user’s AppData\Roaming\Microsoft\Windows\Recent directory. These files are part of the Windows Jump List feature, which records recently accessed files and folders tied to specific applications. Each .automaticDestinations-ms file corresponds to a program (e.g., Explorer, Word, Notepad) and can be valuable for forensic analysis of user activity. Adversaries may target this folder to erase evidence of their actions, such as which documents or directories were accessed during a session. This type of deletion is rarely seen during normal user activity and may indicate deliberate anti-forensic behavior. When correlated with suspicious logon events, RDP usage, or script execution, this activity may represent an attempt to cover tracks after data access, lateral movement, or staging for exfiltration. Detecting removal of these artifacts can highlight post-compromise cleanup efforts and help analysts reconstruct attacker behavior.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_rdp_automaticdestinations_deletion.yml
+- https://medium.com/@bonguides25/how-to-clear-rdp-connections-history-in-windows-cf0ffb67f344
+- https://thelocalh0st.github.io/posts/rdp/
+author: Teoderick Contreras, Splunk
+date: 2025-08-06
+license: Apache-2.0
+tags:
+- attack.t1070.004
+logsource:
+  product: windows
+  category: file_delete
+detection:
+  selection:
+    TargetFilename|contains: \Recent\AutomaticDestinations
+  condition: selection
+level: medium

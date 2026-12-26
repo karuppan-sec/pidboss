@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chrome Enable Extension Loading via Command-Line
+id: da355155-1d23-48f9-bf95-e534ae273ab0
+status: test
+description: |-
+  The following analytic detects instances where Google Chrome is started with the --disable-features=DisableLoadExtensionCommandLineSwitch flag, effectively enabling the loading of extensions via the command line.
+  This may indicate attempts to bypass enterprise extension policies, load unauthorized or malicious extensions, or manipulate browser behavior.
+  Monitoring this activity helps identify potential security policy violations, malware persistence techniques, or other suspicious Chrome modifications.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chrome_enable_extension_loading_via_command_line.yml
+- https://www.gdatasoftware.com/blog/2025/11/38298-learning-about-browser-hijacking
+author: Teoderick Contreras, Splunk
+date: 2026-01-12
+license: Apache-2.0
+tags:
+- attack.t1185
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \Chrome.exe
+    CommandLine|contains|all:
+    - --disable-features
+    - DisableLoadExtensionCommandLineSwitch
+  condition: selection
+level: medium

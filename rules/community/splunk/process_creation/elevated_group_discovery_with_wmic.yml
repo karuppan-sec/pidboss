@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Elevated Group Discovery With Wmic
+id: 3f6bbf22-093e-4cb4-9641-83f47b8444b6
+status: test
+description: The following analytic detects the execution of `wmic.exe` with command-line arguments querying specific elevated domain groups. It leverages Endpoint Detection and Response (EDR) telemetry to identify processes that access the LDAP namespace and search for groups like "Domain Admins" or "Enterprise Admins." This activity is significant as it indicates potential reconnaissance efforts by adversaries to identify high-privilege accounts within Active Directory. If confirmed malicious, this behavior could lead to privilege escalation, allowing attackers to gain elevated access and control over critical network resources.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/elevated_group_discovery_with_wmic.yml
+- https://attack.mitre.org/techniques/T1069/002/
+- https://docs.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/appendix-b--privileged-accounts-and-groups-in-active-directory
+- https://adsecurity.org/?p=3658
+author: Mauricio Velazco, Splunk
+date: 2021-08-26
+license: Apache-2.0
+tags:
+- attack.t1069.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \wmic.exe
+    CommandLine|contains: /NAMESPACE:\\\root\directory\ldap
+  selection_2:
+    CommandLine|contains:
+    - Domain Admins
+    - Enterprise Admins
+    - Schema Admins
+    - Account Operators
+    - Server Operators
+    - Protected Users
+    - Dns Admins
+  condition: selection and selection_2
+level: high

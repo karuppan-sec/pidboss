@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PROD (TM018.1) - DOMAIN - Child Domain promoted within the Forest
+id: ff1bec81-e241-44bf-98ed-c6e37805a2e3
+status: test
+description: New child domain has been promoted within the Forest and should have the Tier Model deployed.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Microsoft%20Active%20Directory%20Tier%20Model/Analytic%20Rules/TM018_DOMAINChildDomainPromotedWithinTheForest.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.t1484.002
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5137
+    '|re|i|all':
+    - '"ObjectClass">crossRef(?:$|[^0-9a-z])'
+    - (?:^|[^0-9a-z])CN=Partitions,CN=Configuration(?:$|[^0-9a-z])
+  condition: selection
+level: high

@@ -1,0 +1,14 @@
+id: split-command-classic
+title: PowerShell command hides command names by splitting them
+level: high
+tags: [attack.stealth, attack.t1027.010, attack.execution, attack.t1059.001]
+logsource: {category: ps_classic_script, product: windows}
+detection:
+  selection:
+    Data|re: '(?:^|[\s;{(=|])[&.]\s*\(\s*[''"][^''"]{1,12}[''"]\s*\+\s*[''"]'
+  condition: selection
+tests:
+  match:
+    - {Data: "$a=1;&('ne'+'w-'+'item') $env:temp"}
+  ignore:
+    - {Data: "& (Join-Path $dir 'run.ps1')"}

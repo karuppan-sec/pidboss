@@ -1,0 +1,45 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Execution of Microsoft MSC File In Suspicious Path
+id: ac30858b-7c25-4f0a-a7fa-bef036e49dc3
+status: test
+description: The following analytic detects when a Microsoft Management Console (MMC) process executes an .msc file in a suspicious path on a Windows system. While .msc files are legitimate components used for system administration, unexpected execution of these files by non-administrative processes or in unusual contexts can indicate malicious activity, such as living-off-the-land attacks, persistence mechanisms, or automated administrative abuse. This detection monitors process creation events, command-line arguments, and parent process relationships to help distinguish normal administrative usage from potential threats. Alerts should be investigated in the context of the process initiating the .msc file, the target system, and any subsequent network or system activity, as routine administrative tasks may also trigger this behavior.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_execution_of_microsoft_msc_file_in_suspicious_path.yml
+- https://www.securonix.com/blog/analyzing-fluxconsole-using-tax-themed-lures-threat-actors-exploit-windows-management-console-to-deliver-backdoor-payloads/
+- https://research.checkpoint.com/2019/microsoft-management-console-mmc-vulnerabilities/
+author: Teoderick Contreras, Splunk
+date: 2021-07-29
+license: Apache-2.0
+tags:
+- attack.t1218.014
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \mmc.exe
+    CommandLine|contains: .msc
+  selection_2:
+    CommandLine|contains:
+    - \PerfLogs\\
+    - \programdata\\
+    - Recycle.bin
+    - \Download
+    - \temp\\
+    - \Users\Administrator\Music\\
+    - \Users\Default\\
+    - \Users\Public\\
+    - :\Windows\Prefetch\\
+    - :\Windows\Cursors\\
+    - :\Windows\INF\\
+    - :\Windows\debug\\
+    - :\Windows\fonts\\
+    - :\Windows\Media\\
+    - :\Windows\repair\\
+    - :\Windows\servicing\\
+  filter:
+    CommandLine|contains:
+    - C:\Windows\System32\eventvwr.msc
+    - C:\Windows\System32\certmgr.msc
+  condition: selection and selection_2 and not filter
+level: medium

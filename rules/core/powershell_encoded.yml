@@ -1,0 +1,20 @@
+id: powershell-encoded
+title: PowerShell started with an encoded command
+# Medium: some management tools do this legitimately.
+level: medium
+tags: [attack.execution, attack.t1059.001, attack.t1027]
+logsource: {category: process_creation, product: windows}
+detection:
+  powershell:
+    Image|endswith: ['\powershell.exe', '\pwsh.exe']
+  encoded:
+    # -e, -ec and every abbreviation of -EncodedCommand, then base64.
+    CommandLine|re|i: '\s[-/–—―]e(c|n[a-z]*)?\s+["'']?[a-z0-9+/=]{20,}'
+  condition: powershell and encoded
+tests:
+  match:
+    - {Image: 'C:\W\powershell.exe', CommandLine: 'powershell -nop -enc VwByAGkAdABlAC0ASABvAHMAdAAgAHQAZQBzAHQA'}
+    - {Image: 'C:\W\pwsh.exe', CommandLine: 'pwsh /EncodedCommand "VwByAGkAdABlAC0ASABvAHMAdAAgAHQAZQBzAHQA"'}
+  ignore:
+    - {Image: 'C:\W\powershell.exe', CommandLine: 'powershell -ExecutionPolicy Bypass -File C:\scripts\backup.ps1'}
+    - {Image: 'C:\W\powershell.exe', CommandLine: 'powershell -c "gc a.txt -Encoding utf8"'}

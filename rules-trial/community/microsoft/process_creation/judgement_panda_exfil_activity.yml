@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Judgement Panda exfil activity
+id: ae8a5c5d-4cfb-4a59-9adb-eb6c6c219620
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/SigmaHQ/sigma/blob/master/rules-emerging-threats/2019/TA/APT31/proc_creation_win_apt_apt31_judgement_panda.yml
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Judgement%20Panda%20exfil%20activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - CommandLine|contains:
+    - '\ldifde.exe -f -n '
+    - '\7za.exe a 1.7z '
+  - CommandLine|endswith: ' eprod.ldf'
+  - CommandLine|re|i:
+    - \\aaaa\\procdump64\.exe(?:$|[^0-9a-z])
+    - \\aaaa\\netsess\.exe(?:$|[^0-9a-z])
+    - \\aaaa\\7za\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])copy \.\\1\.7z \\
+    - (?:^|[^0-9a-z])copy \\client\\c\$\\aaaa\\
+  - Image: C:\Users\Public\7za.exe
+  condition: selection
+level: medium

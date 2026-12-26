@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Fsutil Zeroing File
+id: 4e5e024e-fabb-11eb-8b8f-acde48001122
+status: test
+description: The following analytic detects the execution of the 'fsutil' command with the 'setzerodata' parameter, which zeros out a target file. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because it is a technique used by ransomware, such as LockBit, to evade detection by erasing its malware path after encrypting the host. If confirmed malicious, this action could hinder forensic investigations and allow attackers to cover their tracks, complicating incident response efforts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/fsutil_zeroing_file.yml
+- https://app.any.run/tasks/e0ac072d-58c9-4f53-8a3b-3e491c7ac5db/
+- https://news.sophos.com/en-us/2020/04/24/lockbit-ransomware-borrows-tricks-to-keep-up-with-revil-and-maze/
+author: Teoderick Contreras, Splunk
+date: 2021-08-11
+license: Apache-2.0
+tags:
+- attack.t1070
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \fsutil.exe
+    CommandLine|contains: setzerodata
+  condition: selection
+level: high

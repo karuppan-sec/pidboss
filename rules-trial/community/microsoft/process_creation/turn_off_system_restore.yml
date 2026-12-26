@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: turn-off-system-restore
+id: f4c234fd-2889-41b6-ad4b-df257adf882b
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Ransomware continues to hit healthcare, critical services. There is also a related blog.
+  In April of 2020, security researchers observed multiple ransomware campaigns using the same set of techniques.
+  The following query detects attempts to stop System Restore, which would prevent the user from recovering data by going back to a restore point.
+  The See also section below lists more queries related to techniques shared by these campaigns.
+  Reference - https://www.microsoft.com/security/blog/2020/04/28/ransomware-groups-continue-to-target-healthcare-critical-services-heres-how-to-reduce-risk/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Impact/turn-off-system-restore.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.impact
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \rundll32.exe
+    Image|endswith: \schtasks.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Change(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])SystemRestore(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])disable(?:$|[^0-9a-z])
+  filter:
+    ParentCommandLine|contains: ' '
+  filter_2:
+    ParentCommandLine: null
+  condition: selection and not filter and not filter_2
+level: medium

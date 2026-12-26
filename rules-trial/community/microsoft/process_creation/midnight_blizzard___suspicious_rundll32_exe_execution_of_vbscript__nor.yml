@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Midnight Blizzard - suspicious rundll32.exe execution of vbscript (Normalized Process Events)
+id: bdf04f58-242b-4729-b376-577c4bdf5d3a
+status: test
+description: |-
+  This query identifies when rundll32.exe executes a specific set of inline VBScript commands
+  References: https://www.microsoft.com/security/blog/2021/03/04/goldmax-goldfinder-sibot-analyzing-nobelium-malware/
+  To use this analytics rule, make sure you have deployed the [ASIM normalization parsers](https://aka.ms/ASimProcessEvent)
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/ASimProcess/imProcess_MidnightBlizzard_SuspiciousRundll32Exec.yaml
+author: Yuval Naor
+license: MIT
+tags:
+- attack.persistence
+- attack.t1547
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i: rundll32\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Execute(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RegRead(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])window\.close(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell Execution Using IsInRole Method
+id: e5d5792c-fa9a-492f-918a-ab9a85242437
+status: test
+description: |-
+  The following analytic detects PowerShell script execution that checks the current user's privilege level using the IsInRole method (for example, [Security.Principal.WindowsBuiltInRole]::Administrator) while also loading .NET assemblies through reflection methods such as LoadFrom, LoadFile, LoadWithPartialName, Assembly.Load, or UnsafeLoadFrom.
+  It leverages PowerShell Script Block Logging (EventCode 4104) to inspect the ScriptBlockText for this combination.
+  Malware loaders, such as those used by the RemotePanel RAT, commonly verify whether they are running with administrative rights before loading and executing in-memory .NET payloads, which determines their next steps such as privilege escalation or persistence.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_execution_using_isinrole_method.yml
+- https://blackpointcyber.com/blog/remotepanel-and-boundsiphon-a-dual-payload-toolkit-for-persistent-access-and-browser-theft/
+author: Teoderick Contreras, Onur Erdogan, Splunk
+date: 2026-12-11
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: '.IsInRole([Security.Principal.WindowsBuiltInRole]::'
+  selection_2:
+    ScriptBlockText|contains:
+    - .LoadFile
+    - .LoadFrom
+    - .LoadModule
+    - .LoadWithPartialName
+    - .ReflectionOnlyLoad
+    - .UnsafeLoadFrom
+    - Assembly.Load
+    - Reflection.Assembly
+  condition: selection and selection_2
+level: medium

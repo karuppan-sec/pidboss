@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ransomware hits healthcare - Turning off System Restore
+id: c6387bdd-c0ee-4b88-bbc2-3897586ecdda
+status: test
+description: |-
+  Find attempts to stop System Restore and.
+  Prevent the system from creating restore points.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Ransomware%20hits%20healthcare%20-%20Turning%20off%20System%20Restore.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \rundll32.exe
+    Image|endswith: \schtasks.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Change(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])SystemRestore(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])disable(?:$|[^0-9a-z])
+  filter:
+    ParentCommandLine: null
+  condition: selection and not filter
+level: medium

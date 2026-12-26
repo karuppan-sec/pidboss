@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell Get LocalGroup Discovery
+id: b71adfcc-155b-11ec-9413-acde48001122
+status: test
+description: The following analytic identifies the use of the `get-localgroup` command executed via PowerShell or cmd.exe to enumerate local groups on an endpoint. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. Monitoring this activity is significant as it may indicate an attacker attempting to gather information about local group memberships, which can be a precursor to privilege escalation. If confirmed malicious, this activity could allow an attacker to identify and target privileged accounts, potentially leading to unauthorized access and control over the system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_get_localgroup_discovery.yml
+- https://attack.mitre.org/techniques/T1069/001/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1069.001/T1069.001.md
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1069.001/T1069.001.yaml#L33
+author: Michael Haag, Splunk
+date: 2021-09-14
+license: Apache-2.0
+tags:
+- attack.t1069.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \powershell.exe
+    - \cmd.exe
+    CommandLine|contains: get-localgroup
+  condition: selection
+level: low

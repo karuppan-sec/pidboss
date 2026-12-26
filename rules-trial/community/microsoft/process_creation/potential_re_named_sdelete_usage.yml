@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Potential re-named sdelete usage
+id: 720d12c6-a08c-44c4-b18f-2236412d59b0
+status: test
+description: |-
+  This detection looks for command line parameters associated with the use of Sysinternals sdelete (https://docs.microsoft.com/sysinternals/downloads/sdelete) to delete multiple files on a host's C drive.
+  A threat actor may re-name the tool to avoid detection and then use it for destructive attacks on a host.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Analytic%20Rules/Potentialre-namedsdeleteusage.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.impact
+- attack.t1485
+- attack.t1036
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])accepteula(?:$|[^0-9a-z])
+    - -r(?:$|[^0-9a-z])
+    - -s(?:$|[^0-9a-z])
+    - -q(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])c:/
+  filter:
+    Image|endswith: \sdelete.exe
+  filter_2:
+    CommandLine|re|i: (?:^|[^0-9a-z])sdelete(?:$|[^0-9a-z])
+  condition: selection and not filter and not filter_2
+level: low

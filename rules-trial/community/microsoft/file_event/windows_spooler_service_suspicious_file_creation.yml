@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Spooler Service Suspicious File Creation
+id: 67309406-12ad-4591-84db-0cc331634d0c
+status: test
+description: "The query digs in Windows print spooler drivers folder for any file creations,\nMANY OF THE FILES THAT SHOULD COME UP HERE MAY BE LEGIT. Suspicious DLL is load from Spooler Service backup folder. \nThis behavior is used from PoC Exploit of CVE-2021-34527, CVE-2021-1675 or CVE-2022-21999."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/print-pooler-service-suspicious-file-creation.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.lateral-movement
+- attack.exploit
+- attack.t1574
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: .dll
+    TargetFilename|startswith:
+    - C:\WINDOWS\SYSTEM32\SPOOL\drivers\x64\\\3\\
+    - C:\WINDOWS\SYSTEM32\SPOOL\drivers\x64\\\4\\
+  condition: selection
+level: medium

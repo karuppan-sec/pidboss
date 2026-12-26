@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Find Interesting ACL with FindInterestingDomainAcl
+id: e4a96dfd-667a-4487-b942-ccef5a1e81e8
+status: test
+description: The following analytic detects the execution of the `Find-InterestingDomainAcl` cmdlet, part of the PowerView toolkit, using PowerShell Script Block Logging (EventCode=4104). This detection leverages logs to identify when this command is run, which is significant as adversaries may use it to find misconfigured or unusual Access Control Lists (ACLs) within a domain. If confirmed malicious, this activity could allow attackers to identify privilege escalation opportunities or weak security configurations in Active Directory, potentially leading to unauthorized access or further exploitation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_find_interesting_acl_with_findinterestingdomainacl.yml
+- https://powersploit.readthedocs.io/en/latest/Recon/Find-InterestingDomainAcl/
+- https://attack.mitre.org/techniques/T1087/002/
+- https://book.hacktricks.xyz/windows-hardening/basic-powershell-for-pentesters/powerview
+author: Gowthamaraj Rajendran, Mauricio Velazco, Splunk
+date: 2023-09-01
+license: Apache-2.0
+tags:
+- attack.t1087.002
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: Find-InterestingDomainAcl
+  condition: selection
+level: high

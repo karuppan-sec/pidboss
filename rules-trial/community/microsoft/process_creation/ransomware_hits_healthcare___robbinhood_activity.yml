@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ransomware hits healthcare - Robbinhood activity
+id: 61ca48de-5973-4f9d-8f9c-e24776b6ba45
+status: test
+description: |-
+  Find distinct evasion and execution activities.
+  Associated with the Robbinhood ransomware campaign.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Ransomware%20hits%20healthcare%20-%20Robbinhood%20activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \winlogon.exe
+    Image|endswith: \cmd.exe
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])taskkill(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])net(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])robbin(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])vssadmin(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])bcdedit(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wevtutil(?:$|[^0-9a-z])
+  condition: selection
+level: medium

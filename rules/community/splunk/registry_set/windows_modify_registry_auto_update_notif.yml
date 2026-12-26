@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Auto Update Notif
+id: 4d1409df-40c7-4b11-aec4-bd0e709dfc12
+status: test
+description: The following analytic detects a suspicious modification to the Windows registry that changes the auto-update notification setting to "Notify before download." This detection leverages data from the Endpoint.Registry data model, focusing on specific registry paths and values. This activity is significant because it is a known technique used by adversaries, including malware like RedLine Stealer, to evade detection and potentially deploy additional payloads. If confirmed malicious, this modification could allow attackers to bypass security measures, maintain persistence, and exploit vulnerabilities on the target host.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_auto_update_notif.yml
+- https://learn.microsoft.com/de-de/security-updates/windowsupdateservices/18127499
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L835
+author: Teoderick Contreras, Splunk
+date: 2023-04-26
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000002'
+    - DWORD (0x00000002)
+    - QWORD (0x00000000-0x00000002)
+  selection_2:
+  - TargetObject|endswith: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\AUOptions
+  - TargetObject|contains: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\AUOptions\\
+  filter_policy:
+    Image:
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\mmc.exe
+  condition: selection and selection_2 and not filter_policy
+level: medium
+changed:
+  why: AUOptions=2 is one of the regular choices of Windows Update's policy. Offices set it by Group Policy (svchost.exe).
+  was: eedc6252f26c3205
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\AUOptions
+    Details: DWORD (0x00000002)
+  ignore:
+  - Image: C:\Windows\System32\svchost.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\AUOptions
+    Details: DWORD (0x00000002)

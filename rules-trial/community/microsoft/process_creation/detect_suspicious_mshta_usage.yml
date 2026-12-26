@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: detect-suspicious-mshta-usage
+id: 9462573d-09e3-4878-a118-db5c964228e0
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Ursnif (Gozi) continues to evolve.
+  Microsoft HTML Applications, or HTAs, are executable files that use the same technologies and models as Internet Explorer, but do not run inside of a web browser.
+  Mshta.exe is a Windows utility that provides a host for HTA files to run in. Although it has legitimate uses, attackers can use mshta.exe to run malicious Javascript or VBScript commands. The MITRE ATT&CK framework includes Mshta among its list of enterprise attack techniques.
+  The following query detects when mshta.exe has been run, which might include illegitimate usage by attackers.
+  References:
+  https://docs.microsoft.com/previous-versions/ms536496(v=vs.85)
+  https://attack.mitre.org/techniques/T1170/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/detect-suspicious-mshta-usage.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \mshta.exe
+    ParentCommandLine|contains: <script>
+  condition: selection
+level: medium

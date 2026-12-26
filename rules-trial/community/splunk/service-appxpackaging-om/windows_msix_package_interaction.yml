@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows MSIX Package Interaction
+id: 1a06689d-814e-4db2-b2c7-5a174f8c2d6d
+status: test
+description: This hunting query detects user interactions with MSIX packages by monitoring EventCode 171 in the Microsoft-Windows-AppXPackaging/Operational logs. These events are generated when a user clicks on or attempts to interact with an MSIX package, even if the package is not fully installed. This information can be valuable for security teams to identify what MSIX packages users are attempting to open in their environment, which may help detect malicious MSIX packages before they're fully installed. Monitoring these interactions can provide early warning of potential MSIX package abuse, which has been leveraged by threat actors such as FIN7, Zloader (Storm-0569), and FakeBat (Storm-1113).
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_msix_package_interaction.yml
+- https://www.appdeploynews.com/packaging-types/msix/troubleshooting-an-msix-package/
+- https://learn.microsoft.com/en-us/windows/win32/appxpkg/troubleshooting
+- https://www.advancedinstaller.com/msix-installation-or-launching-errors-and-fixes.html
+- https://redcanary.com/blog/msix-installers/
+author: Michael Haag, Splunk
+date: 2025-08-18
+license: Apache-2.0
+tags:
+- attack.t1204.002
+logsource:
+  product: windows
+  service: appxpackaging-om
+detection:
+  selection:
+    EventID: 171
+  condition: selection
+level: low

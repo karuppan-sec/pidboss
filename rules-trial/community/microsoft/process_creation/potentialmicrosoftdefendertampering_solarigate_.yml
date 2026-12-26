@@ -1,0 +1,77 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PotentialMicrosoftDefenderTampering[Solarigate]
+id: 3f16e2c2-c0ba-4286-be9a-f22d001d2de7
+status: test
+description: |-
+  Identifies potential service tampering related to Microsoft Defender services.
+  Query insprired by Azure Sentinel detection https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/MultipleDataSources/PotentialMicrosoftDefenderTampering.yaml
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Defense%20evasion/PotentialMicrosoftDefenderTampering[Solarigate].yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \sc.exe
+    - \net1.exe
+    - \net.exe
+    - \taskkill.exe
+    - \cmd.exe
+    - \powershell.exe
+  selection_2:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])stop(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])disable(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])delete(?:$|[^0-9a-z])
+  selection_3:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])sense(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])windefend(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mssecflt(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])healthservice(?:$|[^0-9a-z])
+  filter:
+    AncestorImages|contains: \cscript.exe|
+  selection_4:
+    ParentCommandLine|re|i:
+    - -DisableRealtimeMonitoring(?:$|[^0-9a-z])
+    - -DisableBehaviorMonitoring(?:$|[^0-9a-z])
+    - -DisableIOAVProtection(?:$|[^0-9a-z])
+  selection_5:
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Set-MpPreference(?:$|[^0-9a-z])
+    - \$true(?:$|[^0-9a-z])
+  selection_6:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])sgrmbroker\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mssense\.exe(?:$|[^0-9a-z])
+  selection_7:
+    ParentCommandLine|re|i: /IM(?:$|[^0-9a-z])
+  selection_8:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender"
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Advanced Threat Protection"
+  selection_9:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])ForceDefenderPassiveMode(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DisableAntiSpyware(?:$|[^0-9a-z])
+  selection_10:
+    ParentCommandLine|re|i: /d 1(?:$|[^0-9a-z])
+  selection_11:
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])start(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])config(?:$|[^0-9a-z])
+  selection_12:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])sense(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])windefend(?:$|[^0-9a-z])
+  selection_13:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])demand(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])disabled(?:$|[^0-9a-z])
+  condition: selection and ((selection_2 and selection_3 and not filter) or (selection_4 and selection_5) or (selection_6 and selection_7) or (selection_8 and selection_9 and selection_10) or (selection_11 and selection_12 and selection_13))
+level: medium

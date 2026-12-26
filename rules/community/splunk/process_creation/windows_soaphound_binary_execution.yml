@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SOAPHound Binary Execution
+id: 8e53f839-e127-4d6d-a54d-a2f67044a57f
+status: test
+description: The following analytic detects the execution of the SOAPHound binary (`soaphound.exe`) with specific command-line arguments. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, command-line arguments, and other process-related metadata. This activity is significant because SOAPHound is a known tool used for credential dumping and other malicious activities. If confirmed malicious, this behavior could allow an attacker to extract sensitive information, escalate privileges, or persist within the environment, posing a severe threat to organizational security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_soaphound_binary_execution.yml
+- https://github.com/FalconForceTeam/SOAPHound
+author: Michael Haag, Splunk
+date: 2021-06-03
+license: Apache-2.0
+tags:
+- attack.t1069.001
+- attack.t1069.002
+- attack.t1087.001
+- attack.t1087.002
+- attack.t1482
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - '--buildcache '
+    - '--bhdump '
+    - '--certdump '
+    - '--dnsdump '
+    - '-c '
+    - '--cachefilename '
+    - '-o '
+    - '--outputdirectory '
+  selection_2:
+  - Image|endswith: \soaphound.exe
+  - OriginalFileName: soaphound.exe
+  condition: selection and selection_2
+level: high

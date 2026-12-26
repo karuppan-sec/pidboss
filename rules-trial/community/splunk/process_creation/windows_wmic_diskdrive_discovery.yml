@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Wmic DiskDrive Discovery
+id: 85e88c80-e4ee-4c65-b02e-3c54d94c7a51
+status: test
+description: The following analytic detects the use of Windows Management Instrumentation Command-line (WMIC) for disk drive discovery activities on a Windows system. This process involves monitoring commands such as “wmic diskdrive” which are often used by administrators for inventory and diagnostics but can also be leveraged by attackers to enumerate hardware details for malicious purposes. Detecting these commands is essential for identifying potentially unauthorized asset reconnaissance or pre-attack mapping behaviors. By capturing and analyzing WMIC disk drive queries, security teams can gain visibility into suspicious activities, enabling them to respond promptly and strengthen the organization’s security posture against insider threats or lateral movement attempts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wmic_diskdrive_discovery.yml
+- https://cert.gov.ua/article/6284730
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1082
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: ' diskdrive'
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: medium

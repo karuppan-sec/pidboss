@@ -1,0 +1,14 @@
+id: vshadow-exec
+title: Shadow copy tool used to run a program
+level: high
+tags: [attack.stealth, attack.t1218, attack.t1003.003]
+logsource: {category: process_creation, product: windows}
+detection:
+  selection:
+    CommandLine|re|i: 'vshadow(\.exe)?["'']?\s.*[-/]exec='
+  condition: selection
+tests:
+  match:
+    - {CommandLine: 'vshadow.exe  -nw -exec=c:\windows\System32\notepad.exe c:\'}
+  ignore:
+    - {CommandLine: 'vshadow.exe -q'}

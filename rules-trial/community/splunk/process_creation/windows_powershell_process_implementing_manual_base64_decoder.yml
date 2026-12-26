@@ -1,0 +1,47 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell Process Implementing Manual Base64 Decoder
+id: 08d67349-0808-4f55-b431-1037269fa517
+status: test
+description: |-
+  The following analytic identifies Windows PowerShell processes that implement a manual Base64 decoder.
+  Threat actors often use Base64 encoding to obfuscate malicious payloads or commands within PowerShell scripts.
+  By manually decoding Base64 strings, attackers can evade detection mechanisms that look for standard decoding functions like using the "-enc" flag or the "FromBase64String" function.
+  This detection focuses on PowerShell processes that exhibit characteristics of manual Base64 decoding, such as the presence of specific string manipulation methods and bitwise operations.
+  Security teams should investigate any instances of such activity, especially if found in conjunction with other suspicious behaviors or on systems that should not be using PowerShell for such tasks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_process_implementing_manual_base64_decoder.yml
+- https://www.virustotal.com/gui/file/4b3ab4d9f2332da6b6cd8d9d0f4910a5eb85ac8c969108acb3ad49631812f998/behavior
+author: Nasreddine Bencherchali
+date: 2025-10-24
+license: Apache-2.0
+tags:
+- attack.t1027.010
+- attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+    - .Substring(
+    - .GetString(
+    - .IndexOf(
+  selection_2:
+    CommandLine|contains:
+    - -shl
+    - -shr
+    - -bxor
+    - -bor
+    - -band
+  selection_3:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  condition: selection and selection_2 and selection_3
+level: medium

@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Information Discovery Fsutil
+id: 2181f261-93e6-4166-a5a9-47deac58feff
+status: test
+description: |-
+  The following analytic identifies the execution of the Windows built-in tool FSUTIL with the "FSINFO" or "Volume" parameters, in order to discover file system and disk information.
+  This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that include command-line details.
+  Monitoring this activity is significant because FSUTIL can be abused by adversaries to gather detailed information about the file system, aiding in further exploitation.
+  If confirmed malicious, this activity could enable attackers to map the file system, identify valuable data, and plan subsequent actions such as privilege escalation or persistence.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_information_discovery_fsutil.yml
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-volume
+- https://github.com/carlospolop/PEASS-ng/tree/master/winPEAS
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+- https://www.microsoft.com/en-us/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
+author: Teoderick Contreras, Nasreddine Bencherchali, Splunk
+date: 2022-12-06
+license: Apache-2.0
+tags:
+- attack.t1082
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \fsutil.exe
+  - OriginalFileName: fsutil.exe
+  selection_2:
+    CommandLine|contains: fsinfo
+  selection_3:
+    CommandLine|contains: volume
+  selection_4:
+    CommandLine|contains:
+    - diskfree
+    - list
+  condition: selection and (selection_2 or (selection_3 and selection_4))
+level: medium

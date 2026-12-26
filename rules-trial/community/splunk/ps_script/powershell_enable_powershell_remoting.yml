@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell Enable PowerShell Remoting
+id: 40e3b299-19a5-4460-96e9-e1467f714f8e
+status: test
+description: The following analytic detects the use of the Enable-PSRemoting cmdlet, which allows PowerShell remoting on a local or remote computer. This detection leverages PowerShell Script Block Logging (EventCode 4104) to identify when this cmdlet is executed. Monitoring this activity is crucial as it can indicate an attacker enabling remote command execution capabilities on a compromised system. If confirmed malicious, this activity could allow an attacker to take control of the system remotely, execute commands, and potentially pivot to other systems within the network, leading to further compromise and lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_enable_powershell_remoting.yml
+- https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/enable-psremoting?view=powershell-7.3
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1021.006/T1021.006.yaml#L5
+author: Michael Haag, Splunk
+date: 2023-03-22
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: Enable-PSRemoting
+  condition: selection
+level: medium

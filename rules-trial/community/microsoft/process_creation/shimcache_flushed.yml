@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: shimcache-flushed
+id: cd90d859-0d8f-458e-9d96-7f2945fe87a6
+status: test
+description: |-
+  This query searches for attempts to flush Shimcache, which may indicate anti-forensic or defense evasion activity by an attacker.
+  Author: Vaasudev_Kala
+  Ref: https://blueteamops.medium.com/shimcache-flush-89daff28d15e
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Defense%20evasion/shimcache-flushed.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1112
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i: (?:^|[^0-9a-z])Rundll32\.exe(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i: (?:^|[^0-9a-z])ShimFlushCache(?:$|[^0-9a-z])
+  selection_3:
+    CommandLine|re|i: (?:^|[^0-9a-z])BaseFlushAppcompatCache(?:$|[^0-9a-z])
+  selection_4:
+    CommandLine|re|i:
+    - \#250(?:$|[^0-9a-z])
+    - \#46(?:$|[^0-9a-z])
+  selection_5:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])apphelp\.dll(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])kernel32\.dll(?:$|[^0-9a-z])
+  condition: selection and (selection_2 or selection_3 or (selection_4 and selection_5))
+level: medium

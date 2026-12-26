@@ -1,0 +1,18 @@
+id: print-spooler-child
+title: Print spooler started an unexpected program
+level: medium
+tags: [attack.privilege-escalation, attack.t1055, attack.t1068]
+logsource: {category: process_creation, product: windows}
+detection:
+  spooler:
+    ParentImage|endswith: '\spoolsv.exe'
+  filter_normal:
+    Image|endswith: ['\splwow64.exe', '\PrintIsolationHost.exe', '\spoolsv.exe', '\WerFault.exe', '\conhost.exe']
+  filter_installed:
+    Image|startswith: ['C:\Program Files\', 'C:\Program Files (x86)\', 'C:\Windows\System32\spool\drivers\']
+  condition: spooler and not 1 of filter_*
+tests:
+  match:
+    - {ParentImage: 'C:\Windows\System32\spoolsv.exe', Image: 'C:\Windows\System32\notepad.exe'}
+  ignore:
+    - {ParentImage: 'C:\Windows\System32\spoolsv.exe', Image: 'C:\Windows\splwow64.exe'}

@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry on Smart Card Group Policy
+id: 1522145a-8e86-4f83-89a8-baf62a8f489d
+status: test
+description: This analytic is developed to detect suspicious registry modifications targeting the "scforceoption" key. Altering this key enforces smart card login for all users, potentially disrupting normal access methods. Unauthorized changes to this setting could indicate an attempt to restrict access or force a specific authentication method, possibly signifying malicious intent to manipulate system security protocols.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_on_smart_card_group_policy.yml
+- https://www.bleepingcomputer.com/news/security/new-shrinklocker-ransomware-uses-bitlocker-to-encrypt-your-files/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L1151
+author: Teoderick Contreras, Splunk
+date: 2024-07-25
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Windows\CurrentVersion\Policies\System\scforceoption
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  condition: selection
+level: medium

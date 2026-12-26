@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Audit Policy Disabled via Legacy Auditpol
+id: d2cef287-c2b7-4496-a609-7a548c1e27f9
+status: test
+description: The following analytic identifies the execution of the legacy `auditpol.exe` included with the Windows 2000 Resource Kit Tools, with the "/disable" command-line argument or one of the allowed category flags and the "none" option, in order to disable a specific logging category from the audit policy. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity can be significant as it indicates potential defense evasion by adversaries or Red Teams, aiming to limit data that can be leveraged for detections and audits. If confirmed malicious, this behavior could allow attackers to bypass defenses, and plan further attacks, potentially leading to full machine compromise or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_audit_policy_disabled_via_legacy_auditpol.yml
+- https://www.microsoft.com/en-us/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
+- https://www.cybereason.com/blog/research/prometei-botnet-exploiting-microsoft-exchange-vulnerabilities
+- https://attack.mitre.org/techniques/T1562/002/
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-set
+author: Nasreddine Bencherchali, Splunk
+date: 2025-02-19
+license: Apache-2.0
+tags:
+- attack.t1685.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|endswith: /disable
+  selection_2:
+  - Image|endswith: \auditpol.exe
+  - OriginalFileName: AUDITPOL.EXE
+  selection_3:
+    CommandLine|contains: /system:none
+  selection_4:
+    CommandLine|contains: /logon:none
+  selection_5:
+    CommandLine|contains: /object:none
+  selection_6:
+    CommandLine|contains: /privilege:none
+  selection_7:
+    CommandLine|contains: /process:none
+  selection_8:
+    CommandLine|contains: /policy:none
+  selection_9:
+    CommandLine|contains: /sam:none
+  condition: (selection and selection_2) or selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or selection_8 or selection_9
+level: medium

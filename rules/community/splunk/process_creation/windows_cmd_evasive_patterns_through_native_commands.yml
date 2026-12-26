@@ -1,0 +1,68 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows CMD Evasive Patterns Through Native Commands
+id: e4202c26-f5d1-4c72-91f7-e551338be9a4
+status: test
+description: |-
+  The following analytic detects cmd.exe being used to evade defenses with nothing but built-in commands, a pattern frequently seen in ClickFix-style social engineering and malware loader activity.
+  Adversaries abuse native cmd.exe features such as call combined with variable assignment to assemble commands piece by piece, hiding the real payload from static inspection and string-based detections.
+  They also chain native utilities such as timeout and del to erase the dropped executable shortly after it has run, which removes evidence and complicates forensic analysis.
+  Because these techniques need no additional tooling, they let attackers blend into routine command shell activity.
+  If confirmed malicious, this could indicate a staged loader concealing its intent or cleaning up after execution.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cmd_evasive_patterns_through_native_commands.yml
+- https://attack.mitre.org/techniques/T1027/010/
+- https://attack.mitre.org/techniques/T1070/004/
+- https://attack.mitre.org/techniques/T1059/003/
+- https://www.huntress.com/blog/clickfix-castleloader-backgroundfix
+- https://www.esentire.com/blog/amatera-stealer-4-0-2-beta-whats-new-in-this-variant
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-11-12
+license: Apache-2.0
+tags:
+- attack.t1027.010
+- attack.t1070.004
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - 'call '
+    - 'timeout '
+  selection_2:
+  - Image|endswith: \cmd.exe
+  - OriginalFileName: Cmd.Exe
+  filter:
+    User|endswith: \SYSTEM
+  selection_3:
+    CommandLine|re|i|all:
+    - set\s+[\x22\x27]?[\w\-]+\s?=
+    - call\s+[\x22\x27]?(?:(?:echo|set)\s|!\w|[^\s&|\\/]*%[^%]+%(?:[^\\/]|$)|(?:start|cmd|powershell|pwsh|mshta|curl|certutil|bitsadmin|rundll32|regsvr32|msiexec|wscript|cscript)(?:\.exe)?\s[^&|]*%[^%]+%)
+  selection_4:
+    CommandLine|contains|all:
+    - 'timeout '
+    - 'del '
+    - ' exit'
+  selection_5:
+    CommandLine|contains:
+    - ' /f'
+    - ' /q'
+  condition: selection and selection_2 and not filter and (selection_3 or (selection_4 and selection_5))
+level: medium
+changed:
+  why: Build scripts call a batch file and set a variable in one line. The call now has to use a variable.
+  was: 98c68861cef990b6
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /c "set VAR=calc&& call echo %VAR%"
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /c "set a=pow&&set b=ershell&&call %a%%b% -w hidden -c x"
+    User: PC\anna
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /v /c "SET "zz=calc" & call echo %zz% | cmd"
+    User: PC\anna
+  ignore:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd.exe /c "call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" && set CC=cl && ninja"

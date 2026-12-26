@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: SUNBURST suspicious SolarWinds child processes
+id: 4a3073ac-7383-48a9-90a8-eb6716183a54
+status: test
+description: |-
+  Identifies suspicious child processes of SolarWinds.Orion.Core.BusinessLayer.dll that may be evidence of the SUNBURST backdoor
+  References:
+  - https://www.fireeye.com/blog/threat-research/2020/12/evasive-attacker-leverages-solarwinds-supply-chain-compromises-with-sunburst-backdoor.html
+  - https://gist.github.com/olafhartong/71ffdd4cab4b6acd5cbcd1a0691ff82f
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/DeviceProcessEvents/SolarWinds_SUNBURST_Process-IOCs.yaml
+author: pemontto
+license: MIT
+tags:
+- attack.execution
+- attack.persistence
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \solarwinds.businesslayerhost.exe
+  filter:
+    Image|re|i:
+    - \\SolarWinds\\Orion\\APM\\APMServiceControl\.exe(?:$|[^0-9a-z])
+    - \\SolarWinds\\Orion\\ExportToPDFCmd\.Exe(?:$|[^0-9a-z])
+    - \\SolarWinds\.Credentials\\SolarWinds\.Credentials\.Orion\.WebApi\.exe(?:$|[^0-9a-z])
+    - \\SolarWinds\\Orion\\Topology\\SolarWinds\.Orion\.Topology\.Calculator\.exe(?:$|[^0-9a-z])
+    - \\SolarWinds\\Orion\\Database-Maint\.exe(?:$|[^0-9a-z])
+    - \\SolarWinds\.Orion\.ApiPoller\.Service\\SolarWinds\.Orion\.ApiPoller\.Service\.exe(?:$|[^0-9a-z])
+    - \\Windows\\SysWOW64\\WerFault\.exe(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

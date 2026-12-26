@@ -1,0 +1,48 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disabling Windows Local Security Authority Defences via Registry (2)
+id: 45cd08f8-a2c9-4f4e-baab-e1a0c624b0ab-2
+status: test
+description: The following analytic identifies the deletion of registry keys that disable Local Security Authority (LSA) protection and Microsoft Defender Device Guard. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on registry actions and paths associated with LSA and Device Guard settings. This activity is significant because disabling these defenses can leave a system vulnerable to various attacks, including credential theft and unauthorized code execution. If confirmed malicious, this action could allow attackers to bypass critical security mechanisms, leading to potential system compromise and persistent access.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disabling_windows_local_security_authority_defences_via_registry.yml
+- https://docs.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection
+- https://docs.microsoft.com/en-us/windows/security/identity-protection/credential-guard/credential-guard-manage
+author: Dean Luxton,Teoderick Contreras Splunk
+date: 2022-09-08
+license: Apache-2.0
+tags:
+- attack.t1556
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+    - '0'
+  selection_2:
+    TargetObject|endswith:
+    - \Lsa\LsaCfgFlags
+    - \Lsa\RunAsPPL
+    - \Policies\Microsoft\Windows\DeviceGuard\LsaCfgFlags
+    - \Policies\Microsoft\Windows\DeviceGuard\RunAsPPL
+    - \Policies\Microsoft\Windows\DeviceGuard\EnableVirtualizationBasedSecurity
+    - \Policies\Microsoft\Windows\DeviceGuard\HypervisorEnforcedCodeIntegrity
+  condition: selection and selection_2
+level: high
+changed:
+  why: Every value 0 below Policies\...\DeviceGuard counts. The policy that enables the protection also writes HVCIMATRequired=0 and others.
+  was: f2be710a065c9e06
+tests:
+  match:
+  - TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\RunAsPPL
+    Details: DWORD (0x00000000)
+  - TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\EnableVirtualizationBasedSecurity
+    Details: DWORD (0x00000000)
+  - TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\LsaCfgFlags
+    Details: DWORD (0x00000000)
+  ignore:
+  - TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\HVCIMATRequired
+    Details: DWORD (0x00000000)

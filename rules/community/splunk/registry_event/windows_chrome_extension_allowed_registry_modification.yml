@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chrome Extension Allowed Registry Modification
+id: 2846089a-ffe9-4881-a2a2-43f3be2b8cc7
+status: test
+description: The following analytic detects modifications to the Windows registry keys that control the Chrome Extension Install Allowlist. Unauthorized changes to these keys may indicate attempts to bypass Chrome extension restrictions or install unapproved extensions. This detection helps identify potential security policy violations or malicious activity targeting Chrome extension settings.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chrome_extension_allowed_registry_modification.yml
+- https://www.gdatasoftware.com/blog/2025/11/38298-learning-about-browser-hijacking
+author: Teoderick Contreras, Splunk
+date: 2026-01-12
+license: Apache-2.0
+tags:
+- attack.t1185
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+    TargetObject|contains: \Google\Chrome\ExtensionInstallAllowlist
+  filter_policy:
+    Image:
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\mmc.exe
+  condition: selection and not filter_policy
+level: medium
+changed:
+  why: The list of allowed extensions is a normal Chrome policy; Group Policy (svchost.exe) writes and deletes it whenever a policy changes. Any write counts.
+  was: 073087776305fbd1
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Google\Chrome\ExtensionInstallAllowlist\1
+  ignore:
+  - Image: C:\Windows\System32\svchost.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Google\Chrome\ExtensionInstallAllowlist\1

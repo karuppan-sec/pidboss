@@ -1,0 +1,51 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Eventlog Cleared Via Wevtutil
+id: fdb829a8-db84-4832-b64b-3e964cd44f01
+status: test
+description: |-
+  The following analytic detects the usage of wevtutil.exe with the "clear-log" parameter in order to clear the contents of logs.
+  Clearing the event logs can be an attempt to cover tracks after malicious actions, hindering forensic investigations.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_eventlog_cleared_via_wevtutil.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1070.001/T1070.001.md
+- https://github.com/redcanaryco/atomic-red-team/blob/61080b19460f2c6431c31689d58063c5f6c1f8fb/atomics/T1070.001/T1070.001.yaml#L5
+author: Nasreddine Bencherchali, Splunk
+date: 2019-10-16
+license: Apache-2.0
+tags:
+- attack.t1685.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \wevtutil.exe
+    CommandLine|contains:
+    - ' cl '
+    - clear-log
+  filter:
+    CommandLine|contains:
+    - /Trace
+    - AMSI/Debug
+    - Application
+    - CiscoSecureEndpoint
+    - Microsoft-Windows-BitLocker
+    - Microsoft-Windows-Bits
+    - Microsoft-Windows-CAPI2
+    - Microsoft-Windows-Kernel-File
+    - Microsoft-Windows-Kernel-Process
+    - Microsoft-Windows-LDAP
+    - Microsoft-Windows-PowerShell
+    - Microsoft-Windows-Sysmon
+    - Microsoft-Windows-TerminalServices-LocalSessionManager
+    - Microsoft-Windows-TerminalServices-RemoteConnectionManager
+    - Microsoft-Windows-WMI-Activity
+    - OpenSSH/
+    - PowerShellCore/
+    - Security
+    - Setup
+    - System
+    - Windows Firewall With Advanced Security
+    - Windows PowerShell
+  condition: selection and not filter
+level: medium

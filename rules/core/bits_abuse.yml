@@ -1,0 +1,24 @@
+id: bits-abuse
+title: Background transfer service used to copy a program or hide a download
+level: medium
+tags: [attack.stealth, attack.persistence, attack.t1197, attack.t1105]
+logsource: {service: bits-client, product: windows}
+detection:
+  transfer:
+    EventID: [59, 60]
+  # A transfer from this same machine has no purpose except running the
+  # follow-up command.
+  local_program:
+    url|re|i: '^(file:///?)?[a-z]:[\\/].*\.(exe|dll|com|scr|bat|cmd)$'
+  lock_screen_tool:
+    name: 'Download LockScreen Image'
+  filter_picture:
+    url|re|i: '\.(jpe?g|png|bmp|gif)(\?|$)'
+  condition: transfer and (local_program or (lock_screen_tool and not filter_picture))
+tests:
+  match:
+    - {EventID: 59, name: backdoor, url: 'C:\Windows\system32\cmd.exe'}
+    - {EventID: 59, name: Download LockScreen Image, url: 'https://example.com/a.7z'}
+  ignore:
+    - {EventID: 59, name: Chrome, url: 'https://example.com/setup.exe'}
+    - {EventID: 59, name: Download LockScreen Image, url: 'https://example.com/a.jpg'}

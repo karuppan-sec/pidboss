@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Linux-DynoRoot-CVE-2018-1111
+id: 445a1251-b7ad-44db-8b86-51d79b34e726
+status: test
+description: |-
+  The query checks process command lines arguments and parent/child combinations to find machines where there have been.
+  Attempts to exploit a DHCP remote code command injection CVE-2018-1111.
+  DynoRoot is a remote command injection present in a script included by the DHCP client in Red Hat Enterprise Linux 6 and 7.
+  Using it, a malicious attacker could use this flaw to execute arbitrary commands with root privileges.
+  CVE: CVE-2018-1111.
+  Read more here:.
+  Https://access.redhat.com/security/cve/cve-2018-1111.
+  Https://www.cvedetails.com/cve/CVE-2018-1111.
+  Tags: #exploit #CVE-2018-1111 #DynoRoot.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/Linux-DynoRoot-CVE-2018-1111.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|contains|all:
+    - /etc/NetworkManager/dispatcher.d/
+    - -dhclient
+  filter:
+    CommandLine: null
+  filter_2:
+    Image|endswith: .exe
+  condition: selection and not filter and not filter_2
+level: medium

@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows MsMpEng Writing to System32 (2)
+id: dc615235-1241-411a-b170-b34a4c8924aa-2
+status: test
+description: |-
+  Detects MsMpEng.exe creating a file in C:\\Windows\\System32\\.
+  This should never happen under normal operation Windows Defender does not install kernel drivers at runtime.
+  In the BlueHammer exploit, the TOCTOU race causes MsMpEng (SYSTEM) to write the attacker's driver payload directly into the drivers directory.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_msmpeng_writing_to_system32.yml
+- https://github.com/Nightmare-Eclipse/BlueHammer
+author: Raven Tait, Splunk
+date: 2026-04-27
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1543.003
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \MsMpEng.exe
+    TargetFilename|contains: :\Windows\System32\\
+  condition: selection
+level: high

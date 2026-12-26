@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Disable Notification Center
+id: 1cd983c8-8fd6-11ec-a09d-acde48001122
+status: test
+description: The following analytic detects the modification of the Windows registry to disable the Notification Center on a host machine. It leverages data from the Endpoint.Registry data model, specifically looking for changes to the "DisableNotificationCenter" registry value set to "0x00000001." This activity is significant because disabling the Notification Center can be a tactic used by RAT malware to hide its presence and subsequent actions. If confirmed malicious, this could allow an attacker to operate stealthily, potentially leading to further system compromise and data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_disable_notification_center.yml
+- https://tccontre.blogspot.com/2020/01/remcos-rat-evading-windows-defender-av.html
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L216
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-03-31
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|endswith: \DisableNotificationCenter
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+    Details|exists: true
+  condition: selection
+level: medium

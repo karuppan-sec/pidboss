@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Devtunnels Execution
+id: b2630bb6-97df-405a-88b5-de6bb2c12cc3
+status: test
+description: |-
+  Detects the execution of Microsoft devtunnels.exe.
+  Microsoft Devtunnels is a feature within Visual Studio that allows developers to expose their local development environment to the internet via secure, temporary tunnels, enabling external access for testing webhooks, APIs, and other services.
+  While designed for legitimate development purposes, an attacker could exploit this feature to expose a compromised system or service to the internet, creating a covert communication channel that bypasses network security measures.
+  By using Dev Tunnels, the attacker can establish a remote connection to the compromised environment, facilitate data exfiltration, or maintain command-and-control communications while avoiding detection by blending their activities with legitimate development traffic.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_devtunnels_execution.yml
+- https://blueteamops.medium.com/detecting-dev-tunnels-16f0994dc3e2
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1090
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - OriginalFileName: devtunnel.dll
+  - Image|endswith: \devtunnel.exe
+  selection_2:
+    CommandLine|re|i: \s(?:host|connect|create|port\s+create|access\s+create)(?:\s|$)|--allow-anonymous
+  condition: selection and selection_2
+level: medium
+changed:
+  why: Every call of Microsoft's devtunnel tool fires, also 'list', 'user show' or '--version', which open no tunnel.
+  was: f8f2468ff1379867
+tests:
+  match:
+  - Image: C:\Users\Public\d.exe
+    CommandLine: d.exe host -p 3389 --allow-anonymous
+    OriginalFileName: devtunnel.dll
+  ignore:
+  - Image: C:\Users\anna\AppData\Local\Microsoft\WinGet\Links\devtunnel.exe
+    CommandLine: devtunnel list

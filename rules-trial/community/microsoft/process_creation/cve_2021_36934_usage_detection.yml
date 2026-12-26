@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: CVE-2021-36934 usage detection
+id: ab0afd3c-47fc-4a82-83ad-5c92528bdf08
+status: test
+description: |-
+  Assuming that you have a machine that is properly BitLocker'ed, then
+  the machine will need to be running to extract the SAM and SYSTEM
+  files.
+  This first query looks for any access to the HKLM that happens via a command
+  or script that is not executed by system.
+  The second query looks for usage of reg or regedit by anyone who is not system.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/CVE-2021-36934%20usage%20detection.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.exploit
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: HKLM
+  filter:
+    User|endswith: \system
+  condition: selection and not filter
+level: medium

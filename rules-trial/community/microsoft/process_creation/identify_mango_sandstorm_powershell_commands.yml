@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Identify Mango Sandstorm powershell commands
+id: ce74dc9a-cb3c-4081-8c2f-7d39f6b7bae1
+status: test
+description: |-
+  The query below identifies powershell commands used by the threat actor Mango Sandstorm.
+  Reference:  https://www.microsoft.com/security/blog/2022/08/25/mercury-leveraging-log4j-2-vulnerabilities-in-unpatched-systems-to-target-israeli-organizations/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/powershell_MangoSandstorm.yaml
+author: Microsoft Security Research
+license: MIT
+tags:
+- attack.lateral-movement
+- attack.t1570
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell_ise\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pwsh\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i: -exec bypass -w 1 -enc(?:$|[^0-9a-z])
+    CommandLine|contains: UwB0AGEAcgB0AC0ASgBvAGIAIAAtAFMAYwByAGkAcAB0AEIAbABvAGMAawAgAHsAKABzAGEAcABzACAAKAAiAHAA
+  condition: selection
+level: high

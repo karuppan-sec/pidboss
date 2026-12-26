@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Cisco Secure Endpoint Unblock File Via Sfc
+id: 9a7a490c-5581-4c95-bab5-a21e351293ef
+status: test
+description: The following analytic detects the use of the sfc.exe utility with the "-unblock" parameter, a feature within Cisco Secure Endpoint. The "-unblock" flag is used to remove system blocks imposed by the endpoint protection. This detection focuses on command-line activity that includes the "-unblock" parameter, as it may indicate an attempt to restore access to files or processes previously blocked by the security software. While this action could be legitimate in troubleshooting scenarios, malicious actors might use it to override protective measures, enabling execution of blocked malicious payloads or bypassing other security mechanisms.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cisco_secure_endpoint_unblock_file_via_sfc.yml
+- https://www.cisco.com/c/en/us/support/docs/security/amp-endpoints/213690-amp-for-endpoint-command-line-switches.html
+author: Nasreddine Bencherchali, Splunk
+date: 2021-07-29
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \sfc.exe
+    CommandLine|contains: ' -unblock '
+  filter:
+  - Image|contains:
+    - :\Windows\System32\\
+    - :\Windows\SysWOW64\\
+  - Image|startswith: :\Windows\WinSxS\\
+  condition: selection and not filter
+level: medium

@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable Logs Using WevtUtil
+id: 236e7c8e-c9d9-11eb-a824-acde48001122
+status: test
+description: The following analytic detects the execution of "wevtutil.exe" with parameters to disable event logs. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because disabling event logs is a common tactic used by ransomware to evade detection and hinder forensic investigations. If confirmed malicious, this action could allow attackers to operate undetected, making it difficult to trace their activities and respond effectively to the incident.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disable_logs_using_wevtutil.yml
+- https://www.bleepingcomputer.com/news/security/new-ransom-x-ransomware-used-in-texas-txdot-cyberattack/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1685.001/T1685.001.yaml#L105
+author: Teoderick Contreras, Splunk
+date: 2021-06-10
+license: Apache-2.0
+tags:
+- attack.t1685.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \wevtutil.exe
+    CommandLine|contains:
+    - sl
+    - set-log
+  selection_2:
+    CommandLine|contains:
+    - /e:false
+    - /enabled:false
+  condition: selection and selection_2
+level: high

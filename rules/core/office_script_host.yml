@@ -1,0 +1,41 @@
+id: office-script-host
+title: Office application led to a script host or shell
+level: high
+tags: [attack.execution, attack.t1204.002, attack.t1059]
+logsource: {category: process_creation, product: windows}
+detection:
+  office:
+    AncestorImages|contains:
+      - '\winword.exe|'
+      - '\excel.exe|'
+      - '\powerpnt.exe|'
+      - '\outlook.exe|'
+      - '\onenote.exe|'
+      - '\msaccess.exe|'
+  shell:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\rundll32.exe'
+      - '\regsvr32.exe'
+  # A link clicked in Office can start the browser, and browsers start
+  # extension helpers through cmd.exe.
+  filter_browser_helper:
+    ParentImage|endswith: ['\chrome.exe', '\msedge.exe', '\firefox.exe', '\brave.exe']
+    CommandLine|contains: 'chrome-extension://'
+  condition: office and shell and not filter_browser_helper
+tests:
+  match:
+    - Image: 'C:\Windows\System32\cmd.exe'
+      AncestorImages: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE|C:\Windows\explorer.exe|'
+  ignore:
+    - Image: 'C:\Windows\System32\cmd.exe'
+      AncestorImages: 'C:\Windows\explorer.exe|'
+    - Image: 'C:\Windows\System32\cmd.exe'
+      ParentImage: 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+      CommandLine: 'cmd.exe /d /c "C:\Tools\host.exe" chrome-extension://abcdef/ --parent-window=0'
+      AncestorImages: 'C:\Program Files\Google\Chrome\Application\chrome.exe|C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE|'

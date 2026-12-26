@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Impair Defense Change Win Defender Tracing Level
+id: fe9391cd-952a-4c64-8f56-727cb0d4f2d4
+status: test
+description: The following analytic detects modifications to the Windows registry specifically targeting the "WppTracingLevel" setting within Windows Defender. This detection leverages data from the Endpoint.Registry data model to identify changes in the registry path associated with Windows Defender tracing levels. Such modifications are significant as they can impair the diagnostic capabilities of Windows Defender, potentially hiding malicious activities. If confirmed malicious, this activity could allow an attacker to evade detection and maintain persistence within the environment, leading to further compromise and data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_impair_defense_change_win_defender_tracing_level.yml
+- https://x.com/malmoeb/status/1742604217989415386?s=20
+- https://github.com/undergroundwires/privacy.sexy
+author: Teoderick Contreras, Splunk
+date: 2024-01-30
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  selection_2:
+  - TargetObject|endswith: \Windows Defender\Reporting\WppTracingLevel
+  - TargetObject|contains: \Windows Defender\Reporting\WppTracingLevel\\
+  condition: selection and selection_2
+level: high

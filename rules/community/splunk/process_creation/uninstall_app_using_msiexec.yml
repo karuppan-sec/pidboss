@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Uninstall App Using MsiExec
+id: 1fca2b28-f922-11eb-b2dd-acde48001122
+status: test
+description: The following analytic detects the uninstallation of applications using msiexec with specific command-line arguments. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that include command-line details. This activity is significant because it is an uncommon practice in enterprise environments and has been associated with malicious behavior, such as disabling antivirus software. If confirmed malicious, this could allow an attacker to remove security software, potentially leading to further compromise and persistence within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/uninstall_app_using_msiexec.yml
+- https://threadreaderapp.com/thread/1423361119926816776.html
+author: Teoderick Contreras, Splunk
+date: 2021-08-09
+license: Apache-2.0
+tags:
+- attack.t1218.007
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \msiexec.exe
+    CommandLine|contains|all:
+    - ' /qn '
+    - /X
+    - REBOOT=
+  filter:
+    ParentImage|contains:
+    - :\Program Files\
+    - :\Program Files (x86)\
+    - :\Windows\CCM\
+    - \msiexec.exe
+  condition: selection and not filter
+level: medium
+changed:
+  why: Updaters remove an old version silently with this command. It now ignores installed programs as the caller, and no longer counts as high.
+  was: 86a329ef33849da4
+tests:
+  match:
+  - Image: C:\Windows\System32\msiexec.exe
+    CommandLine: msiexec /qn /X{AAAAAAAA-0000-0000-0000-000000000000} REBOOT=ReallySuppress
+    ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+  - Image: C:\Windows\System32\msiexec.exe
+    CommandLine: msiexec.exe /X{26A24AE4-039D-4CA4-87B4-2F64180381F0} /qn REBOOT=ReallySuppress
+    ParentImage: C:\Program Files\Vendor\Updater.exe

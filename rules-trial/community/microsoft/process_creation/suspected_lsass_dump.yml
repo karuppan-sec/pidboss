@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspected LSASS Dump
+id: 58fe8fc8-54fa-48cd-bac3-197f8d862429
+status: test
+description: Look for evidence of the LSASS process being dumped either using Procdump or comsvcs.dll. Often used by attackers to access credentials stored on a system.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/SuspectedLSASSDump.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])procdump(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])lsass(?:$|[^0-9a-z])
+  - CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])rundll32(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])comsvcs(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])MiniDump(?:$|[^0-9a-z])
+  condition: selection
+level: medium

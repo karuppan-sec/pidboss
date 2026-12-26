@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Injection In Non-Service SearchIndexer
+id: d131673f-ede1-47f2-93a1-0108d3e7fafd
+status: test
+description: The following analytic identifies instances of the searchindexer.exe process that are not spawned by services.exe, indicating potential process injection. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and parent processes. This activity is significant because QakBot malware often uses a fake searchindexer.exe to evade detection and perform malicious actions such as data exfiltration and keystroke logging. If confirmed malicious, this activity could allow attackers to maintain persistence, steal sensitive information, and communicate with command and control servers.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_injection_in_non_service_searchindexer.yml
+- https://twitter.com/Max_Mal_/status/1736392741758611607
+- https://twitter.com/1ZRR4H/status/1735944522075386332
+author: Teoderick Contreras, Splunk
+date: 2022-02-23
+license: Apache-2.0
+tags:
+- attack.t1055
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \searchindexer.exe
+  filter:
+    ParentImage|endswith: \services.exe
+  condition: selection and not filter
+level: high

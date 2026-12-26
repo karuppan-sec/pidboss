@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Delete Firewall Rules
+id: 41c61539-98ca-4750-b3ec-7c29a2f06343
+status: test
+description: The following analytic detects a potential deletion of firewall rules, indicating a possible security breach or unauthorized access attempt. It identifies actions where firewall rules are removed using commands like netsh advfirewall firewall delete rule, which can expose the network to external threats by disabling critical security measures. Monitoring these activities helps maintain network integrity and prevent malicious attacks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_delete_firewall_rules.yml
+- https://www.bleepingcomputer.com/news/security/new-shrinklocker-ransomware-uses-bitlocker-to-encrypt-your-files/
+author: Teoderick Contreras, Splunk
+date: 2024-07-25
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+    TargetObject|contains: \System\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules\\
+    EventType: DeleteValue
+  condition: selection
+level: high

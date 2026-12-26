@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: System User Discovery With Whoami
+id: 894fc43e-6f50-47d5-a68b-ee9ee23e18f4
+status: test
+description: The following analytic detects the execution of `whoami.exe` without any arguments. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs. This activity is significant because both Red Teams and adversaries use `whoami.exe` to identify the current logged-in user, aiding in situational awareness and Active Directory discovery. If confirmed malicious, this behavior could indicate an attacker is gathering information to further compromise the system, potentially leading to privilege escalation or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/system_user_discovery_with_whoami.yml
+- https://attack.mitre.org/techniques/T1033/
+author: Mauricio Velazco, Splunk
+date: 2021-08-24
+license: Apache-2.0
+tags:
+- attack.t1033
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \whoami.exe
+  - OriginalFileName: whoami.exe
+  condition: selection
+level: low

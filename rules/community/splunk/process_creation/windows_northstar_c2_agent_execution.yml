@@ -1,0 +1,40 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows NorthStar C2 Agent Execution
+id: 5f13d5b2-5181-487b-89eb-e2b471522202
+status: test
+description: |-
+  Detects the initial agent or persistent agent processes for Northstar C2 being run.
+  NorthStarC2 is an open-source command and control framework developed for penetration testing and red teaming purposes by Engin Demirbilek.
+  NorthStar C2 Framework consists of two applications, a server-side GUI web application for managing sessions and a client-side stager to communicate with C2 server.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_northstar_c2_agent_execution.yml
+- https://github.com/EnginDemirbilek/NorthStarC2/
+author: Raven Tait, Splunk
+date: 2021-06-23
+license: Apache-2.0
+tags:
+- attack.t1204.002
+- attack.t1547.001
+- attack.t1608
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - OriginalFileName: NorthstarStager.exe
+  - Image|endswith:
+    - \NorthstarStager.exe
+    - \SystemHealthCheck.exe
+  filter:
+    Image|endswith: \SystemHealthCheck.exe
+    Image|re|i: '^[a-z]:\\Program Files(?: \(x86\))?\\'
+  condition: selection and not filter
+level: high
+changed:
+  why: '''SystemHealthCheck.exe'' is a general name that an installed support tool may have too.'
+  was: 7852e68a9d842f3e
+tests:
+  match:
+  - Image: C:\Users\Public\SystemHealthCheck.exe
+  ignore:
+  - Image: C:\Program Files\Contoso\Support\SystemHealthCheck.exe

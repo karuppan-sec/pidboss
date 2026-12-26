@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AD Computer SPN Modified By User Account
+id: dbe30a35-b56d-4a7a-82c4-2433da06b342
+status: test
+description: |-
+  The following analytic detects a user account (non-machine account) adding or removing a servicePrincipalName (SPN) on a computer object in Active Directory, via Windows Security Event 5136.
+  In normal AD operations, SPN values on computer objects are managed exclusively by the computer account itself (during domain join or name change), by Domain Controllers during replication, or by the SYSTEM/NETWORK SERVICE context — all of which appear as accounts ending in the dollar sign ($) convention.
+  A named user account writing to the servicePrincipalName attribute of a computer object is anomalous and may indicate an attacker with delegated WriteProperty rights over computer accounts performing SPN manipulation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_ad_computer_spn_modified_by_user_account.yml
+- https://www.semperis.com/blog/identity-crisis-novel-vulnerabilities-leading-to-kerberos-downgrade-dos-and-full-domain-takeover/
+- https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-25177
+- https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5136
+author: Raven Tait, Splunk
+date: 2026-09-25
+license: Apache-2.0
+tags:
+- attack.t1689
+- attack.t1558.003
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5136
+    AttributeLDAPDisplayName: servicePrincipalName
+    ObjectClass: computer
+  filter:
+    SubjectUserName|endswith: $
+  filter_2:
+    SubjectUserSid:
+    - S-1-5-18
+    - S-1-5-19
+    - S-1-5-20
+  filter_3:
+  - SubjectUserName|contains:
+    - ANONYMOUS
+    - NT AUTHORITY
+  - SubjectUserName|endswith: SYSTEM
+  condition: selection and not filter and not filter_2 and not filter_3
+level: medium

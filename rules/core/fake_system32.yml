@@ -1,0 +1,19 @@
+id: fake-system32
+title: Program run from a fake System32 folder
+level: high
+tags: [attack.privilege-escalation, attack.t1548.002, attack.stealth, attack.t1036.005]
+logsource: {category: process_creation, product: windows}
+detection:
+  # Also catches 'C:\Windows \System32' (with a space), a known UAC bypass.
+  system32:
+    Image|re|i: '^[a-z]:\\.*\\(system32|syswow64)\\'
+  filter_real:
+    Image|re|i: '^[a-z]:\\(windows|windows\.old\\windows|\$windows\.~(bt|ws)(\\.*)?\\windows|\$winreagent\\.*)\\(.*\\)?(system32|syswow64)\\'
+  condition: system32 and not filter_real
+tests:
+  match:
+    - {Image: 'C:\Users\a\AppData\Local\Temp\system32\mmc.exe'}
+    - {Image: 'C:\Windows \System32\winsat.exe'}
+  ignore:
+    - {Image: 'C:\Windows\System32\mmc.exe'}
+    - {Image: 'C:\Windows\WinSxS\amd64_x\System32\a.exe'}

@@ -1,0 +1,48 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: detect-suspicious-commands-initiated-by-web-server-processes
+id: 7fdc5f4a-700d-4713-abfc-181f02968726
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Operation Soft Cell.
+  Operation Soft Cell is a series of campaigns targeting users' call logs at telecommunications providers throughout the world. These attacks date from as early as 2012.
+  Operation Soft Cell operators sometimes use legitimate web server processes to launch commands, especially for network discovery and user/owner discovery. The following query detects activity of this kind.
+  Reference - https://www.cybereason.com/blog/operation-soft-cell-a-worldwide-campaign-against-telecommunications-providers
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Discovery/detect-suspicious-commands-initiated-by-web-server-processes.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.defense-evasion
+- attack.discovery
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+  selection_2:
+  - AncestorImages|contains:
+    - \w3wp.exe|
+    - \beasvc.exe|
+    - \httpd.exe|
+    - \tomcat*|
+  - ParentImage|endswith:
+    - \w3wp.exe
+    - \beasvc.exe
+    - \httpd.exe
+  - ParentImage|contains: \tomcat
+  selection_3:
+  - CommandLine|contains: '%temp%'
+  - CommandLine|re|i:
+    - (?:^|[^0-9a-z])wget(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])whoami(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])certutil(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])systeminfo(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ping(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ipconfig(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])timeout(?:$|[^0-9a-z])
+  condition: selection and selection_2 and selection_3
+level: medium

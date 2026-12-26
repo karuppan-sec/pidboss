@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Script Execution via WMI
+id: aa73f80d-d728-4077-b226-81ea0c8be589
+status: test
+description: The following analytic detects the execution of scripts via Windows Management Instrumentation (WMI) by monitoring the process 'scrcons.exe'. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process creation events. WMI-based script execution is significant because adversaries often use it to perform malicious activities stealthily, such as system compromise, data exfiltration, or establishing persistence. If confirmed malicious, this activity could allow attackers to execute arbitrary code, escalate privileges, or maintain long-term access to the environment. Analysts should differentiate between legitimate administrative use and potential threats.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/script_execution_via_wmi.yml
+- https://redcanary.com/blog/child-processes/
+author: Rico Valdez, Michael Haag, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1047
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \scrcons.exe
+  condition: selection
+level: high

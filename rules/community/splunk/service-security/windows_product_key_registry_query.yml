@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Product Key Registry Query
+id: 977da0c0-c7d5-45de-8b7e-f79e959ca13d
+status: test
+description: |-
+  This Analytic detects the execution of a process attempting to access the registry for product key recovery purposes.
+  This behavior could be significant as it might indicate potential malware activity or attempts to bypass security measures or data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_product_key_registry_query.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/py.blankgrabber
+author: Teoderick Contreras, Splunk
+date: 2026-03-16
+license: Apache-2.0
+tags:
+- attack.t1012
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectName|endswith: \SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform
+  filter_windows:
+    ProcessName:
+    - C:\Windows\System32\sppsvc.exe
+    - C:\Windows\System32\SppExtComObj.Exe
+    - C:\Windows\System32\slui.exe
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\services.exe
+    - C:\Windows\explorer.exe
+  condition: selection and not filter_windows
+level: medium
+changed:
+  why: No program is excluded, not even sppsvc.exe, to which the key belongs.
+  was: d3fbecaee604ab50
+tests:
+  match:
+  - EventID: 4663
+    ObjectName: \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform
+    ProcessName: C:\Users\anna\AppData\Local\Temp\steal.exe
+  ignore:
+  - EventID: 4663
+    ObjectName: \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform
+    ProcessName: C:\Windows\System32\sppsvc.exe

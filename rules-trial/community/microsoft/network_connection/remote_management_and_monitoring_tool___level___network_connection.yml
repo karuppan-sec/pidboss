@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Monitoring tool - Level - Network Connection
+id: 809456ed-b3ff-4699-a2fb-837b17555f6c
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_Level_netconn.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationHostname|re|i:
+    - (?:^|[^0-9a-z])agents\.level\.io(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])online\.level\.io(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])builds\.level\.io(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])downloads\.level\.io(?:$|[^0-9a-z])
+    Image|re|i: (?:^|[^0-9a-z])level(?:$|[^0-9a-z])
+  condition: selection
+level: medium

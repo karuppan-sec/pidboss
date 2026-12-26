@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Rundll32 Shimcache Flush
+id: a913718a-25b6-11ec-96d3-acde48001122
+status: test
+description: The following analytic detects the execution of a suspicious rundll32 command line used to clear the shim cache. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs and command-line arguments. This activity is significant because clearing the shim cache is an anti-forensic technique aimed at evading detection and removing forensic artifacts. If confirmed malicious, this action could hinder incident response efforts, allowing an attacker to cover their tracks and maintain persistence on the compromised machine.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/rundll32_shimcache_flush.yml
+- https://blueteamops.medium.com/shimcache-flush-89daff28d15e
+author: Teoderick Contreras, Splunk
+date: 2021-10-05
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: apphelp.dll,ShimFlushCache
+  selection_2:
+  - Image|endswith: \rundll32.exe
+  - OriginalFileName: RUNDLL32.EXE
+  condition: selection and selection_2
+level: high

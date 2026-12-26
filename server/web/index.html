@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIDboss</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="gate" hidden></main>
+<div id="portal" hidden>
+  <header>
+    <strong>PIDboss</strong>
+    <nav aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#alerts">Alerts</a>
+      <a href="#rules">Rules</a>
+      <a href="#machines">Machines</a>
+    </nav>
+    <span id="connection" role="status"></span>
+    <button id="logout" class="plain">Sign out</button>
+  </header>
+  <main id="view"></main>
+</div>
+<dialog id="dialog"></dialog>
+<script src="/rules.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

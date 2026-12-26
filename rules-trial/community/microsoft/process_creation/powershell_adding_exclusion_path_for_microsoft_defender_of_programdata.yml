@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell adding exclusion path for Microsoft Defender of ProgramData
+id: bd6e909c-dfb1-4f8f-a94a-14d417bbe87b
+status: test
+description: Identify PowerShell creating an exclusion path of ProgramData directory for Microsoft Defender to not monitor.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/DEV-0270/PowerShell%20adding%20exclusion%20path%20for%20Microsoft%20Defender%20of%20ProgramData.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])try(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Add-MpPreference(?:$|[^0-9a-z])
+    - -ExclusionPath(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ProgramData(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])catch(?:$|[^0-9a-z])
+  condition: selection
+level: medium

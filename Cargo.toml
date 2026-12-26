@@ -1,0 +1,49 @@
+[package]
+name = "edr"
+version = "0.1.0"
+edition = "2021"
+description = "PIDboss: a detection-only EDR sensor for Windows"
+license = "Apache-2.0"
+publish = false
+default-run = "edr"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+evtx = { version = "0.17", default-features = false, features = ["multithreading"] }
+jiff = "0.2"
+memchr = "2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+ureq = { version = "3", features = ["json"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Wdk_Foundation",
+    "Wdk_System_SystemInformation",
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_EventLog",
+    "Win32_System_IO",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Ioctl"] }
+
+# Tests load thousands of rules. Without this, compiling their patterns
+# dominates the run.
+[profile.dev.package."*"]
+opt-level = 2

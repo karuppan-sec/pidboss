@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect Encoded Powershell
+id: f58a7f64-acd3-4cf6-ab6d-be76130cf251
+status: test
+description: This query will detect encoded powershell based on the parameters passed during process creation. This query will also work if the PowerShell executable is renamed or tampered with since detection is based solely on a regex of the launch string.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/Detect%20Encoded%20Powershell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (\s+-((?i)encod?e?d?c?o?m?m?a?n?d?|e|en|enc|ec)\s).*([A-Za-z0-9+/]{50,}[=]{0,2})
+  condition: selection
+level: medium

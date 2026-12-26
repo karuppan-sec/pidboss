@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Wermgr Alternate Data Stream in Temp Dir
+id: 65222e9b-9d0b-4bfe-8da1-199b98e1d44a
+status: test
+description: |-
+  The following analytic detects the wermgr.exe process creating an alternate stream in the temp directory. It leverages Sysmon EventID 15 to identify these actions.
+  This activity is significant because wermgr.exe is typically associated with error reporting, not file creation. Such activity is significant as it may indicate RoguePlanet malware, which creates an alternate stream in the temp directory to execute malicious code.
+  If confirmed malicious, this could lead to further malware infections, data exfiltration, or system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wermgr_alternate_data_stream_in_temp_dir.yml
+- https://github.com/MSNightmare/RoguePlanet/tree/main
+author: Teoderick Contreras, Splunk
+date: 2026-06-11
+license: Apache-2.0
+tags:
+- attack.t1564.004
+logsource:
+  product: windows
+  category: create_stream_hash
+detection:
+  selection:
+    TargetFilename|contains|all:
+    - \Temp\\
+    - '\wermgr.exe:'
+  condition: selection
+level: medium

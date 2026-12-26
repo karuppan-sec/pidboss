@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Execution of File with One Character in the Name
+id: 299472c4-8382-4c5b-82d9-718cda193393
+status: test
+description: "This query detects execution of files with one character in the name (e.g, a.exe, 7.ps1, g.vbs etc.). \nNormally files that are executed have more characters in the name and this can indicate a malicious file."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Hunting%20Queries/FileExecutionWithOneCharacterInTheName.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: \\[a-zA-Z0-9]\.[a-zA-Z0-9]{2,5}["]{1}
+  condition: selection
+level: medium

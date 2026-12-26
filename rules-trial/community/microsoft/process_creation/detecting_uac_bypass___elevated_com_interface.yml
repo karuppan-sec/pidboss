@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detecting UAC bypass - elevated COM interface
+id: 2d5efc71-2e91-4ca2-8506-857eecb453ec
+status: test
+description: This query identifies processes spawned with high integrity from dllhost.exe with a command line that contains one of three specific CLSID GUIDs.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/FalconFriday/Analytic%20Rules/UACBypass-1-elevated-COM.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \dllhost.exe
+    IntegrityLevel: High
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])E9495B87-D950-4AB5-87A5-FF6D70BF3E90(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])3E5FC7F9-9A51-4367-9063-A120244FBEC7(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])D2E7041B-2927-42fb-8E9F-7CE93B6DC937(?:$|[^0-9a-z])
+  condition: selection
+level: medium

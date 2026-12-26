@@ -1,0 +1,22 @@
+id: remote-service-control
+title: Another computer opened this one's service manager
+# Medium: management tools do this too.
+level: medium
+tags: [attack.lateral-movement, attack.t1021.002, attack.execution, attack.t1569.002]
+logsource: {service: security, product: windows}
+detection:
+  selection:
+    EventID: 5145
+    ShareName|endswith: '\IPC$'
+    RelativeTargetName: 'svcctl'
+    # %%4417 is WriteData.
+    AccessList|contains: '%%4417'
+  filter_same_machine:
+    IpAddress: ['127.0.0.1', '::1', '-']
+  condition: selection and not filter_same_machine
+tests:
+  match:
+    - {EventID: 5145, ShareName: '\\*\IPC$', RelativeTargetName: svcctl, AccessList: '%%1538 %%4417', IpAddress: 10.0.2.17}
+  ignore:
+    - {EventID: 5145, ShareName: '\\*\IPC$', RelativeTargetName: srvsvc, AccessList: '%%1538 %%4417', IpAddress: 10.0.2.17}
+    - {EventID: 5145, ShareName: '\\*\IPC$', RelativeTargetName: svcctl, AccessList: '%%1538 %%4417', IpAddress: '::1'}

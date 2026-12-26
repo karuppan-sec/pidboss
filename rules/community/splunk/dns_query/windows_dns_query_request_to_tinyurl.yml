@@ -1,0 +1,51 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows DNS Query Request To TinyUrl
+id: b1ea79da-719c-437c-acaf-5c93f838f425
+status: test
+description: |-
+  The following analytic detects a process located in a potentially suspicious location making DNS queries to known URL shortening services, specifically tinyurl.
+  URL shorteners are frequently used by threat actors to obfuscate malicious destinations, including phishing pages, malware distribution sites, or command-and-control (C2) endpoints.
+  While tinyurl.com is a legitimate service, its use in enterprise environments—particularly by non-browser processes or scripts—should be considered suspicious, especially if correlated with subsequent outbound connections, file downloads, process file path or credential prompts. Analysts should investigate the source process, execution context, and destination domain to determine intent and risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_dns_query_request_to_tinyurl.yml
+- https://x.com/Unit42_Intel/status/1919418143476199869
+author: Teoderick Contreras, Splunk
+date: 2021-11-18
+license: Apache-2.0
+tags:
+- attack.t1105
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    QueryName: tinyurl.com
+  selection_2:
+  - Image|contains:
+    - \AppData\\
+    - \Perflogs\\
+    - \ProgramData\\
+    - \Temp\\
+    - \Users\Public\\
+    - \Windows\Tasks\\
+  - Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+    - \cmd.exe
+    - \python.exe
+  filter_browser:
+    Image|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|Users\\[^\\]+\\AppData\\Local(?:\\Programs)?)\\(?:Google\\Chrome(?: Beta| Dev| SxS)?|Microsoft\\Edge(?:WebView|Core| Beta| Dev| SxS)?|Mozilla Firefox|Firefox (?:Developer Edition|Nightly)|WindowsApps\\Mozilla\.Firefox[^\\]*|Zen Browser|LibreWolf|BraveSoftware\\Brave-Browser|Vivaldi|Opera(?: GX)?)\\(?:[^\\]+\\){0,3}(?:chrome|msedge|msedgewebview2|firefox|zen|librewolf|brave|vivaldi|opera)\.exe$'
+  condition: selection and selection_2 and not filter_browser
+level: medium
+changed:
+  why: '''\AppData\'' matches Opera, Vivaldi and other per-user browsers, so clicking a tinyurl.com link fires.'
+  was: b0a60b15f77692cb
+tests:
+  match:
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    QueryName: tinyurl.com
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    QueryName: tinyurl.com
+  ignore:
+  - Image: C:\Users\anna\AppData\Local\Programs\Opera\opera.exe
+    QueryName: tinyurl.com

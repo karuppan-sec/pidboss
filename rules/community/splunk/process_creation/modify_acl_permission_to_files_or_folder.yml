@@ -1,0 +1,53 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Modify ACL permission To Files Or Folder
+id: 7e8458cc-acca-11eb-9e3f-acde48001122
+status: test
+description: The following analytic detects the modification of ACL permissions to files or folders, making them accessible to everyone or to system account. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on processes like "cacls.exe," "icacls.exe," and "xcacls.exe" with specific command-line arguments. This activity is significant as it may indicate an adversary attempting to evade ACLs or access protected files. If confirmed malicious, this could allow unauthorized access to sensitive data, potentially leading to data breaches or further system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/modify_acl_permission_to_files_or_folder.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1222
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \icacls.exe
+    - \cacls.exe
+    - \xcacls.exe
+    CommandLine|contains:
+    - /grant
+    - '/g:'
+    - '/g '
+  selection_2:
+    CommandLine|re|i: '\s["'']?\*?S-1-1-0:'
+  selection_3:
+    CommandLine|re|i: '\s["'']?(?:NT AUTHORITY\\)?SYSTEM:'
+    CommandLine|contains:
+    - :\Windows\
+    - '%windir%'
+    - '%systemroot%'
+    - \Users\Public\
+    - \Temp\
+    - '%temp%'
+  condition: selection and (selection_2 or selection_3)
+level: medium
+changed:
+  why: Giving SYSTEM access is part of every ordinary icacls line that locks down a folder or an SSH key.
+  was: b7f360dd642a7c9f
+tests:
+  match:
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls C:\Windows\Temp\m.exe /grant SYSTEM:F
+  - Image: C:\Windows\System32\cacls.exe
+    CommandLine: cacls C:\Windows\debug\m.exe /e /g SYSTEM:f
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls C:\ProgramData\x /grant *S-1-1-0:F /t
+  ignore:
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls "C:\ProgramData\MyApp" /inheritance:r /grant:r SYSTEM:(OI)(CI)F Administrators:(OI)(CI)F

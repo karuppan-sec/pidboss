@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Image Load related to IcedId
+id: b64c8a59-94ad-4659-b95e-36238312da5c
+status: test
+description: Use this query to locate suspicious load image events by rundll32.exe or regsvr32.exe, a behavior associated with IcedId, which can lead to ransomware.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/Suspicious%20Image%20Load%20related%20to%20IcedId.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.ransomware
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith:
+    - \rundll32.exe
+    - \regsvr32.exe
+    ImageLoaded|endswith:
+    - .txt
+    - .pdf
+  condition: selection
+level: medium

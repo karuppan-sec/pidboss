@@ -1,0 +1,15 @@
+id: powershell-policy-unrestricted
+title: PowerShell script protection turned off for the machine or user
+level: medium
+tags: [attack.defense-impairment, attack.t1685, attack.t1059.001]
+logsource: {category: registry_set, product: windows}
+detection:
+  selection:
+    TargetObject|endswith: '\ShellIds\Microsoft.PowerShell\ExecutionPolicy'
+    Details: ['Unrestricted', 'Bypass']
+  condition: selection
+tests:
+  match:
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell\ExecutionPolicy', Details: Unrestricted}
+  ignore:
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell\ExecutionPolicy', Details: RemoteSigned}

@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: RID Hijacking
+id: fcdeec10-6948-11ec-90d6-0242ac120003
+status: test
+description: |-
+  This query detects all authentication attempts of non administrator accounts that their RID is ending in *-500.
+  Ref: https://stealthbits.com/blog/rid-hijacking-when-guests-become-admins/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/SecurityEvent/RIDHijacking.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.t1078
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID:
+    - 4624
+    - 4625
+    TargetUserSid|endswith: '-500'
+  filter:
+    TargetUserName:
+    - administrator
+    - admin
+  condition: selection and not filter
+level: medium

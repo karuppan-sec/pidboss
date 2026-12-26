@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Discord download invoked from cmd line (ASIM Version)
+id: 3169dc83-9e97-452c-afcc-baebdb0ddf7c
+status: test
+description: This hunting query looks for hosts that have attempted to interact with the Discord CDN. This activity is not normally invoked from the command line and could indicate C2, exfiltration, or malware delivery activity.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/ASimProcess/Discorddownloadinvokedfromcmdline(ASIMVersion).yaml
+author: Pete Bryan
+license: MIT
+tags:
+- attack.execution
+- attack.command-and-control
+- attack.exfiltration
+- attack.t1204
+- attack.t1102
+- attack.t1567
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])cdn\.discordapp\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])moc\.ppadrocsid\.ndc(?:$|[^0-9a-z])
+  selection_2:
+  - Image|re|i:
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell_ise\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+  - CommandLine|re|i: (?:^|[^0-9a-z])powershell(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Excel file download domain pattern
+id: 1dd47f50-d42d-4e2f-9c2b-6e6c22147916
+status: test
+description: |-
+  BazaCall is a campaign that manipulate users into calling a customer support center, where they are instructed to download an Excel file to unsubscribe from a phony service. When the user opens the Excel file, they are prompted to enable a malicious macro that infects their device with BazaLoader.
+  This query surfaces connections to the distinctive .xyz domains that the BazaCall campaign uses to host malicious Excel files.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Bazacall/Excel%20file%20download%20domain%20pattern.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationHostname|re|i: .{14}\.xyz/config\.php
+  condition: selection
+level: medium

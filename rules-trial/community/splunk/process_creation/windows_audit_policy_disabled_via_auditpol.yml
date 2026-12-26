@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Audit Policy Disabled via Auditpol
+id: 14e008e5-6723-4298-b0d4-e95b24e10c18
+status: test
+description: The following analytic identifies the execution of `auditpol.exe` with the "/set" command-line argument in order to disable a specific category or sub-category from the audit policy. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity can be significant as it indicates potential defense evasion by adversaries or Red Teams, aiming to limit data that can be leveraged for detections and audits. If confirmed malicious, this behavior could allow attackers to bypass defenses, and plan further attacks, potentially leading to full machine compromise or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_audit_policy_disabled_via_auditpol.yml
+- https://www.microsoft.com/en-us/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
+- https://www.cybereason.com/blog/research/prometei-botnet-exploiting-microsoft-exchange-vulnerabilities
+- https://attack.mitre.org/techniques/T1562/002/
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-set
+author: Nasreddine Bencherchali, Splunk
+date: 2025-02-19
+license: Apache-2.0
+tags:
+- attack.t1685.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - /set
+    - disable
+  selection_2:
+    CommandLine|contains:
+    - '/success:'
+    - '/failure:'
+  selection_3:
+  - Image|endswith: \auditpol.exe
+  - OriginalFileName: AUDITPOL.EXE
+  filter:
+    CommandLine|contains:
+    - /\?
+    - /exclude
+  condition: selection and selection_2 and selection_3 and not filter
+level: medium

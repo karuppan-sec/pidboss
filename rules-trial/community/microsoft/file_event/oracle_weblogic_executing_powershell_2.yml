@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: oracle-webLogic-executing-powershell (2)
+id: 2397f77e-e33e-4658-9a81-fe9dbafb810d-2
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Sysrv botnet evolution.
+  Sysrv is a Go-based botnet that targets both Windows and Linux servers, and steals resources to mine cryptocurrency.
+  The following query finds instances of Oracle WebLogic being exploited to run a PowerShell script that downloads payloads.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Sysrv-botnet/oracle-webLogic-executing-powershell.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    ParentImage|endswith: \wlsvcX64.exe
+    Image|endswith: \powershell.exe
+  condition: selection
+level: medium

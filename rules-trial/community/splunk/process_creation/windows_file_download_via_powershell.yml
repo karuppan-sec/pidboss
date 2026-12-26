@@ -1,0 +1,84 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows File Download Via PowerShell
+id: 58c4e56c-b5b8-46a3-b5fb-6537dca3c6de
+status: test
+description: |-
+  Detects PowerShell command lines that call a .NET WebClient download method
+  or use Invoke-WebRequest or its common aliases to reference an HTTP or HTTPS
+  resource. Invoke-WebRequest with an explicit URI or output-file parameter
+  can also match when a variable supplies the URL. Use the process and parent
+  command lines to establish whether the transfer was expected.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_file_download_via_powershell.yml
+- https://learn.microsoft.com/en-us/dotnet/api/system.net.webclient?view=net-9.0#methods
+- https://blog.malwarebytes.com/malwarebytes-news/2021/02/lazyscripter-from-empire-to-double-rat/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1059.001/T1059.001.md
+- https://thedfirreport.com/2023/05/22/icedid-macro-ends-in-nokoyawa-ransomware/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1105/T1105.yaml#L816
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2021-03-01
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  selection_2:
+    CommandLine|contains: Invoke-WebRequest
+  selection_3:
+    CommandLine|contains: Invoke-RestMethod
+  selection_4:
+    CommandLine|contains: Start-BitsTransfer
+  selection_5:
+    CommandLine|contains: 'iwr '
+  selection_6:
+    CommandLine|contains: 'wget '
+  selection_7:
+    CommandLine|contains: 'curl '
+  selection_8:
+    CommandLine|contains: ' irm '
+  selection_9:
+    CommandLine|contains: '"irm '
+  selection_10:
+    CommandLine|contains: '''irm '
+  selection_11:
+    CommandLine|contains: '(irm '
+  selection_12:
+    CommandLine|contains: '{irm '
+  selection_13:
+    CommandLine|contains: ';irm '
+  selection_14:
+    CommandLine|contains: '|irm '
+  selection_15:
+    CommandLine|contains: DownloadData
+  selection_16:
+    CommandLine|contains: DownloadFile
+  selection_17:
+    CommandLine|contains: DownloadString
+  selection_18:
+    CommandLine|contains: .OpenRead(
+  selection_19:
+    CommandLine|contains: WebRequest]::Create
+  selection_20:
+    CommandLine|contains|all:
+    - HttpClient
+    - Async(
+  selection_21:
+    CommandLine|contains:
+    - XMLHTTP
+    - WinHttpRequest
+  selection_22:
+    CommandLine|contains: .Send(
+  condition: selection and (selection_2 or selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or selection_8 or selection_9 or selection_10 or selection_11 or selection_12 or selection_13 or selection_14 or selection_15 or selection_16 or selection_17 or selection_18 or selection_19 or selection_20 or (selection_21 and selection_22))
+level: medium

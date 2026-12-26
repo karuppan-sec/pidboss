@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows WinRAR Launched Outside Default Installation Directory
+id: 3b711292-9793-4a88-8e89-6e016cfbc09c
+status: test
+description: |-
+  This Analytics detects the execution of WinRAR or RAR outside the default installation directory.
+  This behavior can be significant as it could indicate attempts to archive collected sensitive data from the endpoint for exfiltration.
+  We recommend reviewing the process path and the parent process path to determine if the execution is legitimate and if possible validate the data being archived.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_winrar_launched_outside_default_installation_directory.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/py.blankgrabber
+author: Teoderick Contreras, Splunk
+date: 2026-03-16
+license: Apache-2.0
+tags:
+- attack.t1047
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \Winrar.exe
+    - \rar.exe
+  filter:
+    Image|contains:
+    - :\Program Files (x86)\WinRAR\\
+    - :\Program Files\WinRAR\\
+  condition: selection and not filter
+level: medium

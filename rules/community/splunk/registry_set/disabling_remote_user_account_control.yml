@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disabling Remote User Account Control
+id: bbc644bc-37df-4e1a-9c88-ec9a53e2038c
+status: test
+description: The following analytic identifies modifications to the registry key that controls the enforcement of Windows User Account Control (UAC). It detects changes to the registry path `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\EnableLUA` where the value is set to `0x00000000`. This activity is significant because disabling UAC can allow unauthorized changes to the system without user consent, potentially leading to privilege escalation. If confirmed malicious, an attacker could gain elevated privileges, making it easier to execute further attacks or maintain persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disabling_remote_user_account_control.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1548.002/T1548.002.yaml#L151
+author: David Dorsey, Patrick Bareiss, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1548.002
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Microsoft\Windows\CurrentVersion\Policies\System\EnableLUA
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  condition: selection
+level: high

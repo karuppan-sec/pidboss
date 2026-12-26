@@ -1,0 +1,70 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Browser Process Launched with Unusual Flags
+id: 841e2abc-0442-4e7f-b445-b22680632a08
+status: test
+description: The following analytic detects the use of unusual browser flags, specifically --mute-audio and --do-not-elevate, which deviate from standard browser launch behavior. These flags may indicate automated scripts, testing environments, or attempts to modify browser functionality for silent operation or restricted privilege execution. Detection focuses on non-standard launch parameters, unexpected process behavior, or deviations from baseline configurations. Monitoring such flag usage helps identify potentially suspicious activity, misconfigurations, or policy violations, enabling security teams to investigate anomalies, ensure system compliance, and differentiate legitimate administrative or testing uses from unusual or unauthorized operations.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_browser_process_launched_with_unusual_flags.yml
+- https://www.recordedfuture.com/research/from-castleloader-to-castlerat-tag-150-advances-operations
+- https://peter.sh/experiments/chromium-command-line-switches/
+author: Teoderick Contreras, Splunk
+date: 2023-09-19
+license: Apache-2.0
+tags:
+- attack.t1185
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \chrome.exe
+    - \msedge.exe
+    - \brave.exe
+    - \firefox.exe
+    CommandLine|contains:
+    - --mute-audio
+    - --no-de-elevate
+    - --do-not-de-elevate
+    - --disable-audio
+  filter:
+    ParentImage|endswith:
+    - \chrome.exe
+    - \msedge.exe
+    - \brave.exe
+    - \firefox.exe
+    - \explorer.exe
+  filter_2:
+    ParentImage|startswith:
+    - C:\Program Files
+    - C:\Windows\System32\\
+    - C:\Windows\SysWow64\\
+  filter_3:
+  - Image|contains:
+    - \ms-playwright\
+    - \.cache\puppeteer\
+    - \.cache\selenium\
+  - ParentImage|endswith:
+    - \chromedriver.exe
+    - \msedgedriver.exe
+    - \geckodriver.exe
+  - CommandLine|contains:
+    - \playwright_
+    - \puppeteer_dev_
+  condition: selection and not filter and not filter_2 and not filter_3
+level: medium
+changed:
+  why: --mute-audio is a default option of Playwright and Puppeteer.
+  was: ada3ebe6919e2d4a
+tests:
+  match:
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    CommandLine: chrome.exe --headless=new --mute-audio --window-position=-32000,-32000 http://x
+    ParentImage: C:\Users\Public\x.exe
+  ignore:
+  - Image: C:\Users\anna\AppData\Local\ms-playwright\chromium-1187\chrome-win\chrome.exe
+    CommandLine: chrome.exe --enable-automation --headless --hide-scrollbars --mute-audio --remote-debugging-pipe about:blank
+    ParentImage: C:\Users\anna\AppData\Local\Programs\Python\Python312\python.exe
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    CommandLine: '"C:\Program Files\Google\Chrome\Application\chrome.exe" --mute-audio --remote-debugging-port=0 --user-data-dir=C:\Users\anna\AppData\Local\Temp\puppeteer_dev_chrome_profile-a1b2 about:blank'
+    ParentImage: C:\nvm4w\nodejs\node.exe

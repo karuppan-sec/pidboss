@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Download Files Using Telegram
+id: 58194e28-ae5e-11eb-8912-acde48001122
+status: test
+description: The following analytic detects suspicious file downloads by the Telegram application on a Windows system. It leverages Sysmon EventCode 15 to identify instances where Telegram.exe creates files with a Zone.Identifier, indicating a download. This activity is significant as it may indicate an adversary using Telegram to download malicious tools, such as network scanners, for further exploitation. If confirmed malicious, this behavior could lead to network mapping, lateral movement, and potential compromise of additional systems within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/download_files_using_telegram.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1105
+logsource:
+  product: windows
+  category: create_stream_hash
+detection:
+  selection:
+    Image|endswith: \telegram.exe
+    TargetFilename|endswith: :Zone.Identifier
+  condition: selection
+level: high

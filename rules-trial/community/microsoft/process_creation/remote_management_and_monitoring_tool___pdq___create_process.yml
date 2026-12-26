@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Monitoring tool - PDQ - Create Process
+id: 262e8802-7dd0-4825-830f-3f0a034cc8b4
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_PDQ_createproc.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Product|re|i: (?:^|[^0-9a-z])PDQConnectAgent(?:$|[^0-9a-z])
+  - Image|endswith: \pdq-connect-agent.exe
+  condition: selection
+level: medium

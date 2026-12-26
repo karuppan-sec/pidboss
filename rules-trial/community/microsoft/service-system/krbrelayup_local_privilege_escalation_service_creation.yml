@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: KrbRelayUp Local Privilege Escalation Service Creation
+id: ccbc73a1-d303-4613-aed4-478e996f454e
+status: test
+description: This query detects the default service name created by KrbRelayUp. KrbRelayUp is Local Privilege Escalation tool that combine features of Rubeus and KrbRelay.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/KrbRelayUpServiceCreation.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.t1543
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    EventID: 7045
+  selection_2:
+  - ServiceName|re|i: (?:^|[^0-9a-z])KrbSCM(?:$|[^0-9a-z])
+  - ImagePath|re|i: (?:^|[^0-9a-z])KrbSCM(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: high

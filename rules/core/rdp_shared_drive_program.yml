@@ -1,0 +1,14 @@
+id: rdp-shared-drive-program
+title: Program run from the drive of a remote desktop client
+level: high
+tags: [attack.lateral-movement, attack.t1021.001, attack.t1570]
+logsource: {category: process_creation, product: windows}
+detection:
+  selection:
+    Image|startswith: '\\\\tsclient\'
+  condition: selection
+tests:
+  match:
+    - {Image: '\\tsclient\c\temp\a.exe'}
+  ignore:
+    - {Image: 'C:\tsclient\a.exe'}

@@ -1,0 +1,19 @@
+id: local-account-created
+title: Local user account created
+level: medium
+tags: [attack.persistence, attack.t1136.001]
+logsource: {category: registry_add, product: windows}
+detection:
+  selection:
+    Image|endswith: '\lsass.exe'
+    EventType: 'CreateKey'
+    TargetObject|contains: '\SAM\Domains\Account\Users\Names\'
+  # Accounts Windows itself makes.
+  filter_builtin:
+    TargetObject|endswith: ['\Names\WDAGUtilityAccount', '\Names\DefaultAccount', '\Names\Guest', '\Names\Administrator', '\Names\defaultuser0']
+  condition: selection and not filter_builtin
+tests:
+  match:
+    - {EventType: CreateKey, Image: 'C:\windows\system32\lsass.exe', TargetObject: 'HKLM\SAM\SAM\Domains\Account\Users\Names\support'}
+  ignore:
+    - {EventType: CreateKey, Image: 'C:\windows\system32\lsass.exe', TargetObject: 'HKLM\SAM\SAM\Domains\Account\Users\Names\Guest'}

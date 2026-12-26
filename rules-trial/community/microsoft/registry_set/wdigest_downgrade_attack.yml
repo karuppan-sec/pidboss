@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: WDigest downgrade attack
+id: f6502545-ae3a-4232-a8b0-79d87e5c98d7
+status: test
+description: |-
+  When the WDigest Authentication protocol is enabled, plain text passwords are stored in the Local Security Authority Subsystem Service (LSASS) exposing them to theft. This setting will prevent WDigest from storing credentials in memory.
+  Ref: https://www.microsoft.com/en-us/security/blog/2022/07/27/untangling-knotweed-european-private-sector-offensive-actor-using-0-day-exploits/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/WDigestDowngradeAttack.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1003
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject: HKLM\System\CurrentControlSet\Control\SecurityProviders\WDigest\UseLogonCredential
+  filter:
+    Details: DWORD (0x00000000)
+  condition: selection and not filter
+level: medium

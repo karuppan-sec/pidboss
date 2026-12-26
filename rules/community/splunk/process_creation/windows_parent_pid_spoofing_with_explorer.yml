@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Parent PID Spoofing with Explorer
+id: 17f8f69c-5d00-4c88-9c6f-493bbdef20a1
+status: test
+description: The following analytic identifies a suspicious `explorer.exe` process with the `/root` command-line parameter. This detection leverages Endpoint Detection and Response (EDR) telemetry, focusing on process and command-line data. The presence of `/root` in `explorer.exe` is significant as it may indicate parent process spoofing, a technique used by malware to evade detection. If confirmed malicious, this activity could allow an attacker to operate undetected, potentially leading to unauthorized access, privilege escalation, or persistent threats within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_parent_pid_spoofing_with_explorer.yml
+- https://x.com/CyberRaiju/status/1273597319322058752?s=20
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1134.004/T1134.004.yaml#L90
+author: Teoderick Contreras, Splunk
+date: 2022-05-30
+license: Apache-2.0
+tags:
+- attack.t1134.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: explorer\.exe["']?\s.*/root,\s*["']?[^"']*\.(?:exe|com|scr|bat|cmd|vbs|vbe|js|jse|ps1|hta|lnk|msi|dll|cpl)(?:["'\s,]|$)
+  condition: selection
+level: high
+changed:
+  why: '''explorer.exe /e,/root,D:\Projects'' is a documented switch to open a folder as root; it is common in desktop shortcuts.'
+  was: 44c6aa1ee9b3a617
+tests:
+  match:
+  - CommandLine: explorer.exe /root,"C:\Windows\System32\calc.exe"
+  ignore:
+  - CommandLine: explorer.exe /e,/root,D:\Projects

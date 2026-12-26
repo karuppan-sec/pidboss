@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Domain Controller Discovery with Nltest
+id: 41243735-89a7-4c83-bcdd-570aa78f00a1
+status: test
+description: The following analytic detects the execution of `nltest.exe` with command-line arguments `/dclist:` or `/dsgetdc:` to discover domain controllers. It leverages Endpoint Detection and Response (EDR) data, focusing on process names and command-line arguments. This activity is significant because both Red Teams and adversaries use `nltest.exe` for situational awareness and Active Directory discovery. If confirmed malicious, this behavior could allow attackers to map out domain controllers, facilitating further attacks such as privilege escalation or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/domain_controller_discovery_with_nltest.yml
+- https://attack.mitre.org/techniques/T1018/
+- https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc731935(v=ws.11)
+author: Mauricio Velazco, Splunk
+date: 2021-09-01
+license: Apache-2.0
+tags:
+- attack.t1018
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - '/dclist:'
+    - '/dsgetdc:'
+  selection_2:
+  - Image|endswith: \nltest.exe
+  - OriginalFileName: nltestrk.exe
+  condition: selection and selection_2
+level: medium
+changed:
+  why: Administrators use this command too, so it no longer counts as high.
+  was: b3100f00ea3b20c6
+tests:
+  match:
+  - Image: C:\Windows\System32\nltest.exe
+    CommandLine: nltest /dclist:corp.example
+  ignore:
+  - Image: C:\Windows\System32\nltest.exe
+    CommandLine: nltest /server:PC17 /sc_query:corp.example

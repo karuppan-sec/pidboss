@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Rundll32 StartW
+id: 9319dda5-73f2-4d43-a85a-67ce961bddb7
+status: test
+description: The following analytic identifies the execution of rundll32.exe with the DLL function names "Start" and "StartW," commonly associated with Cobalt Strike payloads. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions and process metadata. This activity is significant as it often indicates the presence of malicious payloads, such as Cobalt Strike, which can lead to unauthorized code execution. If confirmed malicious, this activity could allow attackers to inject shellcode, escalate privileges, and maintain persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/suspicious_rundll32_startw.yml
+- https://attack.mitre.org/techniques/T1218/011/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1218.011/T1218.011.md
+- https://hstechdocs.helpsystems.com/manuals/cobaltstrike/current/userguide/index.htm#cshid=1036
+- https://lolbas-project.github.io/lolbas/Binaries/Rundll32/
+- https://bohops.com/2018/02/26/leveraging-inf-sct-fetch-execute-techniques-for-bypass-evasion-persistence/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1218.011/T1218.011.yaml#L195
+author: Michael Haag, Splunk
+date: 2021-02-09
+license: Apache-2.0
+tags:
+- attack.t1218.011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \rundll32.exe
+  - OriginalFileName: RUNDLL32.EXE
+  selection_2:
+  - CommandLine|endswith: startw
+  - CommandLine|contains: 'startw '
+  condition: selection and selection_2
+level: high

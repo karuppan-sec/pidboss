@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Impair Defense Disable PUA Protection
+id: fbfef407-cfee-4866-88c1-f8de1c16147c
+status: test
+description: The following analytic detects a modification in the Windows registry to disable Windows Defender PUA protection by setting PUAProtection to 0. This detection leverages data from the Endpoint.Registry datamodel, focusing on registry path changes related to Windows Defender. Disabling PUA protection is significant as it reduces defenses against Potentially Unwanted Applications (PUAs), which, while not always malicious, can negatively impact user experience and security. If confirmed malicious, this activity could allow an attacker to introduce adware, browser toolbars, or other unwanted software, potentially compromising system integrity and user productivity.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_impair_defense_disable_pua_protection.yml
+- https://x.com/malmoeb/status/1742604217989415386?s=20
+- https://github.com/undergroundwires/privacy.sexy
+author: Teoderick Contreras, Splunk
+date: 2024-01-29
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_2:
+  - TargetObject|endswith: \Windows Defender\PUAProtection
+  - TargetObject|contains: \Windows Defender\PUAProtection\\
+  condition: selection and selection_2
+level: high

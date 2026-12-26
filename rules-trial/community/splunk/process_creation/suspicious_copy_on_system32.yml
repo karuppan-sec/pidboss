@@ -1,0 +1,50 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Copy on System32
+id: ce633e56-25b2-11ec-9e76-acde48001122
+status: test
+description: |-
+  The following analytic detects potentially suspicious file copy operations targeting the
+  System32 or SysWow64 directories as source, often indicative of malicious activity.
+  It leverages data from Endpoint Detection and Response (EDR) agents,
+  focusing on activity initiated by command-line tools like cmd.exe or PowerShell.
+  This behavior is significant as it may indicate an attempt to evade defenses by copying
+  an existing binary from the system directory and renaming it.
+  If confirmed malicious, this activity could allow an attacker to execute
+  code undetected and potentially leading to system compromise or further lateral movement
+  within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/suspicious_copy_on_system32.yml
+- https://www.hybrid-analysis.com/sample/8da5b75b6380a41eee3a399c43dfe0d99eeefaa1fd21027a07b1ecaa4cd96fdd?environmentId=120
+- https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques/
+author: Teoderick Contreras, Nasreddine Bencherchali, Splunk
+date: 2021-10-05
+license: Apache-2.0
+tags:
+- attack.t1036.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \sqlps.exe
+    - \sqltoolsps.exe
+    CommandLine|contains:
+    - ' "C:\Windows\System32\\'
+    - ' \''C:\Windows\System32\\'
+    - ' C:\Windows\System32\\'
+    - ' "C:\Windows\SysWow64\\'
+    - ' \''C:\Windows\SysWow64\\'
+    - ' C:\Windows\SysWow64\\'
+  selection_2:
+  - Image|endswith:
+    - \copy.exe
+    - \xcopy.exe
+  - OriginalFileName:
+    - copy.exe
+    - xcopy.exe
+  condition: selection and selection_2
+level: medium

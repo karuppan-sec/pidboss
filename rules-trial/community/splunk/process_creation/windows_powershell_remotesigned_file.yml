@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Powershell RemoteSigned File
+id: f7f7456b-470d-4a95-9703-698250645ff4
+status: test
+description: The following analytic identifies the use of the "remotesigned" execution policy for PowerShell scripts. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions containing "remotesigned" and "-File". This activity is significant because the "remotesigned" policy allows locally created scripts to run without restrictions, posing a potential security risk. If confirmed malicious, an attacker could execute unauthorized scripts, leading to code execution, privilege escalation, or persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_remotesigned_file.yml
+- https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/set-executionpolicy?view=powershell-7.3
+author: Teoderick Contreras, Splunk
+date: 2023-06-16
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - ' remotesigned '
+    - ' -File '
+  selection_2:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  condition: selection and selection_2
+level: medium

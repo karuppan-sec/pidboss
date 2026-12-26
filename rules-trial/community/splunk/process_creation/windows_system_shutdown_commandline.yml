@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Shutdown CommandLine
+id: 4fee57b8-d825-4bf3-9ea8-bf405cdb614c
+status: test
+description: The following analytic identifies the execution of the Windows shutdown command via the command line interface. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because attackers may use the shutdown command to erase tracks, cause disruption, or ensure changes take effect after installing backdoors. If confirmed malicious, this activity could lead to system downtime, denial of service, or evasion of security tools, impacting the overall security posture of the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_system_shutdown_commandline.yml
+- https://attack.mitre.org/techniques/T1529/
+- https://www.mandiant.com/resources/analyzing-dark-crystal-rat-backdoor
+author: Teoderick Contreras, Splunk
+date: 2022-07-27
+license: Apache-2.0
+tags:
+- attack.t1529
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: shutdown
+  selection_2:
+    CommandLine|contains:
+    - ' /s'
+    - ' -s'
+  selection_3:
+    CommandLine|contains:
+    - ' /t'
+    - ' -t'
+    - ' /f'
+    - ' -f'
+  selection_4:
+  - Image|endswith: \shutdown.exe
+  - OriginalFileName: shutdown.exe
+  condition: selection and selection_2 and selection_3 and selection_4
+level: medium

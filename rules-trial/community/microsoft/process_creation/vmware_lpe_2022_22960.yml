@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: VMWare-LPE-2022-22960
+id: 1d468d49-ffea-4daf-ba6b-72525ec17b61
+status: test
+description: |-
+  The query checks process command being placed into the script; CVE-2022-22960 allows a user to write to it and be executed as root.
+  This vulnerability of VMware Workspace ONE Access, Identity Manager and vRealize Automation contain a privilege escalation vulnerability due to improper permissions in support scripts.
+  CVE: CVE-2022-22960.
+  Read more here:.
+  https://www.cisa.gov/uscert/ncas/alerts/aa22-138b
+  https://www.vmware.com/security/advisories/VMSA-2022-0011.html
+  Tags: #exploit #CVE-2022-22960
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/VMWare-LPE-2022-22960.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.privilege-escalation
+- attack.t1204
+- attack.t1548
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - ParentCommandLine|re|i:
+    - /opt/vmware/certproxy/bing/certproxyService\.sh(?:$|[^0-9a-z])
+    - /horizon/scripts/exportCustomGroupUsers\.sh(?:$|[^0-9a-z])
+    - /horizon/scripts/extractUserIdFromDatabase\.sh(?:$|[^0-9a-z])
+  - Image|re|i:
+    - (?:^|[^0-9a-z])certproxyService\.sh(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])exportCustomGroupUsers\.sh(?:$|[^0-9a-z])
+    - '(?:^|[^0-9a-z])extractUserIdFromDatabase\.sh '
+  condition: selection
+level: medium

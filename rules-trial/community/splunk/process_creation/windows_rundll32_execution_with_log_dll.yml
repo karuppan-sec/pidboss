@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Rundll32 Execution With Log.DLL
+id: f9593331-804c-4268-8b4c-2693c5ae786c
+status: test
+description: |-
+  Identifies the execution of rundll32 with a command line argument of "log.dll", as used in the Lotus Blossom Chrysalis backdoor campaign.
+  Attackers placed a malicious "log.dll" in "%AppData%\Bluetooth" and invoked it via rundll32.exe "log.dll,LogInit" to decrypt and execute ShellCode.
+  The legitimate Bitdefender Submission Wizard (BDSubmit.exe, bdsw.exe) also uses log.dll and is vulnerable to DLL sideloading.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_rundll32_execution_with_log_dll.yml
+- https://attack.mitre.org/techniques/T1574/002/
+- https://www.rapid7.com/blog/post/tr-chrysalis-backdoor-dive-into-lotus-blossoms-toolkit/
+- https://attack.mitre.org/groups/G0065/
+author: Michael Haag, Splunk
+date: 2026-03-16
+license: Apache-2.0
+tags:
+- attack.t1574
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: ' log.dll'
+  selection_2:
+  - Image|endswith: \rundll32.exe
+  - OriginalFileName: RUNDLL32.EXE
+  condition: selection and selection_2
+level: medium

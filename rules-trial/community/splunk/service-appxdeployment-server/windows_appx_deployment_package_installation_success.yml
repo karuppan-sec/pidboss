@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AppX Deployment Package Installation Success
+id: 1234abcd-5678-90ef-1234-56789abcdef0
+status: test
+description: This analytic detects successful MSIX/AppX package installations on Windows systems by monitoring EventID 854 in the Microsoft-Windows-AppXDeployment-Server/Operational log. This event is generated when an MSIX/AppX package has been successfully installed on a system. While most package installations are legitimate, monitoring these events can help identify unauthorized or suspicious package installations, especially when correlated with other events such as unsigned package installations (EventID 603 with Flags=8388608) or full trust package installations (EventID 400 with HasFullTrust=true).
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_appx_deployment_package_installation_success.yml
+- https://learn.microsoft.com/en-us/windows/win32/appxpkg/troubleshooting
+- https://www.appdeploynews.com/packaging-types/msix/troubleshooting-an-msix-package/
+- https://www.advancedinstaller.com/msix-installation-or-launching-errors-and-fixes.html
+author: Michael Haag, Splunk
+date: 2025-08-18
+license: Apache-2.0
+tags:
+- attack.t1204.002
+logsource:
+  product: windows
+  service: appxdeployment-server
+detection:
+  selection:
+    EventID: 854
+  condition: selection
+level: medium

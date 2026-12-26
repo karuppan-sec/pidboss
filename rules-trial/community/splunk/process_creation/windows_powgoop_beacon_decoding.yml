@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowGoop Beacon Decoding
+id: 4d0480d8-80c4-4f74-84fe-2ab7fb514c85
+status: test
+description: |-
+  Detects a DLL decoding and executing the PowGoop config.txt payload, the stage in the MuddyWater infection chain where an obfuscated PowerShell beacon is unwrapped and live C2 communication begins.
+  PowGoop is the primary loader used by MuddyWater (also tracked as SeedWorm, Static Kitten, and MERCURY) and has been their main initial access loader since at least 2020.
+  It abuses DLL side-loading against a fake GoogleUpdate.exe to execute a multi-stage decoding chain, a fully functional PowerShell backdoor disguised with a benign extension.
+  The config.txt contains a hardcoded C2 address and victim GUID, beacons via modified base64-encoded HTTP, and runs C2 traffic under the legitimate Google Update process to evade network detection.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powgoop_beacon_decoding.yml
+- https://www.cisa.gov/uscert/sites/default/files/publications/AA22-055A_Iranian_Government-Sponsored_Actors_Conduct_Cyber_Operations.pdf
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: rundll32.exe
+    Image|endswith: \powershell.exe
+    CommandLine|contains|all:
+    - FromBase64String
+    - config.txt
+  condition: selection
+level: high

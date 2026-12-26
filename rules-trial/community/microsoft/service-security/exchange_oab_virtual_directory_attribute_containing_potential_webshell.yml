@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Exchange OAB Virtual Directory Attribute Containing Potential Webshell
+id: faf1a6ff-53b5-4f92-8c55-4b20e9957594
+status: test
+description: |-
+  This query uses Windows Event ID 5136 in order to detect potential webshell deployment by exploitation of CVE-2021-27065.
+  This query looks for changes to the InternalHostName or ExternalHostName properties of Exchange OAB Virtual Directory objects in AD Directory Services where the new objects contain potential webshell objects.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Analytic%20Rules/ExchangeOABVirtualDirectoryAttributeContainingPotentialWebshell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+- attack.t1190
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5136
+    ObjectClass: msExchOABVirtualDirectory
+    AttributeLDAPDisplayName:
+    - msExchExternalHostName
+    - msExchInternalHostName
+    AttributeValue|re|i: (?:^|[^0-9a-z])script(?:$|[^0-9a-z])
+  condition: selection
+level: high

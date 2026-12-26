@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: BadUSB LOLBIN execution via certutil (HID injection via Run dialog)
+id: d71e736b-f6e7-4acb-86f5-3696041868d7
+status: test
+description: |-
+  Identifies certutil.exe or cmd.exe spawned by explorer.exe with download or decode flags,
+  consistent with BadUSB HID injection payloads that use WIN+R to invoke certutil as a
+  living-off-the-land binary. The explorer.exe parent distinguishes Run dialog execution from
+  scripted or interactive certutil use. Covers urlcache download and base64 decode paths.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/MultipleDataSources/BadUSBCertutilLOLBIN.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+- attack.defense-evasion
+- attack.command-and-control
+- attack.t1200
+- attack.t1027
+- attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \certutil.exe
+    ParentImage|endswith: \explorer.exe
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])urlcache(?:$|[^0-9a-z])
+    - -decode(?:$|[^0-9a-z])
+    - -decodehex(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])verifyctl(?:$|[^0-9a-z])
+  selection_2:
+    Image|endswith: \cmd.exe
+    ParentImage|endswith: \explorer.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])certutil(?:$|[^0-9a-z])
+  selection_3:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])urlcache(?:$|[^0-9a-z])
+    - -decode(?:$|[^0-9a-z])
+    - -decodehex(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])verifyctl(?:$|[^0-9a-z])
+  condition: selection or (selection_2 and selection_3)
+level: medium

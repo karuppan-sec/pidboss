@@ -1,0 +1,51 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Known Nylon Typhoon Registry modifications patterns (2)
+id: f090f8f4a-b986-42d2-b536-e0795c723e25-2
+status: test
+description: This query identifies instances where malware intentionally configures the browser settings for its use by modifying the following registry entries by Nylon Typhoon threat actor.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Legacy%20IOC%20based%20Threat%20Protection/Hunting%20Queries/NylonTyphoonRegIOCPatterns.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.t1546.012
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4657
+    '|re|i':
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Main(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Recovery(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Privacy(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ZoneMap(?:$|[^0-9a-z])
+    ObjectName|re|i:
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Main(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Recovery(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Internet Explorer\\Privacy(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\ZoneMap(?:$|[^0-9a-z])
+    ObjectValueName|re|i:
+    - (?:^|[^0-9a-z])Start Page(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DisableFirstRunCustomize(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RunOnceComplete(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RunOnceHasShown(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Check_Associations(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])AutoRecover(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ClearBrowsingHistoryOnExit(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Completed(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])IEHarden(?:$|[^0-9a-z])
+  selection_2:
+    '|re|i':
+    - (?:^|[^0-9a-z])Start Page(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DisableFirstRunCustomize(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RunOnceComplete(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RunOnceHasShown(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Check_Associations(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])AutoRecover(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ClearBrowsingHistoryOnExit(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Completed(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])IEHarden(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

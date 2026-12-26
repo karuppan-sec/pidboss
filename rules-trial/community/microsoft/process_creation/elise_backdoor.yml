@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Elise backdoor
+id: 2a044f6d-a670-4977-9c7b-da556aa6c8d0
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/SigmaHQ/sigma/blob/master/rules-emerging-threats/2018/Malware/Elise-Backdoor/proc_creation_win_malware_elise.yml
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Elise%20backdoor.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image: C:\Windows\SysWOW64\cmd.exe
+    CommandLine|re|i: \\Windows\\Caches\\NavShExt\.dll(?:$|[^0-9a-z])
+  - CommandLine|endswith: \AppData\Roaming\MICROS~1\Windows\Caches\NavShExt.dll,Setting
+  condition: selection
+level: medium

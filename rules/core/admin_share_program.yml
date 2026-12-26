@@ -1,0 +1,20 @@
+id: admin-share-program
+title: Program or script copied to an administrative share
+# Medium: software deployment tools do this too.
+level: medium
+tags: [attack.lateral-movement, attack.t1021.002, attack.t1570]
+logsource: {service: security, product: windows}
+detection:
+  write:
+    EventID: 5145
+    ShareName|re|i: '\\([a-z]|admin)\$$'
+    # %%4417 is WriteData.
+    AccessList|contains: '%%4417'
+    RelativeTargetName|re|i: '\.(exe|dll|scr|com|bat|cmd|ps1|vbs|js|hta)$'
+  condition: write
+tests:
+  match:
+    - {EventID: 5145, ShareName: '\\*\ADMIN$', AccessList: '%%1541 %%4417', RelativeTargetName: 'System32\RemComSvc.exe'}
+  ignore:
+    - {EventID: 5145, ShareName: '\\*\ADMIN$', AccessList: '%%1541 %%4416', RelativeTargetName: 'System32\a.exe'}
+    - {EventID: 5145, ShareName: '\\*\Public', AccessList: '%%4417', RelativeTargetName: 'a.exe'}

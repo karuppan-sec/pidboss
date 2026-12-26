@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Trickbot Named Pipe
+id: 1804b0a4-a682-11eb-8f68-acde48001122
+status: test
+description: The following analytic detects the creation or connection to a named pipe associated with Trickbot malware. It leverages Sysmon EventCodes 17 and 18 to identify named pipes with the pattern "\\pipe\\*lacesomepipe". This activity is significant as Trickbot uses named pipes for communication with its command and control (C2) servers, facilitating data exfiltration and command execution. If confirmed malicious, this behavior could allow attackers to maintain persistence, execute arbitrary commands, and exfiltrate sensitive information from the compromised system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/trickbot_named_pipe.yml
+- https://labs.vipre.com/trickbot-and-its-modules/
+- https://whitehat.eu/incident-response-case-study-featuring-ryuk-and-trickbot-part-2/
+author: Teoderick Contreras, Splunk
+date: 2021-04-26
+license: Apache-2.0
+tags:
+- attack.t1055
+logsource:
+  product: windows
+  category: pipe_created
+detection:
+  selection:
+    PipeName: \pipe\\*lacesomepipe
+  condition: selection
+level: high

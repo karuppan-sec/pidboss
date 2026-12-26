@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dev-0270 WMIC  Discovery
+id: 6b652b4f-9810-4eec-9027-7aa88ce4db23
+status: test
+description: The query below identifies dllhost.exe using WMIC to discover additional hosts and associated domains in the environment.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Dev%200270%20Detection%20and%20Hunting/Analytic%20Rules/Dev-0270WMICDiscoverySep2022.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.discovery
+- attack.t1482
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:^|[^0-9a-z])wmic computersystem get domain(?:$|[^0-9a-z])
+    ParentImage|re|i: (?:^|[^0-9a-z])dllhost\.exe(?:$|[^0-9a-z])
+  condition: selection
+level: high

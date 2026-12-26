@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Process Instantiation via DCOM and PowerShell Script Block
+id: fa1c3040-4680-11ec-a618-3e22fbd008af
+status: test
+description: The following analytic detects the execution of PowerShell commands that initiate a process on a remote endpoint via the DCOM protocol. It leverages PowerShell Script Block Logging (EventCode=4104) to identify the use of ShellExecute and ExecuteShellCommand. This activity is significant as it may indicate lateral movement or remote code execution attempts by adversaries. If confirmed malicious, this behavior could allow attackers to execute arbitrary code on remote systems, potentially leading to further compromise and persistence within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/remote_process_instantiation_via_dcom_and_powershell_script_block.yml
+- https://attack.mitre.org/techniques/T1021/003/
+- https://www.cybereason.com/blog/dcom-lateral-movement-techniques
+author: Mauricio Velazco, Splunk
+date: 2021-11-15
+license: Apache-2.0
+tags:
+- attack.t1021.003
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - Document.Application.ShellExecute
+    - Document.ActiveView.ExecuteShellCommand
+  condition: selection
+level: high

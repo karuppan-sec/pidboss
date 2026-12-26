@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: GetWmiObject Ds Computer with PowerShell
+id: 7141122c-3bc2-4aaa-ab3b-7a85a0bbefc3
+status: test
+description: |-
+  The following analytic detects the execution of `powershell.exe` with command-line arguments that utilize the `Get-WmiObject` cmdlet to discover remote systems, specifically targeting the `DS_Computer` parameter.
+  This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions.
+  This activity is significant as it indicates potential reconnaissance efforts by adversaries to enumerate domain computers and gather situational awareness within Active Directory.
+  If confirmed malicious, this behavior could allow attackers to map the network, identify critical systems, and plan further attacks, potentially leading to unauthorized access and data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/getwmiobject_ds_computer_with_powershell.yml
+- https://attack.mitre.org/techniques/T1018/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1018/T1018.yaml#L383
+author: Mauricio Velazco, Splunk
+date: 2021-09-01
+license: Apache-2.0
+tags:
+- attack.t1018
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - Get-WmiObject
+    - 'namespace '
+    - root\directory\ldap
+    - 'class '
+    - ' ds_computer'
+  selection_2:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+    - \cmd.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+    - Cmd.Exe
+  condition: selection and selection_2
+level: medium

@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: USN Journal Deletion
+id: b6e0ff70-b122-4227-9368-4cf322ab43c3
+status: test
+description: The following analytic detects the deletion of the USN Journal using the fsutil.exe utility. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that include command-line details. This activity is significant because the USN Journal maintains a log of all changes made to files on the disk, and its deletion can be an indicator of an attempt to cover tracks or hinder forensic investigations. If confirmed malicious, this action could allow an attacker to obscure their activities, making it difficult to trace file modifications and potentially compromising incident response efforts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/usn_journal_deletion.yml
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-usn
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1070/T1070.yaml#L5
+author: David Dorsey, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1070
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \fsutil.exe
+    CommandLine|contains|all:
+    - usn
+    - deletejournal
+  condition: selection
+level: high

@@ -1,0 +1,19 @@
+id: padded-command
+title: Command line padded to hide its end
+# Windows shows only the first 260 characters of a shortcut's command, and its
+# process events carry only 1,024. A long run of blanks pushes the real command
+# out of sight. We ask Windows for the rest, but a program that ends within a
+# second is gone by then. So the padding itself is worth an alert.
+level: high
+tags: [attack.stealth, attack.t1027.010]
+logsource: {category: process_creation, product: windows}
+detection:
+  padding:
+    CommandLine|re: '\s{200}'
+  condition: padding
+tests:
+  match:
+    - {CommandLine: 'cmd.exe /c                                                                                                                                                                                                        calc.exe'}
+    - {CommandLine: "cmd.exe /c\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t                                                                                                    calc.exe"}
+  ignore:
+    - {CommandLine: 'cmd.exe /c                                                            echo a normal indent                                                            '}

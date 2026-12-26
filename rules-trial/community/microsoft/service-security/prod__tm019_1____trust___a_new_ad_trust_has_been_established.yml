@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PROD (TM019.1) - TRUST - A new AD Trust has been established
+id: 891315d2-e080-4ac8-af5a-50bae17f2d4d
+status: test
+description: A new Trust has been established with the Forest or Domains. The other forest should have a Tier Model deployed.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Microsoft%20Active%20Directory%20Tier%20Model/Analytic%20Rules/TM019_TRUSTANewADTrustHasBeenEstablished.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.t1484.002
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5137
+    '|re|i|all':
+    - '"ObjectClass">trustedDomain(?:$|[^0-9a-z])'
+    - (?:^|[^0-9a-z])CN=System(?:$|[^0-9a-z])
+  condition: selection
+level: high

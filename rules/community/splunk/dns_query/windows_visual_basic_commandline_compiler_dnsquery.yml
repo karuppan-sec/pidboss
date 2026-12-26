@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Visual Basic Commandline Compiler DNSQuery
+id: 8976744a-ae7a-46a4-8128-690df85c2af4
+status: test
+description: The following analytic detects instances where vbc.exe, the Visual Basic Command Line Compiler, initiates DNS queries. Normally, vbc.exe operates locally to compile Visual Basic code and does not require internet access or to perform DNS lookups. Therefore, any observed DNS activity originating from vbc.exe is highly suspicious and indicative of potential malicious activity. This behavior often suggests that a malicious payload is masquerading as the legitimate vbc.exe process to establish command-and-control (C2) communication, resolve domains for data exfiltration, or download additional stages of malware. Security teams should investigate the process's parent, command-line arguments, and the resolved domains for further indicators of compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_visual_basic_commandline_compiler_dnsquery.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-266a
+author: Teoderick Contreras, Splunk
+date: 2025-08-28
+license: Apache-2.0
+tags:
+- attack.t1071.004
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    Image|endswith: \vbc.exe
+  condition: selection
+level: high

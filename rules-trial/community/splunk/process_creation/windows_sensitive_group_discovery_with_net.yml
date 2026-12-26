@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Sensitive Group Discovery With Net
+id: d9eb7cda-5622-4722-bc88-7f2442f4b5af
+status: test
+description: The following analytic detects the execution of `net.exe` with command-line arguments used to query elevated domain or sensitive groups. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it indicates potential reconnaissance efforts by adversaries to identify high-privileged users within Active Directory. If confirmed malicious, this behavior could lead to further attacks aimed at compromising privileged accounts, escalating privileges, or gaining unauthorized access to sensitive systems and data.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_sensitive_group_discovery_with_net.yml
+- https://attack.mitre.org/techniques/T1069/002/
+- https://docs.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/appendix-b--privileged-accounts-and-groups-in-active-directory
+- https://adsecurity.org/?p=3658
+- https://media.defense.gov/2023/May/24/2003229517/-1/-1/0/CSA_Living_off_the_Land.PDF
+- https://thedfirreport.com/2023/05/22/icedid-macro-ends-in-nokoyawa-ransomware/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1069.002/T1069.002.yaml#L35
+author: Mauricio Velazco, Splunk
+date: 2021-08-26
+license: Apache-2.0
+tags:
+- attack.t1069.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: group
+  selection_2:
+    CommandLine|contains:
+    - Domain Admins
+    - Enterprise Admins
+    - Schema Admins
+    - Account Operators
+    - Server Operators
+    - Protected Users
+    - Dns Admins
+    - Domain Computers
+  selection_3:
+  - Image|endswith: \net1.exe
+  - OriginalFileName: net1.exe
+  condition: selection and selection_2 and selection_3
+level: medium

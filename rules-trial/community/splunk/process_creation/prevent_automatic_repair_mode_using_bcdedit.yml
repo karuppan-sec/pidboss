@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Prevent Automatic Repair Mode using Bcdedit
+id: 7742aa92-c9d9-11eb-bbfc-acde48001122
+status: test
+description: The following analytic detects the execution of "bcdedit.exe" with parameters to set the boot status policy to ignore all failures. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because it can indicate an attempt by ransomware to prevent a compromised machine from booting into automatic repair mode, thereby hindering recovery efforts. If confirmed malicious, this action could allow attackers to maintain control over the infected system, complicating remediation and potentially leading to further damage.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/prevent_automatic_repair_mode_using_bcdedit.yml
+- https://jsac.jpcert.or.jp/archive/2020/pdf/JSAC2020_1_tamada-yamazaki-nakatsuru_en.pdf
+author: Teoderick Contreras, Splunk
+date: 2021-06-10
+license: Apache-2.0
+tags:
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \bcdedit.exe
+    CommandLine|contains|all:
+    - bootstatuspolicy
+    - ignoreallfailures
+  condition: selection
+level: high

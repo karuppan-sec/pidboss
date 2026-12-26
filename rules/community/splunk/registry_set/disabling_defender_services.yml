@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disabling Defender Services
+id: 911eacdc-317f-11ec-ad30-acde48001122
+status: test
+description: The following analytic detects the disabling of Windows Defender services by monitoring registry modifications. It leverages registry event data to identify changes to specific registry paths associated with Defender services, where the 'Start' value is set to '0x00000004'. This activity is significant because disabling Defender services can indicate an attempt by an adversary to evade detection and maintain persistence on the endpoint. If confirmed malicious, this action could allow attackers to execute further malicious activities undetected, leading to potential data breaches or system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disabling_defender_services.yml
+- https://thedfirreport.com/2021/10/18/icedid-to-xinglocker-ransomware-in-24-hours/
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-10-18
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \System\CurrentControlSet\Services\\
+    TargetObject|endswith: \Start
+    Details:
+    - '0x00000004'
+    - DWORD (0x00000004)
+    - QWORD (0x00000000-0x00000004)
+    Details|exists: true
+  selection_2:
+    TargetObject|contains:
+    - WdBoot
+    - WdFilter
+    - WdNisDrv
+    - WdNisSvc
+    - WinDefend
+    - SecurityHealthService
+  condition: selection and selection_2
+level: high

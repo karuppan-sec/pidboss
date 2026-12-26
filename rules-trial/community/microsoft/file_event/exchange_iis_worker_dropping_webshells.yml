@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Exchange IIS Worker Dropping Webshells
+id: 42e7df5b-80f6-49a5-946a-08026ec24807
+status: test
+description: 'This query checks for the IIS worker process dropping files that resemble web shells and other artifacts seen in known attacks. Reference: https://msrc-blog.microsoft.com/2021/03/02/multiple-security-updates-released-for-exchange-server'
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Web%20Shells%20Threat%20Protection/Hunting%20Queries/exchange-iis-worker-dropping-webshell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.persistence
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \w3wp.exe
+    CommandLine|contains: MSExchange
+  selection_2:
+  - TargetFilename|contains:
+    - \wwwroot\\
+    - \Temporary ASP.NET Files\\
+  - TargetFilename|re|i: (?:^|[^0-9a-z])HttpProxy\\owa\\
+  filter:
+    TargetFilename|contains:
+    - \tmp\\
+    - \dl3\\
+  filter_2:
+    TargetFilename|endswith: .log
+  filter_3:
+    TargetFilename|endswith: .json
+  filter_4:
+    TargetFilename|endswith: .ini
+  filter_5:
+    TargetFilename|endswith: .vb
+  filter_6:
+    TargetFilename|endswith: .tmp
+  filter_7:
+    TargetFilename|endswith: .xml
+  filter_8:
+    TargetFilename|endswith: .js
+  condition: selection and selection_2 and not filter and not filter_2 and not filter_3 and not filter_4 and not filter_5 and not filter_6 and not filter_7 and not filter_8
+level: medium

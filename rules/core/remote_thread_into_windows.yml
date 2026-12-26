@@ -1,0 +1,18 @@
+id: remote-thread-into-windows
+title: Program injected a thread into a Windows process
+level: high
+tags: [attack.stealth, attack.privilege-escalation, attack.t1055]
+logsource: {category: create_remote_thread, product: windows}
+detection:
+  target:
+    TargetImage|startswith: 'C:\Windows\'
+  filter_installed:
+    SourceImage|startswith: ['C:\Windows\', 'C:\Program Files\', 'C:\Program Files (x86)\', 'C:\ProgramData\Microsoft\Windows Defender\']
+  filter_unnamed:
+    SourceImage: ['System', '<unknown process>', '']
+  condition: target and not 1 of filter_*
+tests:
+  match:
+    - {SourceImage: '\\share\tools\m.exe', TargetImage: 'C:\Windows\explorer.exe'}
+  ignore:
+    - {SourceImage: 'C:\Windows\System32\csrss.exe', TargetImage: 'C:\Windows\System32\cmd.exe'}

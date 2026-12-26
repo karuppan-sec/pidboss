@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Use of MSBuild as LOLBin
+id: 166c732a-a02e-4c7a-a441-cb74fe3c3f2d
+status: test
+description: Prior to deploying Macaw ransomware in an organization, the adversary frequently uses MSBuild.exe as a LOLBin to communicate with the C2.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Macaw%20Ransomware/Use%20of%20MSBuild%20as%20LOLBin.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \wmiprvse.exe
+    Image|endswith: \msbuild.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])programdata(?:$|[^0-9a-z])
+  condition: selection
+level: medium

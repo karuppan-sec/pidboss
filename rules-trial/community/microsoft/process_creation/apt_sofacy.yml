@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: apt sofacy
+id: 36a6028d-f977-455f-be11-669e993a25d6
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/SigmaHQ/sigma/blob/master/rules-emerging-threats/2018/TA/APT28/proc_creation_win_apt_sofacy.yml
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/apt%20sofacy.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - rundll32\.exe %APPDATA%.*\.dat",
+    - rundll32\.exe %APPDATA%.*\.dll",#1
+  condition: selection
+level: medium

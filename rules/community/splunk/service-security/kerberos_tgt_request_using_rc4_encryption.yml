@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Kerberos TGT Request Using RC4 Encryption
+id: 18916468-9c04-11ec-bdc6-acde48001122
+status: test
+description: The following analytic detects a Kerberos Ticket Granting Ticket (TGT) request using RC4-HMAC encryption (type 0x17) by leveraging Event 4768. This encryption type is outdated and its presence may indicate an OverPass The Hash attack. Monitoring this activity is crucial as it can signify credential theft, allowing adversaries to authenticate to the Kerberos Distribution Center (KDC) using a stolen NTLM hash. If confirmed malicious, this could enable unauthorized access to systems and resources, potentially leading to lateral movement and further compromise within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/kerberos_tgt_request_using_rc4_encryption.yml
+- https://stealthbits.com/blog/how-to-detect-overpass-the-hash-attacks/
+- https://www.thehacker.recipes/ad/movement/kerberos/ptk
+- https://docs.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4768
+author: Mauricio Velazco, Splunk
+date: 2022-03-08
+license: Apache-2.0
+tags:
+- attack.t1550
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4768
+    TicketEncryptionType: '0x17'
+  filter:
+    ServiceName|endswith: $
+  condition: selection and not filter
+level: high

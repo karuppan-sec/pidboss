@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ryuk Wake on LAN Command
+id: 538d0152-7aaa-11eb-beaa-acde48001122
+status: test
+description: The following analytic detects the use of Wake-on-LAN commands associated with Ryuk ransomware. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on specific process and command-line activities. This behavior is significant as Ryuk ransomware uses Wake-on-LAN to power on devices in a compromised network, increasing its encryption success rate. If confirmed malicious, this activity could lead to widespread ransomware encryption across multiple endpoints, causing significant operational disruption and data loss. Immediate isolation and thorough investigation of the affected endpoints are crucial to mitigate the impact.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/ryuk_wake_on_lan_command.yml
+- https://www.bleepingcomputer.com/news/security/ryuk-ransomware-uses-wake-on-lan-to-encrypt-offline-devices/
+- https://www.bleepingcomputer.com/news/security/ryuk-ransomware-now-self-spreads-to-other-windows-lan-devices/
+- https://www.cert.ssi.gouv.fr/uploads/CERTFR-2021-CTI-006.pdf
+author: Michael Haag, Splunk
+date: 2021-03-01
+license: Apache-2.0
+tags:
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: \.exe["']?\s+(?:8\s+LAN|9\s+REP)["']?\s*$
+  condition: selection
+level: high
+changed:
+  why: ''' 8 LAN '' and '' 9 REP '' are matched in any program''s text, e.g. in a file name ''Floor 8 LAN plan.pdf''.'
+  was: 527c4e5d0f3540af
+tests:
+  match:
+  - CommandLine: '"C:\Windows\system32\cmd.exe" /c C:\Users\Public\abc.exe 8 LAN'
+  - CommandLine: '"C:\Users\Public\x.exe" 8 LAN'
+  - CommandLine: C:\Users\Public\x.exe 9 REP
+  ignore:
+  - CommandLine: '"C:\Program Files\Adobe\Acrobat DC\Acrobat\Acrobat.exe" "D:\Office\Floor 8 LAN plan.pdf"'

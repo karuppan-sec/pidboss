@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows File and Directory Permissions Remove Inheritance
+id: 9b62da2c-e442-474f-83ca-fac4dabab1b3
+status: test
+description: The following analytic detects the removal of permission inheritance using ICACLS. This analytic identifies instances where ICACLS is used to remove permission inheritance from files or directories. The /inheritance:r flag, which strips inherited permissions while optionally preserving or altering explicit permissions, is monitored to detect changes that may restrict access or establish isolated permission configurations. Removing inheritance can be a legitimate administrative action but may also indicate an attempt to conceal malicious activity or bypass inherited security controls.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_file_and_directory_permissions_remove_inheritance.yml
+- https://www.splunk.com/en_us/blog/security/-applocker-rules-as-defense-evasion-complete-analysis.html
+author: Teoderick Contreras, Splunk
+date: 2023-04-12
+license: Apache-2.0
+tags:
+- attack.t1222.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \icacls.exe
+    - \cacls.exe
+    - \xcacls.exe
+    CommandLine|contains: /inheritance:r
+  filter:
+    CommandLine|re|i: '[\\/\s"'']\.ssh(?:[\\/"''\s]|$)|[\\/\s"'']id_(?:rsa|dsa|ecdsa|ed25519)|\.(?:pem|ppk|key)(?:["''\s]|$)|:\\ProgramData\\ssh\\'
+  condition: selection and not filter
+level: medium
+changed:
+  why: '''icacls key /inheritance:r /grant:r user:R'' is the documented repair for the OpenSSH message ''unprotected private key file''; key and .pem files need it regularly.'
+  was: 3f11c6c61150fcc8
+tests:
+  match:
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls C:\ProgramData\x /inheritance:r
+  ignore:
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls C:\Users\anna\.ssh\id_ed25519 /inheritance:r /grant:r anna:R
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls "C:\Users\anna\.ssh" /inheritance:r /grant:r "anna:(OI)(CI)F"

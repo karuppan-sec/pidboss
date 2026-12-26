@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Webserver Executing Suspicious Applications
+id: 1a9dfc1d-6dd2-42e5-81ef-fb90f3d96239
+status: test
+description: |-
+  This query looks for common webserver process names and identifies any processes launched using a scripting language (cmd, powershell, wscript, cscript), common initial profiling commands (net \ net1 \ whoami \ ping \ ipconfig),or admin commands (sc).  Note that seeing thisactivity doesn't immediately mean you have a breach, though you might consider  reviewing and honing the where clause to fit your specific web applications.
+  Those who don't mind false positives should consider also adding database process names to this list as well (i.e. sqlservr.exe) to identify potential abuse of xp_cmdshell.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/Webserver%20Executing%20Suspicious%20Applications.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \w3wp.exe
+    - \httpd.exe
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \cscript.exe
+    - \wscript.exe
+    - \net.exe
+    - \net1.exe
+    - \ping.exe
+    - \whoami.exe
+  condition: selection
+level: medium

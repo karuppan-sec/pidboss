@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Impair Defense Disable Realtime Signature Delivery
+id: ffd99aea-542f-448e-b737-091c1b417274
+status: test
+description: The following analytic detects modifications to the Windows registry that disable the Windows Defender real-time signature delivery feature. It leverages data from the Endpoint.Registry data model, specifically monitoring changes to the registry path associated with Windows Defender signature updates. This activity is significant because disabling real-time signature delivery can prevent Windows Defender from receiving timely malware definitions, reducing its effectiveness. If confirmed malicious, this action could allow attackers to bypass malware detection, leading to potential system compromise and persistent threats.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_impair_defense_disable_realtime_signature_delivery.yml
+- https://x.com/malmoeb/status/1742604217989415386?s=20
+- https://github.com/undergroundwires/privacy.sexy
+author: Teoderick Contreras, Splunk
+date: 2024-01-29
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_2:
+  - TargetObject|endswith: \Windows Defender\Signature Updates\RealtimeSignatureDelivery
+  - TargetObject|contains: \Windows Defender\Signature Updates\RealtimeSignatureDelivery\\
+  condition: selection and selection_2
+level: high

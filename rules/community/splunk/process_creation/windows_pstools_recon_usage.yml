@@ -1,0 +1,79 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PsTools Recon Usage
+id: 9a5f4b3e-1d2b-4c6f-9a8e-3b7d2f5c1a6e
+status: test
+description: |-
+  The following analytic identifies execution of Sysinternals PsTools and Sysinternals Suit binaries that are commonly used for reconnaissance and information gathering on
+  Windows endpoints.
+  PsTools (PsExec, PsFile, PsGetSid, PsInfo, PsPing, etc.) or Sysinternals Suit tools, are frequently used by administrators for legitimate maintenance but are also leveraged by threat actors to collect system, account, network and service information during discovery and lateral movement.
+  This detection focuses on process execution and PE metadata telemetry (OriginalFileName).
+  If confirmed malicious, this activity can indicate targeted reconnaissance and foothold escalation, enabling subsequent lateral movement or credential abuse.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_pstools_recon_usage.yml
+- https://learn.microsoft.com/sysinternals/downloads/pstools
+- https://github.com/CyberMonitor/APT_CyberCriminal_Campagin_Collections/raw/master/2015/2015.09.17.Operation_Iron_Tiger/wp-operation-iron-tiger.pdf
+- https://go.crowdstrike.com/rs/281-OBQ-266/images/Report2018OverwatchReport.pdf
+author: Nasreddine Bencherchali
+date: 2025-10-24
+license: Apache-2.0
+tags:
+- attack.t1082
+- attack.t1046
+- attack.t1018
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith:
+    - \PsGetsid.exe
+    - \PsGetsid64.exe
+    - \PsInfo.exe
+    - \PsInfo64.exe
+    - \pslist.exe
+    - \pslist64.exe
+    - \PsLoggedon.exe
+    - \PsLoggedon64.exe
+    - \psloglist.exe
+    - \psloglist64.exe
+    - \PsPing.exe
+    - \PsPing64.exe
+    - \PsService.exe
+    - \PsService64.exe
+    - \Tcpvcon.exe
+    - \Tcpvcon64.exe
+    - \Tcpvcon64a.exe
+  - OriginalFileName:
+    - PsGetSid.exe
+    - Psinfo.exe
+    - pslist.exe
+    - psloggedon.exe
+    - psloglist.exe
+    - psping.exe
+    - psservice.exe
+    - Tcpvcon.exe
+  filter:
+  - Image|endswith:
+    - \PsPing.exe
+    - \PsPing64.exe
+    - \pslist.exe
+    - \pslist64.exe
+    - \Tcpvcon.exe
+    - \Tcpvcon64.exe
+    - \Tcpvcon64a.exe
+  selection_2:
+    CommandLine|contains: ' \\\\'
+  condition: selection and not (filter and not selection_2)
+level: medium
+changed:
+  why: PsPing, pslist and Tcpvcon are everyday Sysinternals tools for latency, processes and connections of the own PC; the rule needs no remote target.
+  was: 765090369c082a92
+tests:
+  match:
+  - Image: C:\Users\Public\PsLoggedon.exe
+    CommandLine: PsLoggedon.exe \\DC01
+  - Image: C:\Users\Public\pslist.exe
+    CommandLine: pslist.exe \\DC01
+  ignore:
+  - Image: D:\Sysinternals\psping64.exe
+    CommandLine: psping64 -t nas.lan:443

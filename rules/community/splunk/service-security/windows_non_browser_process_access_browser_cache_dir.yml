@@ -1,0 +1,95 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Non Browser Process Access Browser Cache Dir
+id: 44037eba-9673-41ef-9fc6-3bec3de43d1f
+status: test
+description: |-
+  This analytic detects non-browser processes accessing files in local browser cache directories using Windows Security EventCode 4663.
+  A script or utility reading Firefox, Chrome, Edge, Brave, or Chromium cache entries may be extracting web-delivered content for staging or execution.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_non_browser_process_access_browser_cache_dir.yml
+- https://attack.mitre.org/techniques/T1005/
+- https://attack.mitre.org/techniques/T1105/
+- https://attack.mitre.org/techniques/T1027/006/
+- https://sensepost.com/blog/2023/browsers-cache-smuggling/
+- https://x.com/MsftSecIntel/status/2106197481960706155
+author: Raven Tait, Splunk
+date: 2026-11-02
+license: Apache-2.0
+tags:
+- attack.t1005
+- attack.t1105
+- attack.t1027.006
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectType: File
+    ObjectName|contains:
+    - \Mozilla\Firefox\Profiles\\*\cache2\entries\\
+    - \User Data\\*\Cache\Cache_Data\\
+  filter:
+    ProcessName|contains:
+    - :\Program Files (x86)\\
+    - :\Program Files\\
+    - :\Users\\*\AppData\Local\\
+  filter_2:
+    ProcessName|endswith:
+    - \360se.exe
+    - \arc.exe
+    - \atlas.exe
+    - \avastbrowser.exe
+    - \avgbrowser.exe
+    - \blpbrowser.exe
+    - \brave.exe
+    - \braveupdate.exe
+    - \browser.exe
+    - \chrome.exe
+    - \chromium.exe
+    - \coccoc.exe
+    - \comet.exe
+    - \dragon.exe
+    - \duckduckgo.exe
+    - \firefox.exe
+    - \ghost.exe
+    - \iexplore.exe
+    - \iridium.exe
+    - \iron.exe
+    - \maxthon.exe
+    - \microsoftedge.exe
+    - \microsoftedgeupdate.exe
+    - \msedge.exe
+    - \msedgewebview2.exe
+    - \opera_autoupdate.exe
+    - \opera.exe
+    - \perplexity.exe
+    - \rave.exe
+    - \safari.exe
+    - \shift.exe
+    - \sidekick.exe
+    - \thorium.exe
+    - \torch.exe
+    - \vivaldi.exe
+    - \waterfox.exe
+    - \wavebrowser.exe
+    - \whale.exe
+    - \zen.exe
+  filter_defender:
+    ProcessName|startswith: C:\ProgramData\Microsoft\Windows Defender\Platform\
+  condition: selection and not filter and not filter_2 and not filter_defender
+level: medium
+changed:
+  why: Defender runs from C:\ProgramData\Microsoft\Windows Defender\Platform, which is not excluded.
+  was: 47767127f1ff3898
+tests:
+  match:
+  - EventID: 4663
+    ObjectType: File
+    ObjectName: C:\Users\anna\AppData\Local\Google\Chrome\User Data\Default\Cache\Cache_Data\f_000a1b
+    ProcessName: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+  ignore:
+  - EventID: 4663
+    ObjectType: File
+    ObjectName: C:\Users\anna\AppData\Local\Google\Chrome\User Data\Default\Cache\Cache_Data\f_000a1b
+    ProcessName: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.5-0\MsMpEng.exe

@@ -1,0 +1,54 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Change File Association Command To Notepad
+id: 339155d6-34cb-4788-9d00-e67f190af93a
+status: test
+description: |-
+  The following analytic detects attempts to change the command value of a file association of an extension to open with Notepad.exe.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on specific command-line patterns and registry modifications.
+  This activity is significant as it can indicate an attempt to manipulate file handling behavior, a technique observed in APT and ransomware attacks like Prestige.
+  After changing the extension of all encrypted files to a new one, Prestige ransomware modifies the file association for that extension to open with Notepad.exe in order to display a ransom note.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_change_file_association_command_to_notepad.yml
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+author: Teoderick Contreras, Nasreddine Bencherchali, Splunk
+date: 2025-10-13
+license: Apache-2.0
+tags:
+- attack.t1546.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - HKCR\\
+    - HKEY_CLASSES_ROOT\\
+  selection_2:
+    CommandLine|contains|all:
+    - \shell\open\command
+    - Notepad.exe
+  selection_3:
+    CommandLine|contains: ' add '
+  selection_4:
+  - Image|endswith: \reg.exe
+  - OriginalFileName: reg.exe
+  selection_5:
+    CommandLine|contains:
+    - New-ItemProperty
+    - Set-ItemProperty
+    - ' sp '
+  selection_6:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  filter:
+    CommandLine|contains:
+    - \Applications\notepad.exe\\
+    - \WindowsApps\Microsoft.WindowsNotepad
+  condition: selection and selection_2 and ((selection_3 and selection_4) or (selection_5 and selection_6)) and not filter
+level: high

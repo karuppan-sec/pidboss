@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows BitLockerToGo Process Execution
+id: 68cbc9e9-2882-46f2-b636-3b5080589d58
+status: test
+description: The following analytic detects BitLockerToGo.exe execution, which has been observed being abused by Lumma stealer malware. The malware leverages this legitimate Windows utility to manipulate registry keys, search for cryptocurrency wallets and credentials, and exfiltrate sensitive data. This activity is significant because BitLockerToGo.exe provides functionality for viewing, copying, and writing files as well as modifying registry branches - capabilities that the Lumma stealer exploits. However, note that if legitimate use of BitLockerToGo.exe is in the organization, this detection will
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_bitlockertogo_process_execution.yml
+- https://securelist.com/fake-captcha-delivers-lumma-amadey/114312/
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2021-07-29
+license: Apache-2.0
+tags:
+- attack.t1218
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \bitlockertogo.exe
+  condition: selection
+level: low

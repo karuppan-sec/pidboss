@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AutoIt3 Execution
+id: 0ecb40d9-492b-4a57-9f87-515dd742794c
+status: test
+description: |-
+  The following analytic detects the execution of AutoIt3, a scripting
+  language often used for automating Windows GUI tasks and general scripting.
+  It identifies instances where AutoIt3 or its variants are executed by searching for process names
+  or original file names matching 'autoit3.exe'.
+  This activity is significant because attackers frequently use AutoIt3 to automate malicious actions, such as executing malware.
+  If confirmed malicious, this activity could lead to unauthorized code execution,
+  system compromise, or further propagation of malware within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_autoit3_execution.yml
+- https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2023-10-25-IOCs-from-DarkGate-activity.txt
+author: Michael Haag, Splunk
+date: 2023-11-16
+license: Apache-2.0
+tags:
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \autoit*.exe
+  - OriginalFileName: autoit*.exe
+  condition: selection
+level: high

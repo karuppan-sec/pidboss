@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detecting UAC bypass - modify Windows Store settings
+id: 8b8fbf9c-35d4-474b-8151-a40173521293
+status: test
+description: This query identifies modification a specific registry key and then launching wsreset.exe that resets the Windows Store settings.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/FalconFriday/Analytic%20Rules/UACBypass-2-modify-ms-store.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \wsreset.exe
+    IntegrityLevel: High
+  filter:
+    Image|endswith: \conhost.exe
+  condition: selection and not filter
+level: medium
+changed:
+  why: wsreset.exe is a console program with admin rights, so Windows starts conhost.exe under it each time. Repairing the Store with 'wsreset' therefore fires; Sigma's own wsreset rule leaves conhost out.
+  was: 8c68a7693f52fe19
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    ParentImage: C:\Windows\System32\WSReset.exe
+    IntegrityLevel: High
+  ignore:
+  - Image: C:\Windows\System32\conhost.exe
+    ParentImage: C:\Windows\System32\WSReset.exe
+    IntegrityLevel: High

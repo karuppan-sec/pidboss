@@ -1,0 +1,28 @@
+id: system-name-wrong-folder
+title: Program uses a Windows system name outside the Windows folder
+level: high
+tags: [attack.stealth, attack.t1036.005]
+logsource: {category: process_creation, product: windows}
+detection:
+  name:
+    Image|endswith:
+      - '\svchost.exe'
+      - '\lsass.exe'
+      - '\services.exe'
+      - '\csrss.exe'
+      - '\winlogon.exe'
+      - '\wininit.exe'
+      - '\smss.exe'
+      - '\taskhostw.exe'
+  # Only full Windows paths can be judged.
+  has_path:
+    Image|re|i: '^[a-z]:\\'
+  filter_windows:
+    Image|re|i: '^[a-z]:\\windows\\(system32|syswow64|winsxs)\\'
+  condition: name and has_path and not filter_windows
+tests:
+  match:
+    - {Image: 'C:\Users\Public\svchost.exe'}
+  ignore:
+    - {Image: 'C:\Windows\System32\svchost.exe'}
+    - {Image: 'svchost.exe'}

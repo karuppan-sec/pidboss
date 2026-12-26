@@ -1,0 +1,76 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell FakeCAPTCHA Clipboard Execution
+id: d81d4d3d-76b5-4f21-ab51-b17d5164c106
+status: test
+description: This detection identifies potential FakeCAPTCHA/ClickFix clipboard hijacking campaigns by looking for PowerShell execution with hidden window parameters and distinctive strings related to fake CAPTCHA verification. These campaigns use social engineering to trick users into pasting malicious PowerShell commands from their clipboard, typically delivering information stealers or remote access trojans.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_fakecaptcha_clipboard_execution.yml
+- https://urlhaus.abuse.ch/
+- https://www.proofpoint.com/us/blog/threat-insight/security-brief-clickfix-social-engineering-technique-floods-threat-landscape
+- https://reliaquest.com/blog/using-captcha-for-compromise/
+- https://attack.mitre.org/techniques/T1204/001/
+- https://github.com/MHaggis/ClickGrab
+author: Michael Haag, Splunk
+date: 2025-05-19
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1204.001
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: -w*h
+  selection_2:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  selection_3:
+    CommandLine|contains: robot
+  selection_4:
+    CommandLine|contains: captcha
+  selection_5:
+    CommandLine|contains: verify
+  selection_6:
+    CommandLine|contains: security check
+  selection_7:
+    CommandLine|contains: complete verification
+  selection_8:
+    CommandLine|contains:
+    - 'iwr '
+    - Invoke-WebRequest
+    - 'wget '
+    - 'curl '
+    - Net.WebClient
+    - DownloadString
+    - '[Convert]::FromBase64String'
+  selection_9:
+    CommandLine|contains:
+    - iex
+    - Invoke-Expression
+  selection_10:
+    CommandLine|contains:
+    - click
+    - verify
+    - check
+    - human
+    - bot
+    - token
+    - challenge
+  selection_11:
+    CommandLine|contains|all:
+    - clipboard
+    - iex
+  selection_12:
+    CommandLine|contains:
+    - FromBase64String
+    - decode
+  condition: selection and selection_2 and (selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or (selection_8 and selection_9 and selection_10) or (selection_11 and selection_12))
+level: high

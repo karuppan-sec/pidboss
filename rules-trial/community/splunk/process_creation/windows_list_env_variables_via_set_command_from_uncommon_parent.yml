@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows List ENV Variables Via SET Command From Uncommon Parent
+id: aec157f4-8783-4584-aca6-754c4dc7fba9
+status: test
+description: The following analytic identifies a suspicious process command line fetching environment variables using the cmd.exe "set" command, with a non-shell parent process. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions and parent process names. This activity could be significant as it is commonly associated with malware like Qakbot, which uses this technique to gather system information. If confirmed malicious, this behavior could indicate that the parent process has been compromised, potentially allowing attackers to execute arbitrary commands, escalate privileges, or persist within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_list_env_variables_via_set_command_from_uncommon_parent.yml
+- https://twitter.com/pr0xylife/status/1585612370441031680?s=46&t=Dc3CJi4AnM-8rNoacLbScg
+author: Teoderick Contreras, Splunk
+date: 2022-10-27
+license: Apache-2.0
+tags:
+- attack.t1055
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \cmd.exe
+    CommandLine|endswith:
+    - /c set
+    - /c "set
+  filter:
+  - ParentImage|endswith:
+    - \cmd.exe
+    - \explorer.exe
+    - \pwsh.exe
+  - ParentImage|contains: \powershell
+  condition: selection and not filter
+level: medium

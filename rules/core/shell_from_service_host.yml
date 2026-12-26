@@ -1,0 +1,24 @@
+id: shell-from-service-host
+title: Shell started by a Windows service that never needs one
+level: high
+tags: [attack.execution, attack.t1059, attack.privilege-escalation, attack.t1055]
+logsource: {category: process_creation, product: windows}
+detection:
+  service:
+    ParentImage|endswith: '\svchost.exe'
+    ParentCommandLine|contains: ' -s '
+  shell:
+    Image|endswith: ['\cmd.exe', '\powershell.exe', '\pwsh.exe']
+  # These services start programs on behalf of users and administrators.
+  filter_launchers:
+    ParentCommandLine|contains: [' -s Schedule', ' -s gpsvc', ' -s seclogon', ' -s Appinfo', ' -s Winmgmt']
+  condition: service and shell and not filter_launchers
+tests:
+  match:
+    - ParentImage: 'C:\Windows\System32\svchost.exe'
+      ParentCommandLine: 'C:\Windows\system32\svchost.exe -k DcomLaunch -p -s PlugPlay'
+      Image: 'C:\Windows\System32\cmd.exe'
+  ignore:
+    - ParentImage: 'C:\Windows\System32\svchost.exe'
+      ParentCommandLine: 'C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule'
+      Image: 'C:\Windows\System32\cmd.exe'

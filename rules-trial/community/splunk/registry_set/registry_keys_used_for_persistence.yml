@@ -1,0 +1,56 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Registry Keys Used For Persistence
+id: f5f6af30-7aa7-4295-bfe9-07fe87c01a4b
+status: test
+description: |-
+  The following analytic identifies modifications to registry keys commonly used for persistence mechanisms. It leverages data from endpoint detection sources like Sysmon or Carbon Black, focusing on specific registry paths known to initiate applications or services during system startup.
+  This activity is significant as unauthorized changes to these keys can indicate attempts to maintain persistence or execute malicious actions upon system boot.
+  If confirmed malicious, this could allow attackers to achieve persistent access, execute arbitrary code, or maintain control over compromised systems, posing a severe threat to system integrity and security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/registry_keys_used_for_persistence.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1547.001/T1547.001.yaml#L5
+author: Jose Hernandez, David Dorsey, Teoderick Contreras, Rod Soto, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1547.001
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+  - TargetObject|endswith:
+    - \Classes\htmlfile\shell\open\command
+    - \CurrentControlSet\Control\Lsa\OSConfig\Security Packages
+    - \CurrentControlSet\Control\Lsa\Security Packages
+    - \CurrentControlSet\Control\Session Manager\BootExecute
+    - \CurrentVersion\Explorer\SharedTaskScheduler
+    - \CurrentVersion\Explorer\StartupApproved\Run
+    - \CurrentVersion\Image File Execution Options\\*\Debugger
+    - \CurrentVersion\RunOnce
+    - \CurrentVersion\Windows\Load
+  - TargetObject|contains:
+    - \Classes\htmlfile\shell\open\command\\
+    - \CurrentControlSet\Control\Lsa\OSConfig\Security Packages\\
+    - \CurrentControlSet\Control\Lsa\Security Packages\\
+    - \CurrentControlSet\Control\Session Manager\BootExecute\\
+    - \CurrentVersion\Explorer\SharedTaskScheduler\\
+    - \CurrentVersion\Explorer\Shell Folders\\
+    - \CurrentVersion\Explorer\StartupApproved\Run\\
+    - \CurrentVersion\Explorer\User Shell Folders\\
+    - \CurrentVersion\Image File Execution Options\\*\Debugger\\
+    - \CurrentVersion\policies\explorer\run
+    - \CurrentVersion\Run
+    - \CurrentVersion\RunOnce\\
+    - \CurrentVersion\RunServices
+    - \CurrentVersion\SilentProcessExit\\
+    - \CurrentVersion\Svchost\\
+    - \CurrentVersion\Windows\Appinit_Dlls
+    - \CurrentVersion\Windows\Load\\
+    - \CurrentVersion\Winlogon\Notify
+    - \CurrentVersion\Winlogon\Shell
+    - \CurrentVersion\Winlogon\Userinit
+    - \CurrentVersion\Winlogon\VmApplet
+    - \SOFTWARE\Microsoft\Netsh\\
+  condition: selection
+level: medium

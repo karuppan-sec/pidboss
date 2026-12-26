@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Service Stop Attempt
+id: dd0f07ea-f08f-4d88-96e5-cb58156e82b6
+status: test
+description: The following analytic identifies attempts to stop services on a system using `net.exe`, `sc.exe` or the "Stop-Service" cmdlet. It leverages Endpoint Detection and Response (EDR) telemetry. This activity can be significant as adversaries often terminate security or critical services to evade detection and further their objectives. If confirmed malicious, this behavior could allow attackers to disable security defenses, facilitate ransomware encryption, or disrupt essential services, leading to potential data loss or system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_service_stop_attempt.yml
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1489/T1489.yaml#L25
+author: Teoderick Contreras, Splunk
+date: 2022-11-30
+license: Apache-2.0
+tags:
+- attack.t1489
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: ' stop '
+  selection_2:
+  - Image|endswith:
+    - \net1.exe
+    - \sc.exe
+  - OriginalFileName:
+    - net1.exe
+    - sc.exe
+  selection_3:
+    CommandLine|contains: 'Stop-Service '
+  condition: (selection and selection_2) or selection_3
+level: low

@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Registry Persistence via AppCert DLL Modification
+id: c61ad0ac-ad68-4ebb-b41a-74296d3e0044
+status: test
+description: "Adversaries may establish persistence and/or elevate privileges by executing malicious content triggered by AppCert DLLs loaded into processes. \nDynamic-link libraries (DLLs) that are specified in the AppCertDLLs Registry key under HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\Session Manager\\ are loaded into every process that calls the ubiquitously used application programming interface (API) functions CreateProcess, CreateProcessAsUser, CreateProcessWithLoginW, CreateProcessWithTokenW, or WinExec.\nRef: https://attack.mitre.org/techniques/T1546/009/"
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/RegistryPersistenceViaAppCertDLLModification.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.t1546.009
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Control\Session Manager\AppCertDLLs\\
+  condition: selection
+level: medium

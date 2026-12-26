@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Registry Persistence via AppInit DLLs Modification
+id: 9367dff0-941d-44e2-8875-cb48570c7add
+status: test
+description: "Adversaries may establish persistence and/or elevate privileges by executing malicious content triggered by AppInit DLLs loaded into processes. \nDynamic-link libraries (DLLs) that are specified in the AppInit_DLLs value in the Registry keys HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows or HKEY_LOCAL_MACHINE\\Software\\Wow6432Node\\Microsoft\\Windows NT\\CurrentVersion\\Windows are loaded by user32.dll into every process that loads user32.dll. In practice this is nearly every program, since user32.dll is a very common library.\nRef: https://attack.mitre.org/techniques/T1546/010/"
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/RegistryPersistenceViaAppInt_DLLsModification.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.t1546.010
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|re|i: \\Windows NT\\CurrentVersion\\Windows\\AppInit_DLLs(?:$|[^0-9a-z])
+  condition: selection
+level: medium

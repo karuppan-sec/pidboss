@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Rundll32 DNSQuery
+id: f1483f5e-ee29-11eb-9d23-acde48001122
+status: test
+description: The following analytic detects a suspicious `rundll32.exe` process making HTTP connections and performing DNS queries to web domains. It leverages Sysmon EventCode 22 logs to identify these activities. This behavior is significant as it is commonly associated with IcedID malware, where `rundll32.exe` checks internet connectivity and communicates with C&C servers to download configurations and other components. If confirmed malicious, this activity could allow attackers to establish persistence, download additional payloads, and exfiltrate sensitive data, posing a severe threat to the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/network/rundll32_dnsquery.yml
+- https://any.run/malware-trends/icedid
+author: Teoderick Contreras, Splunk
+date: 2021-08-03
+license: Apache-2.0
+tags:
+- attack.t1218.011
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    Image|endswith: \rundll32.exe
+  condition: selection
+level: high

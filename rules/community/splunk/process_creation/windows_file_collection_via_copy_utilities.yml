@@ -1,0 +1,46 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows File Collection Via Copy Utilities
+id: dbdd556d-9da8-4c42-9980-8a3ffe25a758
+status: test
+description: The following analytic detects the use of Windows command-line copy utilities, such as xcopy, to systematically collect files from user directories and consolidate them into a centralized location on the system. This activity is often indicative of malicious behavior, as threat actors frequently use such commands to gather sensitive information, including documents with .doc, .docx, and .pdf extensions. The detection focuses on identifying recursive copy operations targeting user folders, such as Documents, Desktop, or other directories that commonly store personal or organizational files. Malware that performs this behavior typically attempts to evade detection by using legitimate Windows utilities, executing commands through cmd.exe or other scripting hosts, and writing the collected files to directories like C:\ProgramData or temporary storage locations. Once collected, the information may be staged for exfiltration, used for lateral movement, or leveraged for further compromise of the environment. By monitoring for these types of file collection patterns, security teams can identify suspicious activity early, differentiate between normal administrative tasks and potentially malicious scripts, and prevent sensitive data from being exfiltrated. This analytic is particularly relevant for environments where confidential documents are present and attackers may attempt to harvest them using built-in Windows tools.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_file_collection_via_copy_utilities.yml
+- https://cert.gov.ua/article/6284730
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1119
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:\s[^\s"'/][^\s"']*|"[^"/\s][^"/]*)\.(?:7z|bmp|db|doc|gif|gz|jpg|log|pdf|png|ppt|rar|rtf|tar|txt|xls|zip)
+  selection_2:
+  - Image|endswith:
+    - \copy.exe
+    - \xcopy.exe
+  - OriginalFileName:
+    - copy.exe
+    - xcopy.exe
+  selection_3:
+    CommandLine|re|i: (?:\\Users\\|%userprofile%|%appdata%|%homepath%|\s["']?[a-z]:\\?\*).*\s["']?(?:\\\\|%te?mp%|%public%|%programdata%|(?:[a-z]:|%\w+%)\\(?:[^"]*\\)?(?:Temp|Users\\Public|ProgramData|PerfLogs|\$Recycle\.Bin)(?:[\\"'\s]|$))
+  condition: selection and selection_2 and selection_3
+level: medium
+changed:
+  why: Copying pictures or texts is a usual step of builds. It now has to go from a user's folders to a hiding place.
+  was: fa056513683550c2
+tests:
+  match:
+  - Image: C:\Windows\System32\xcopy.exe
+    CommandLine: xcopy C:\Users\*.docx C:\ProgramData\stage /s /y
+  - Image: C:\Windows\System32\xcopy.exe
+    CommandLine: xcopy "%userprofile%\Documents\*.pdf" \\srv\share\ /s
+  - Image: C:\Windows\System32\xcopy.exe
+    CommandLine: xcopy "C:\Users\anna\Documents\*.xlsx" "C:\Users\Public" /s
+  ignore:
+  - Image: C:\Windows\System32\xcopy.exe
+    CommandLine: xcopy /y /d "D:\src\game\assets\*.png" "D:\src\game\bin\Debug\assets\"
+  - Image: C:\Windows\System32\xcopy.exe
+    CommandLine: xcopy C:\Users\anna\Documents \\nas\backup\anna /D /E /Y /EXCLUDE:D:\backup\skip.txt

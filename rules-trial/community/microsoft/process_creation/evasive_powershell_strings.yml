@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: evasive-powershell-strings
+id: d08b4ce0-3c97-4637-9577-0856f6cdd222
+status: test
+description: This query searches for a string pattern detected in evasive PowerShell usage. Jupyter or SolarMarker will iterate on this pattern multiple times to read data and call additional processes. This query is not fully specific to Jupyter or SolarMarker, and will also return other malicious malware, but is unlikely to return false positives.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Jupyter-Solarmaker/evasive-powershell-strings.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - -ep bypass(?:$|[^0-9a-z])
+    - -command(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])get-content(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])remove-item(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])iex(?:$|[^0-9a-z])
+  condition: selection
+level: medium

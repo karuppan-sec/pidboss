@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Outlook LoadMacroProviderOnBoot Persistence
+id: 93c91139-01f8-4905-802b-0d106f026b13
+status: test
+description: The following analytic detects the modification of the Windows Registry key "LoadMacroProviderOnBoot" under Outlook. This enables automatic loading of macros, which could allow malicious scripts to run without notice. This detection leverages data from the Endpoint.Registry datamodel to search for this key being enabled. This activity is significant as it is commonly associated with some malware infections, indicating potential malicious intent to harvest email information.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_outlook_loadmacroprovideronboot_persistence.yml
+- https://lab52.io/blog/analyzing-notdoor-inside-apt28s-expanding-arsenal/
+- https://hackread.com/russian-apt28-notdoor-backdoor-microsoft-outlook/
+author: Raven Tait, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1112
+- attack.t1137
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Outlook\\
+    TargetObject|endswith: \LoadMacroProviderOnBoot
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  condition: selection
+level: high

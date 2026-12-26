@@ -1,0 +1,56 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspect Process With Authentication Traffic
+id: 953322db-128a-4ce9-8e89-56e039e33d98
+status: test
+description: The following analytic detects executables running from public or temporary locations that are communicating over Windows domain authentication ports/protocols such as LDAP (389), LDAPS (636), and Kerberos (88). It leverages network traffic data to identify processes originating from user-controlled directories. This activity is significant because legitimate applications rarely run from these locations and attempt domain authentication, making it a potential indicator of compromise. If confirmed malicious, attackers could leverage this to access domain resources, potentially leading to further exploitation and lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspect_process_with_authentication_traffic.yml
+- https://attack.mitre.org/techniques/T1069/002/
+- https://book.hacktricks.xyz/network-services-pentesting/pentesting-kerberos-88
+author: Steven Dick
+date: 2023-07-28
+license: Apache-2.0
+tags:
+- attack.t1087.002
+- attack.t1204.002
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationPort:
+    - '88'
+    - '389'
+    - '636'
+    Image|contains:
+    - \users\\
+    - \programdata\\
+    - \temp\\
+    - \Windows\Tasks\\
+    - \appdata\\
+    - \perflogs\\
+  selection_inside:
+    DestinationIp|cidr:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - fc00::/7
+    - fe80::/10
+  condition: selection and selection_inside
+level: medium
+changed:
+  why: BitTorrent and similar programs live in the user's folder and connect to strangers on any port, also 88, 389 and 636. The address is not looked at.
+  was: de43f29f9be75b3f
+tests:
+  match:
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    DestinationIp: 10.0.0.5
+    DestinationPort: 389
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    DestinationIp: fd00::5
+    DestinationPort: 88
+  ignore:
+  - Image: C:\Users\anna\AppData\Roaming\uTorrent\uTorrent.exe
+    DestinationIp: 198.51.100.7
+    DestinationPort: 389

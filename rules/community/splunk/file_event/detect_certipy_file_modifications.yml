@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect Certipy File Modifications
+id: 7e3df743-b1d8-4631-8fa8-bd5819688876
+status: test
+description: The following analytic detects the use of the Certipy tool to enumerate Active Directory Certificate Services (AD CS) environments by identifying unique file modifications. It leverages endpoint process and filesystem data to spot the creation of files with specific names or extensions associated with Certipy's information gathering and exfiltration activities. This activity is significant as it indicates potential reconnaissance and data exfiltration efforts by an attacker. If confirmed malicious, this could lead to unauthorized access to sensitive AD CS information, enabling further attacks or privilege escalation within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/detect_certipy_file_modifications.yml
+- https://github.com/ly4k/Certipy
+author: Steven Dick
+date: 2023-07-28
+license: Apache-2.0
+tags:
+- attack.t1649
+- attack.t1560
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+  - TargetFilename|endswith:
+    - _certipy.zip
+    - _certipy.txt
+    - _certipy.json
+  - TargetFilename|re|i: \\[^\\]+\.ccache$
+  condition: selection
+level: high
+changed:
+  why: '''.ccache'' at the end matches the folder C:\Users\name\.ccache itself.'
+  was: 702db0fdc0efc0a9
+tests:
+  match:
+  - TargetFilename: C:\t\administrator.ccache
+  - TargetFilename: C:\t\20261225_Certipy.json
+  ignore:
+  - TargetFilename: C:\Users\anna\.ccache

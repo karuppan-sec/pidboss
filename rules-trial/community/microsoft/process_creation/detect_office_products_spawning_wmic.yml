@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: detect-office-products-spawning-wmic
+id: 2c0a068e-b30c-4e6a-928c-f05b60c43066
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Ursnif (Gozi) continues to evolve.
+  Windows Management Instrumentation, or WMI, is a legitimate Microsoft framework used to obtain management data and perform administrative tasks on remote devices. However, attackers can also use WMI to gather information about a target or hijack control of a device. The MITRE ATT&CK framework includes WMI among its list of common enterprise attack techniques.
+  The following query detects when Microsoft Office software spawns an instance of the WMI command-line utility, wmic.exe.
+  References:
+  https://docs.microsoft.com/windows/win32/wmisdk/about-wmi
+  https://attack.mitre.org/techniques/T1047/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/detect-office-products-spawning-wmic.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \winword.exe
+    - \excel.exe
+    - \outlook.exe
+    Image|endswith: \wmic.exe
+  condition: selection
+level: medium

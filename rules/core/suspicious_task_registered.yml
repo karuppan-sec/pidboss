@@ -1,0 +1,23 @@
+id: suspicious-task-registered
+title: Scheduled task built to run commands remotely or steal privileges
+level: high
+tags: [attack.execution, attack.persistence, attack.t1053.005, attack.lateral-movement]
+logsource: {service: security, product: windows}
+detection:
+  created:
+    EventID: 4698
+  # Hidden task whose command output is saved to a file for collection.
+  output_capture:
+    TaskContent|re|i|s: '<Command>[^<]*(cmd|powershell|pwsh)(\.exe)?["'']?</Command>\s*<Arguments>[^<]*&gt;[^<]*\\(temp|admin\$|c\$)[^<]*</Arguments>'
+  # Service accounts do not register tasks. Attackers do it to regain rights.
+  service_account:
+    SubjectUserName: ['LOCAL SERVICE', 'NETWORK SERVICE']
+  public_folder:
+    TaskContent|re|i: '<Command>[^<]*(\\Users\\Public\\|\\Windows\\Temp\\|\\PerfLogs\\)'
+  condition: created and (output_capture or service_account or public_folder)
+tests:
+  match:
+    - {EventID: 4698, SubjectUserName: Administrator, TaskContent: '<Exec><Command>cmd.exe</Command><Arguments>/C tasklist &gt; %windir%\Temp\C.tmp 2&gt;&amp;1</Arguments></Exec>'}
+    - {EventID: 4698, SubjectUserName: LOCAL SERVICE, TaskContent: '<Exec><Command>C:\a.exe</Command></Exec>'}
+  ignore:
+    - {EventID: 4698, SubjectUserName: a, TaskContent: '<Exec><Command>C:\Program Files\B\b.exe</Command></Exec>'}

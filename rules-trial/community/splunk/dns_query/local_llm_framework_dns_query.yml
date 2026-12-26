@@ -1,0 +1,102 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Local LLM Framework DNS Query
+id: d7ceffc5-a45e-412b-b9fa-2ba27c284503
+status: test
+description: |-
+  Detects DNS queries related to local LLM models on endpoints by monitoring Sysmon DNS query events (Event ID 22) for known LLM model domains and services.
+  Local LLM frameworks like Ollama, LM Studio, and GPT4All make DNS calls to repositories such as huggingface.co and ollama.ai for model downloads, updates, and telemetry.
+  These queries can reveal unauthorized AI tool usage or data exfiltration risks on corporate networks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/local_llm_framework_dns_query.yml
+- https://docs.microsoft.com/en-us/sysinternals/downloads/sysmon
+- https://www.splunk.com/en_us/blog/artificial-intelligence/splunk-technology-add-on-for-ollama.html
+- https://blogs.cisco.com/security/detecting-exposed-llm-servers-shodan-case-study-on-ollama
+author: Rod Soto, Nasreddine Bencherchali, Splunk
+date: 2025-11-24
+license: Apache-2.0
+tags:
+- attack.t1590
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    QueryName|contains:
+    - anthropic
+    - api.openrouter
+    - civitai
+    - dashscope.aliyuncs
+    - gpt4all
+    - huggingface
+    - jan.ai
+    - koboldai
+    - lmstudio
+    - modelscope
+    - nomic.ai
+    - ollama
+    - oobabooga
+    - openai
+    - openrouter
+    - replicate
+    - tongyi
+  filter:
+  - Image|endswith:
+    - \360se.exe
+    - \arc.exe
+    - \atlas.exe
+    - \avastbrowser.exe
+    - \avgbrowser.exe
+    - \blpbrowser.exe
+    - \brave.exe
+    - \braveupdate.exe
+    - \chrome.exe
+    - \chromium.exe
+    - \coccoc.exe
+    - \dragon.exe
+    - \duckduckgo.exe
+    - \epic.exe
+    - \firefox.exe
+    - \ghost.exe
+    - \iexplore.exe
+    - \iridium.exe
+    - \iron.exe
+    - \maxthon.exe
+    - \microsoftedge.exe
+    - \microsoftedgeupdate.exe
+    - \msedge.exe
+    - \msedgewebview2.exe
+    - \MsMpEng.exe
+    - \opera_autoupdate.exe
+    - \opera.exe
+    - \perplexity.exe
+    - \rave.exe
+    - \safari.exe
+    - \shift.exe
+    - \sidekick.exe
+    - \thorium.exe
+    - \torch.exe
+    - \vivaldi.exe
+    - \wavebrowser.exe
+    - \whale.exe
+    - \zen.exe
+  - Image|contains: \Cisco\Cisco Secure Client\ThousandEyes Endpoint Agent\\
+  - Image|startswith:
+    - C:\ProgramData\\
+    - C:\Windows\System32\\
+    - C:\Windows\SysWOW64\\
+  - Image|endswith:
+    - \AnthropicClaude\Update.exe
+    - \claude.exe
+    QueryName: anthropic.com
+  - Image|endswith: \lm studio.exe
+    QueryName: lmstudio.ai
+  - Image|endswith:
+    - \ollama app.exe
+    - \ollama.exe
+    QueryName: ollama.com
+  - Image|endswith:
+    - \chatgpt.exe
+    - \codex.exe
+    QueryName: openai.com
+  condition: selection and not filter
+level: low

@@ -1,0 +1,64 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ping Sleep Batch Command
+id: ce058d6c-79f2-11ec-b476-acde48001122
+status: test
+description: |-
+  The following analytic identifies the use of ping commands as a delay or sleep mechanism within batch-style command execution.
+  It leverages process creation telemetry from Endpoint Detection and Response (EDR) agents and examines process and parent process command-line fields for ping commands that specify a count and are chained with additional commands using command separators or redirection operators.
+  While execution of the command may generate individual process creation events, such as a separate ping.exe process, this analytic specifically focuses on the original command string passed to a command interpreter, such as cmd.exe /c, that combines the ping-based delay with subsequent command execution.
+  Adversaries may use ping as an alternative to explicit sleep or timeout commands to introduce execution delays, potentially evading automated analysis, sandboxing, or behavior-based detection.
+  Because ping is commonly used for legitimate network troubleshooting, findings should be reviewed in the context of the complete command line, parent process, user, and commands executed before or after the delay.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/ping_sleep_batch_command.yml
+- https://www.microsoft.com/security/blog/2022/01/15/destructive-malware-targeting-ukrainian-organizations/
+author: Teoderick Contreras, Splunk
+date: 2022-01-20
+license: Apache-2.0
+tags:
+- attack.t1497.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|re|i: (?:^|[\s"'(&|;@\\/])ping(?:\.exe)?["']?\s[^&|>]*[-/]n\s
+  selection_3:
+    ParentCommandLine|contains:
+    - '& '
+    - '&amp;'
+    - '&C:'
+    - '&gt;'
+    - '>'
+    - '||'
+  selection_4:
+    CommandLine|contains:
+    - -n
+    - /n
+  selection_5:
+    CommandLine|contains:
+    - '& '
+    - '&amp;'
+    - '&C:'
+    - '&gt;'
+    - '>'
+    - '||'
+  selection_6:
+  - Image|endswith: \ping.exe
+  - OriginalFileName: ping.exe
+  condition: (selection and selection_3) or (selection_4 and selection_5 and selection_6)
+level: medium
+changed:
+  why: 'The parent branch needs no ping program: ''ping'' is in mapping, shipping, typing; ''-n'' or ''/n'' is in --no-cache, app-name, /node; ''& '' or ''>'' is in every npm script line. Each child process of such a line alerts.'
+  was: 3e8f1c539e7dee3c
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd.exe /c x
+    ParentCommandLine: cmd.exe /C ping 1.1.1.1 -n 3 -w 3000 > Nul & Del /f /q "C:\Users\Public\a.exe"
+  - Image: C:\Windows\System32\PING.EXE
+    CommandLine: ping  -n 5 127.0.0.1
+    ParentCommandLine: '"C:\Windows\System32\cmd.exe" /c "C:\Windows\System32\ping.exe" -n 5 127.0.0.1&&C:\x.exe>nul'
+  ignore:
+  - Image: C:\Program Files\nodejs\node.exe
+    CommandLine: node  scripts/build-mapping.js
+    ParentCommandLine: C:\Windows\system32\cmd.exe /d /s /c "tsc && node scripts/build-mapping.js --no-cache"

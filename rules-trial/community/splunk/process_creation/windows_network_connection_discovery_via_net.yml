@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Network Connection Discovery Via Net
+id: 86a5b949-679b-4197-8d4c-9c180a818c45
+status: test
+description: The following analytic identifies the execution of `net.exe` with command-line arguments used to list or display information about computer connections. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity can be significant as it indicates potential network reconnaissance by adversaries or Red Teams, aiming to gather situational awareness and Active Directory information. If confirmed malicious, this behavior could allow attackers to map the network, identify critical assets, and plan further attacks, potentially leading to data exfiltration or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_network_connection_discovery_via_net.yml
+- https://attack.mitre.org/techniques/T1049/
+author: Mauricio Velazco, Splunk
+date: 2021-08-24
+license: Apache-2.0
+tags:
+- attack.t1049
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|endswith: use
+  selection_2:
+  - Image|endswith:
+    - \net1.exe
+    - \net.exe
+  - OriginalFileName:
+    - net1.exe
+    - net.exe
+  condition: selection and selection_2
+level: low

@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: wadhrama-data-destruction
+id: 08502f9f-7a04-4608-b5ad-5cfa129c073b
+status: test
+description: |-
+  This query was originally published in the threat analytics report, RDP ransomware persists as Wadhrama.
+  The ransomware known as Wadhrama has been used in human-operated attacks that follow a particular pattern. The attackers often use Remote Desktop Protocol (RDP) to gain initial access to a device or network, exfiltrate credentials, and maintain persistance.
+  The following query checks for possible Wadhrama-related activity, by detecting any use of Windows Management Instrumentation command-line utility, or WMIC, to delete local backups. The attackers often delete all local backups on an infected device before actually running the ransomware.
+  Other techniques used by the group associated with Wadhrama are listed under See also.
+  Reference - https://www.microsoft.com/wdsi/threats/malware-encyclopedia-description?Name=Ransom:Win32/Wadhrama
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Impact/wadhrama-data-destruction.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \wmic.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])shadowcopy(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])delete(?:$|[^0-9a-z])
+  condition: selection
+level: medium

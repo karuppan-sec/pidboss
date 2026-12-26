@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows RunMRU Registry Key or Value Deleted
+id: e651795f-b2c9-4a84-a18a-b901018a3bfa
+status: test
+description: The following analytic detects the deletion or modification of Most Recently Used (MRU) command entries stored within the Windows Registry. Adversaries often clear these registry keys, such as HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU, to remove forensic evidence of commands executed via the Windows Run dialog or other system utilities. This activity aims to obscure their actions, hinder incident response efforts, and evade detection. Detection focuses on monitoring for changes (deletion of values or modification of the MRUList value) to these specific registry paths, particularly when performed by unusual processes or outside of typical user behavior. Anomalous deletion events can indicate an attempt at defense evasion or post-exploitation cleanup by a malicious actor.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_runmru_registry_key_or_value_deleted.yml
+- https://www.linkedin.com/posts/mauricefielenbach_cybersecurity-incidentresponse-dfir-activity-7394805779448418304-g0gZ?utm_source=share&utm_medium=member_desktop&rcm=ACoAAAuFTjIB5weY_kcyu4qp3kHbI4v49tO0zEk
+- https://thedfirreport.com/2023/10/30/netsupport-intrusion-results-in-domain-compromise/
+- https://www.esentire.com/blog/evalusion-campaign-delivers-amatera-stealer-and-netsupport-rat
+author: Teoderick Contreras, Splunk
+date: 2025-11-21
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_delete
+detection:
+  selection:
+    TargetObject|contains: \Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU
+  filter_cleaner:
+    Image:
+    - C:\Program Files\CCleaner\CCleaner.exe
+    - C:\Program Files\CCleaner\CCleaner64.exe
+    - C:\Program Files\BleachBit\bleachbit.exe
+    - C:\Program Files (x86)\BleachBit\bleachbit.exe
+    - C:\Windows\explorer.exe
+  condition: selection and not filter_cleaner
+level: medium
+changed:
+  why: Deleting the list of the Run window is what cleaning programs do each time they run.
+  was: 9b4b4cda3f0f2024
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU
+  ignore:
+  - Image: C:\Program Files\CCleaner\CCleaner64.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU\a
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU
+    Image: C:\Program Files (x86)\BleachBit\bleachbit.exe

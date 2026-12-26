@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Non-System Process Querying Definition Update
+id: 9d375cfd-c9a5-48ff-b875-9bcaf6b63265
+status: test
+description: |-
+  Detects DNS queries to definitionupdates.microsoft.com or the go.microsoft.com fwlink redirect used for WD update downloads, when the querying process is not a Windows system component.
+  BlueHammer utilizes these definition updates as part of its exploit chain.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_non_system_process_querying_definition_update.yml
+- https://github.com/Nightmare-Eclipse/BlueHammer
+author: Raven Tait, Splunk
+date: 2026-04-27
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1071.001
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    QueryName|contains: definitionupdates.microsoft.com
+  filter:
+    Image|startswith:
+    - C:\Program Files\Microsoft Office\\
+    - C:\Program Files\Windows Defender\\
+    - C:\ProgramData\Microsoft\Windows Defender\\
+    - C:\Windows\System32\\
+    - C:\Windows\SysWOW64\\
+  filter_browser:
+    Image|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|Users\\[^\\]+\\AppData\\Local(?:\\Programs)?)\\(?:Google\\Chrome(?: Beta| Dev| SxS)?|Microsoft\\Edge(?:WebView|Core| Beta| Dev| SxS)?|Mozilla Firefox|Firefox (?:Developer Edition|Nightly)|WindowsApps\\Mozilla\.Firefox[^\\]*|Zen Browser|LibreWolf|BraveSoftware\\Brave-Browser|Vivaldi|Opera(?: GX)?)\\(?:[^\\]+\\){0,3}(?:chrome|msedge|msedgewebview2|firefox|zen|librewolf|brave|vivaldi|opera)\.exe$'
+  condition: selection and not filter and not filter_browser
+level: medium
+changed:
+  why: Browsers are missing in the exclusions, although Microsoft's page offers exactly this download.
+  was: c387d7de2606fcf6
+tests:
+  match:
+  - Image: C:\Users\anna\Downloads\BlueHammer.exe
+    QueryName: definitionupdates.microsoft.com
+  ignore:
+  - Image: C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
+    QueryName: definitionupdates.microsoft.com

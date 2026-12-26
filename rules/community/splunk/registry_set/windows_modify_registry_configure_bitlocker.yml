@@ -1,0 +1,61 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Configure BitLocker
+id: bd1c770f-1b55-411e-b49e-20d07bcac5f8
+status: test
+description: This analytic is developed to detect suspicious registry modifications targeting BitLocker settings. The malware ShrinkLocker alters various registry keys to change how BitLocker handles encryption, potentially bypassing TPM requirements, enabling BitLocker without TPM, and enforcing specific startup key and PIN configurations. Such modifications can weaken system security, making it easier for unauthorized access and data breaches. Detecting these changes is crucial for maintaining robust encryption and data protection.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_configure_bitlocker.yml
+- https://www.bleepingcomputer.com/news/security/new-shrinklocker-ransomware-uses-bitlocker-to-encrypt-your-files/
+author: Teoderick Contreras, Splunk
+date: 2024-07-25
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+  - TargetObject|contains: \Policies\Microsoft\FVE\\
+    TargetObject|endswith:
+    - \EnableBDEWithNoTPM
+    - \EnableNonTPM
+    - \UseAdvancedStartup
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  - TargetObject|contains: \Policies\Microsoft\FVE\\
+    TargetObject|endswith:
+    - \UsePIN
+    - \UsePartialEncryptionKey
+    - \UseTPM
+    - \UseTPMKey
+    - \UseTPMKeyPIN
+    - \UseTPMPIN
+    Details:
+    - '0x00000002'
+    - DWORD (0x00000002)
+    - QWORD (0x00000000-0x00000002)
+  filter_policy:
+    Image:
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\mmc.exe
+    - C:\Windows\System32\omadmclient.exe
+  condition: selection and not filter_policy
+level: high
+changed:
+  why: EnableBDEWithNoTPM=1, UseTPM=2, UseTPMPIN=2 are what Windows writes for 'Require additional authentication at startup'. Group Policy (svchost.exe) writes them again whenever a policy changes.
+  was: dafa8fd178386957
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\FVE\EnableBDEWithNoTPM
+    Details: DWORD (0x00000001)
+  ignore:
+  - Image: C:\Windows\System32\svchost.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\FVE\UseTPMPIN
+    Details: DWORD (0x00000002)
+  - TargetObject: HKLM\SOFTWARE\Policies\Microsoft\FVE\UseTPM
+    Image: C:\Windows\System32\omadmclient.exe
+    Details: DWORD (0x00000002)

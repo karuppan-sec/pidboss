@@ -1,0 +1,51 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: MS Scripting Process Loading WMI Module
+id: 2eba3d36-14a6-11ec-a682-acde48001122
+status: test
+description: The following analytic detects the loading of WMI modules by Microsoft scripting processes like wscript.exe or cscript.exe. It leverages Sysmon EventCode 7 to identify instances where these scripting engines load specific WMI-related DLLs. This activity is significant because it can indicate the presence of malware, such as the FIN7 implant, which uses JavaScript to execute WMI queries for gathering host information to send to a C2 server. If confirmed malicious, this behavior could allow attackers to collect sensitive system information and maintain persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/ms_scripting_process_loading_wmi_module.yml
+- https://www.mandiant.com/resources/fin7-pursuing-an-enigmatic-and-evasive-global-criminal-operation
+- https://attack.mitre.org/groups/G0046/
+author: Teoderick Contreras, Splunk
+date: 2021-09-17
+license: Apache-2.0
+tags:
+- attack.t1059.007
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith:
+    - \wscript.exe
+    - \cscript.exe
+    ImageLoaded|endswith:
+    - \fastprox.dll
+    - \wbemdisp.dll
+    - \wbemprox.dll
+    - \wbemsvc.dll
+    - \wmiutils.dll
+    - \wbemcomn.dll
+  filter_windows:
+    CommandLine|re|i: '^"?(?:C:\\Windows\\System32\\)?[cw]script(?:\.exe)?"?\s+(?://\S+\s+)*"?(?:C:\\Windows\\System32\\(?:slmgr|winrm|gatherNetworkInfo)\.vbs|(?:C:\\Program Files(?: \(x86\))?\\Microsoft Office\\Office\d+\\)?ospp\.vbs)(?:["\s]|$)'
+  condition: selection and not filter_windows
+level: medium
+changed:
+  why: slmgr.vbs, winrm.vbs, gatherNetworkInfo.vbs and Office's ospp.vbs use WMI; the script is not looked at.
+  was: 40894a266e42a8f0
+tests:
+  match:
+  - Image: C:\Windows\System32\wscript.exe
+    ImageLoaded: C:\Windows\System32\wbem\wbemdisp.dll
+    CommandLine: wscript.exe C:\Users\anna\Downloads\invoice.vbs
+  - Image: C:\Windows\System32\cscript.exe
+    ImageLoaded: C:\Windows\System32\wbem\wbemdisp.dll
+    CommandLine: cscript C:\Users\anna\a.vbs C:\Windows\System32\slmgr.vbs
+  ignore:
+  - Image: C:\Windows\System32\cscript.exe
+    ImageLoaded: C:\Windows\System32\wbem\fastprox.dll
+    CommandLine: cscript //nologo C:\Windows\System32\slmgr.vbs /dlv
+  - Image: C:\Windows\System32\cscript.exe
+    ImageLoaded: C:\Windows\System32\wbem\wbemdisp.dll
+    CommandLine: cscript.exe  //NoLogo ospp.vbs /dstatus

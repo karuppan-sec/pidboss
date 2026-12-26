@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Time Based Evasion
+id: 34502357-deb1-499a-8261-ffe144abf561
+status: test
+description: |-
+  The following analytic detects potentially malicious processes that initiate a ping delay using an invalid IP address.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions involving "ping 0 -n".
+  Malware like NJRAT was observed using this technique to introduce time delays for evasion tactics, such as delaying self-deletion.
+  If confirmed malicious, this activity could indicate an active infection attempting to evade detection, potentially leading to further compromise and persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_time_based_evasion.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.njrat
+author: Teoderick Contreras, Splunk
+date: 2023-09-19
+license: Apache-2.0
+tags:
+- attack.t1497.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \ping.exe
+  selection_2:
+  - ParentCommandLine|contains:
+    - 'ping  0 -n '
+    - 'ping 0 -n '
+    - 'ping.exe  0 -n '
+    - 'ping.exe 0 -n '
+  - CommandLine|contains:
+    - 'ping  0 -n '
+    - 'ping 0 -n '
+    - 'ping.exe  0 -n '
+    - 'ping.exe 0 -n '
+  condition: selection and selection_2
+level: high

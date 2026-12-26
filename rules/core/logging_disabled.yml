@@ -1,0 +1,21 @@
+id: logging-disabled
+title: Windows security logging turned off in the registry
+level: high
+tags: [attack.defense-impairment, attack.t1685.001, attack.t1112]
+logsource: {category: registry_set, product: windows}
+detection:
+  event_log_service:
+    # 4 means disabled.
+    TargetObject|endswith: '\Services\EventLog\Start'
+    Details: 'DWORD (0x00000004)'
+  command_lines:
+    TargetObject|endswith: '\Policies\System\Audit\ProcessCreationIncludeCmdLine_Enabled'
+    Details: 'DWORD (0x00000000)'
+  condition: 1 of them
+tests:
+  match:
+    - {TargetObject: 'HKLM\System\CurrentControlSet\Services\EventLog\Start', Details: 'DWORD (0x00000004)'}
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit\ProcessCreationIncludeCmdLine_Enabled', Details: 'DWORD (0x00000000)'}
+  ignore:
+    - {TargetObject: 'HKLM\System\CurrentControlSet\Services\EventLog\Start', Details: 'DWORD (0x00000002)'}
+    - {TargetObject: 'HKLM\System\CurrentControlSet\Services\Spooler\Start', Details: 'DWORD (0x00000004)'}

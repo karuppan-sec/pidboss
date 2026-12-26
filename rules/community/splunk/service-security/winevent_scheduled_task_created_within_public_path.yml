@@ -1,0 +1,48 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: WinEvent Scheduled Task Created Within Public Path
+id: 5d9c6eee-988c-11eb-8253-acde48001122
+status: test
+description: The following analytic detects the creation of scheduled tasks within user-writable paths using Windows Security EventCode 4698. It identifies tasks registered via schtasks.exe or TaskService that execute commands from directories like Public, ProgramData, Temp, and AppData. This behavior is significant as it may indicate an attempt to establish persistence or execute unauthorized commands. If confirmed malicious, an attacker could maintain long-term access, escalate privileges, or execute arbitrary code, posing a severe threat to system integrity and security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/winevent_scheduled_task_created_within_public_path.yml
+- https://research.checkpoint.com/2021/irans-apt34-returns-with-an-updated-arsenal/
+- https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/event.aspx?eventID=4698
+- https://redcanary.com/threat-detection-report/techniques/scheduled-task-job/
+- https://docs.microsoft.com/en-us/windows/win32/taskschd/time-trigger-example--scripting-?redirectedfrom=MSDN
+- https://app.any.run/tasks/e26f1b2e-befa-483b-91d2-e18636e2faf3/
+author: Michael Haag, Splunk
+date: 2021-04-08
+license: Apache-2.0
+tags:
+- attack.t1053.005
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4698
+    TaskContent|contains:
+    - \users\public\\
+    - \programdata\\
+    - \temp\\
+    - \Windows\Tasks\\
+    - \appdata\\
+    - \perflogs\\
+  filter_known:
+    TaskContent|re|i: '<Command>"?C:\\(?:ProgramData\\Microsoft\\Windows Defender\\Platform\\[0-9.\-]+\\MpCmdRun|Users\\[^\\<]+\\AppData\\Local\\(?:Programs\\Opera(?: GX)?\\(?:autoupdate\\opera_autoupdate|launcher)|Google\\(?:Update\\GoogleUpdate|GoogleUpdater\\[0-9.]+\\updater)|Microsoft\\OneDrive\\OneDriveStandaloneUpdater|BraveSoftware\\Update\\BraveUpdate|Vivaldi\\Application\\update_notifier)|Users\\[^\\<]+\\AppData\\Roaming\\Zoom\\bin\\Zoom)\.exe"?</Command>'
+  condition: selection and not filter_known
+level: high
+changed:
+  why: Defender's tasks run MpCmdRun.exe from C:\ProgramData\Microsoft\Windows Defender\Platform\<version>. Update tasks of per-user programs (Opera, Zoom, Chrome) match '\appdata\'.
+  was: ca60a33f7e3cadd2
+tests:
+  match:
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\Users\Public\a.exe</Command></Exec></Actions></Task>
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\ProgramData\x\a.exe</Command></Exec></Actions></Task>
+  ignore:
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.5-0\MpCmdRun.exe</Command></Exec></Actions></Task>
+  - EventID: 4698
+    TaskContent: <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\Users\anna\AppData\Local\BraveSoftware\Update\BraveUpdate.exe</Command><Arguments>/ua</Arguments></Exec></Actions></Task>

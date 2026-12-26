@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Multi hop Proxy TOR Website Query
+id: 4c2d198b-da58-48d7-ba27-9368732d0054
+status: test
+description: The following analytic identifies DNS queries to known TOR proxy websites, such as "*.torproject.org" and "www.theonionrouter.com". It leverages Sysmon EventCode 22 to detect these queries by monitoring DNS query events from endpoints. This activity is significant because adversaries often use TOR proxies to disguise the source of their malicious traffic, making it harder to trace their actions. If confirmed malicious, this behavior could indicate an attempt to obfuscate network traffic, potentially allowing attackers to exfiltrate data or communicate with command and control servers undetected.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/network/windows_multi_hop_proxy_tor_website_query.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.agent_tesla
+author: Teoderick Contreras, Splunk
+date: 2022-09-21
+license: Apache-2.0
+tags:
+- attack.t1071.003
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+  - QueryName|endswith: .torproject.org
+  - QueryName: www.theonionrouter.com
+  filter_browser:
+    Image|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|Users\\[^\\]+\\AppData\\Local(?:\\Programs)?)\\(?:Google\\Chrome(?: Beta| Dev| SxS)?|Microsoft\\Edge(?:WebView|Core| Beta| Dev| SxS)?|Mozilla Firefox|Firefox (?:Developer Edition|Nightly)|WindowsApps\\Mozilla\.Firefox[^\\]*|Zen Browser|LibreWolf|BraveSoftware\\Brave-Browser|Vivaldi|Opera(?: GX)?)\\(?:[^\\]+\\){0,3}(?:chrome|msedge|msedgewebview2|firefox|zen|librewolf|brave|vivaldi|opera)\.exe$'
+  condition: selection and not filter_browser
+level: medium
+changed:
+  why: A browser that merely shows www.torproject.org counted.
+  was: f3f9eab96edd540b
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    QueryName: archive.torproject.org
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    QueryName: dist.torproject.org
+  ignore:
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    QueryName: www.torproject.org
+  - QueryName: www.torproject.org
+    Image: C:\Program Files\WindowsApps\Mozilla.Firefox_133.0.0.0_x64__n80bbvh6b1yt2\VFS\ProgramFiles\Firefox Package Root\firefox.exe

@@ -1,0 +1,21 @@
+id: schtasks-suspicious
+title: Scheduled task runs a script host or a program in a public folder
+level: medium
+tags: [attack.persistence, attack.t1053.005]
+logsource: {category: process_creation, product: windows}
+detection:
+  tool:
+    Image|endswith: '\schtasks.exe'
+    CommandLine|contains|windash: '-create'
+  # Only the program the task runs (/tr) counts. Installers often keep a task
+  # definition file (/xml) in Temp.
+  target:
+    CommandLine|re|i: '[-/–—―]tr\s.*(\\Temp\\|\\Users\\Public\\|powershell|pwsh|mshta|[wc]script)'
+  condition: tool and target
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /create /tn Upd /tr C:\Users\Public\u.exe /sc onlogon'}
+  ignore:
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /Create /TN upd /XML "C:\Users\a\AppData\Local\Temp\is-1.tmp\task.xml" /F'}
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /query /fo list'}
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /create /tn Backup /tr "C:\Program Files\Backup\b.exe" /sc daily'}

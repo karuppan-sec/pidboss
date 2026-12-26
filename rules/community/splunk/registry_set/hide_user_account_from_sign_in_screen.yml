@@ -1,0 +1,40 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Hide User Account From Sign-In Screen
+id: 834ba832-ad89-11eb-937d-acde48001122
+status: test
+description: The following analytic detects a suspicious registry modification that hides a user account from the Windows Login screen. It leverages data from the Endpoint.Registry data model, specifically monitoring changes to the registry path "*\\Windows NT\\CurrentVersion\\Winlogon\\SpecialAccounts\\Userlist*" with a value of "0x00000000". This activity is significant as it may indicate an adversary attempting to create a hidden admin account to avoid detection and maintain persistence on the compromised machine. If confirmed malicious, this could allow the attacker to maintain undetected access and control over the system, posing a severe security risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/hide_user_account_from_sign_in_screen.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Windows NT\CurrentVersion\Winlogon\SpecialAccounts\Userlist
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+    Details|exists: true
+  filter_codex:
+    TargetObject|endswith:
+    - \CodexSandboxOffline
+    - \CodexSandboxOnline
+  condition: selection and not filter_codex
+level: high
+changed:
+  why: Programs with their own account hide it from the sign-in screen.
+  was: be04d784424e6343
+tests:
+  match:
+  - TargetObject: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList\support
+    Details: DWORD (0x00000000)
+  ignore:
+  - TargetObject: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList\CodexSandboxOffline
+    Details: DWORD (0x00000000)

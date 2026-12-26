@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: snip3-encoded-powershell-structure
+id: c85c5b11-a5b9-480d-b9cf-79ba2289f770
+status: test
+description: |-
+  Snip3 is a family of related remote access trojans. Although the malware in this family contain numerous small variations, they all exhibit similar behaviors and techniques.
+  The following query looks for the method that Snip3 malware use to obfuscate PowerShell commands with UTF8 encoding. This technique is intended to evade detection from security products, and avoids the more standard switches used for encoding in malware such as Emotet.
+  At present, this method of encoding is much more rare, being seen largely with loader installation of RevengeRAT, AsyncRAT and other RATs used in campaigns targeting the aviation industry.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/snip3-encoded-powershell-structure.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])IEX(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Text\.Encoding(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UTF8\.GetString\(@
+  selection_2:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Unrestricted(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Hidden(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

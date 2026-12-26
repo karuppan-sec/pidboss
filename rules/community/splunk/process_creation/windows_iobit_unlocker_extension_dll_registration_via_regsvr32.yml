@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows IOBit Unlocker Extension DLL Registration via Regsvr32
+id: 2ba4b456-76e2-439d-bca6-fd5ef24cc53b
+status: test
+description: |-
+  Detects the IOBit Unlocker Extension being registered.
+  IObit Unlocker is a utility designed to resolve issues involving files or folders that cannot be deleted, moved, or renamed due to being locked by other processes or applications in Windows.
+  It's a powerful tool that can "unlock" these files or folders, terminating any processes that are using them.
+  This allows users to manipulate these previously inaccessible files or folders as needed.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_iobit_unlocker_extension_dll_registration_via_regsvr32.yml
+- https://thedfirreport.com/2024/04/01/from-onenote-to-ransomnote-an-ice-cold-intrusion/
+author: Raven Tait, Splunk
+date: 2021-12-08
+license: Apache-2.0
+tags:
+- attack.t1218.010
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: IObitUnlockerExtension.dll
+    Image|endswith: \regsvr32.exe
+  condition: selection
+level: high

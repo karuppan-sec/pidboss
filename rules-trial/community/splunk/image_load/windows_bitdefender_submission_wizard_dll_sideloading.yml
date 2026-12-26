@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows BitDefender Submission Wizard DLL Sideloading
+id: a1b2c3d4-e5f6-4789-a012-3456789abcde
+status: experimental
+description: Detects DLL side-loading of Bitdefender Submission Wizard (BDSubmit.exe, bdsw.exe, or renamed BluetoothService.exe) when a malicious log.dll is loaded from a non-standard path via Sysmon ImageLoad events.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_bitdefender_submission_wizard_dll_sideloading.yml
+- https://attack.mitre.org/techniques/T1574/002/
+- https://www.rapid7.com/blog/post/tr-chrysalis-backdoor-dive-into-lotus-blossoms-toolkit/
+- https://attack.mitre.org/groups/G0065/
+author: Michael Haag, Splunk
+date: 2026-03-16
+license: Apache-2.0
+tags:
+- attack.t1574
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith: \log.dll
+  selection_2:
+  - Image|endswith:
+    - \BDSubmit.exe
+    - \bdsw.exe
+    - \BluetoothService.exe
+  - OriginalFileName:
+    - BDSubmit.exe
+    - bdsw.exe
+  filter:
+    ImageLoaded|contains:
+    - :\Program Files (x86)\\
+    - :\Program Files\\
+    - :\Windows\System32\\
+    - :\Windows\SysWOW64\\
+  condition: selection and selection_2 and not filter
+level: high

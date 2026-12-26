@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Symlink Evaluation Change via Fsutil
+id: 9777e7e3-2499-4a16-a519-ebe33630c1e8
+status: test
+description: |-
+  This analytic detects the execution of the Windows built-in tool Fsutil.exe with
+  the "behavior", "set" and "SymlinkEvaluation" parameters.
+  Attackers can abuse this to alter symlink evaluation behavior on Windows, potentially enabling remote traversal over SMB shares or evading defenses.
+  Such changes should be uncommon or even rare in enterprise environments and should be investigated.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_symlink_evaluation_change_via_fsutil.yml
+- https://learn.microsoft.com/windows-server/administration/windows-commands/fsutil-behavior
+- https://www.group-ib.com/blog/blackcat/
+- https://www.intrinsec.com/alphv-ransomware-gang-analysis/
+author: Nasreddine Bencherchali, Splunk
+date: 2025-10-13
+license: Apache-2.0
+tags:
+- attack.t1222.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - behavior
+    - set
+    - SymlinkEvaluation
+  selection_2:
+  - Image|endswith: \fsutil.exe
+  - OriginalFileName: fsutil.exe
+  condition: selection and selection_2
+level: medium

@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Network Traffic to Active Directory Web Services Protocol
+id: 68a0056c-34cb-455f-b03d-df935ea62c4f
+status: test
+description: The following analytic identifies network traffic directed to the Active Directory Web Services Protocol (ADWS) on port 9389. It leverages network traffic logs, focusing on source and destination IP addresses, application names, and destination ports. This activity is significant as ADWS is used to manage Active Directory, and unauthorized access could indicate malicious intent. If confirmed malicious, an attacker could manipulate Active Directory, potentially leading to privilege escalation, unauthorized access, or persistent control over the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/network_traffic_to_active_directory_web_services_protocol.yml
+- https://github.com/FalconForceTeam/SOAPHound
+author: Michael Haag, Splunk
+date: 2024-02-14
+license: Apache-2.0
+tags:
+- attack.t1069.001
+- attack.t1069.002
+- attack.t1087.001
+- attack.t1087.002
+- attack.t1482
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationPort: '9389'
+  condition: selection
+level: low

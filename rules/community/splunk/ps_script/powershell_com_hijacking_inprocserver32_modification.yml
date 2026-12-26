@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell COM Hijacking InprocServer32 Modification
+id: ea61e291-af05-4716-932a-67faddb6ae6f
+status: test
+description: The following analytic detects attempts to modify or add a Component Object Model (COM) entry to the InProcServer32 path within the registry using PowerShell. It leverages PowerShell ScriptBlock Logging (EventCode 4104) to identify suspicious script blocks that target the InProcServer32 registry path. This activity is significant because modifying COM objects can be used for persistence or privilege escalation by attackers. If confirmed malicious, this could allow an attacker to execute arbitrary code or maintain persistent access to the compromised system, posing a severe security risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_com_hijacking_inprocserver32_modification.yml
+- https://attack.mitre.org/techniques/T1546/015/
+- https://www.splunk.com/en_us/blog/security/hunting-for-malicious-powershell-using-script-block-logging.html
+- https://blog.cluster25.duskrise.com/2022/09/23/in-the-footsteps-of-the-fancy-bear-powerpoint-graphite/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1546.015/T1546.015.md
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1546.015/T1546.015.yaml#L5
+author: Michael Haag, Splunk
+date: 2022-09-26
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1546.015
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: Software\Classes\CLSID\\*\InProcServer32
+  selection_library:
+    ScriptBlockText|re|i: '\.(?:dll|ocx|cpl|tmp|dat|sct)\b|https?:'
+  condition: selection and selection_library
+level: high
+changed:
+  why: Any mention of Software\Classes\CLSID\...\InprocServer32 counts, also reading it, or the well-known command that brings the classic menu back by writing an empty value.
+  was: a41b86f1ebb1a091
+tests:
+  match:
+  - ScriptBlockText: New-Item -Path 'HKCU:\SOFTWARE\Classes\CLSID\{B5F8350B-0548-48B1-A6EE-88BD00B4A5E7}\InprocServer32' -Value 'C:\Users\anna\x.dll' -Force
+  ignore:
+  - ScriptBlockText: New-Item -Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Value '' -Force

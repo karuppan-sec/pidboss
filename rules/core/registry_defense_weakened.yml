@@ -1,0 +1,22 @@
+id: registry-defense-weakened
+title: PowerShell or network protection weakened in the registry
+level: high
+tags: [attack.defense-impairment, attack.t1685, attack.t1112]
+logsource: {category: registry_event, product: windows}
+detection:
+  language_mode:
+    # Removing this value turns off Constrained Language Mode.
+    EventType: ['DeleteValue', 'SetValue']
+    TargetObject|endswith: '\Environment\__PSLockdownPolicy'
+  null_session:
+    EventType: 'SetValue'
+    TargetObject|endswith: '\LanmanServer\Parameters\NullSessionPipes'
+  filter_setup:
+    Image|endswith: ['\TiWorker.exe', '\poqexec.exe', '\setup.exe', '\svchost.exe']
+  condition: (language_mode or null_session) and not filter_setup
+tests:
+  match:
+    - {EventType: DeleteValue, Image: 'C:\W\powershell.exe', TargetObject: 'HKLM\System\CurrentControlSet\Control\SESSION MANAGER\Environment\__PSLockdownPolicy'}
+    - {EventType: SetValue, Image: 'C:\Windows\system32\reg.exe', TargetObject: 'HKLM\System\CurrentControlSet\services\LanmanServer\Parameters\NullSessionPipes'}
+  ignore:
+    - {EventType: SetValue, Image: 'C:\Windows\regedit.exe', TargetObject: 'HKLM\System\CurrentControlSet\Control\Session Manager\Environment\Path'}

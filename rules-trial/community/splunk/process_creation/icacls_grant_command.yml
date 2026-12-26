@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: ICACLS Grant Command
+id: b1b1e316-accc-11eb-a9b4-acde48001122
+status: test
+description: |-
+  The following analytic detects the use of the ICACLS command to grant
+  additional access permissions to files or directories. It leverages data from Endpoint
+  Detection and Response (EDR) agents, focusing on specific process names and command-line
+  arguments. This activity is significant because it is commonly used by Advanced
+  Persistent Threats (APTs) and coinminer scripts to evade detection and maintain
+  control over compromised systems. If confirmed malicious, this behavior could allow
+  attackers to manipulate file permissions, potentially leading to unauthorized access,
+  data exfiltration, or further system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/icacls_grant_command.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1222
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \icacls.exe
+    - \cacls.exe
+    - \xcacls.exe
+    CommandLine|contains:
+    - /grant
+    - '/g:'
+    - '/g '
+  condition: selection
+level: medium

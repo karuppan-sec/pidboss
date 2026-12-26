@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry DisableSecuritySettings
+id: 989019b4-b7aa-418a-9a17-2293e91288b6
+status: test
+description: The following analytic detects modifications to the Windows registry that disable security settings for Terminal Services. It leverages the Endpoint data model, specifically monitoring changes to the registry path associated with Terminal Services security settings. This activity is significant because altering these settings can weaken the security posture of Remote Desktop Services, potentially allowing unauthorized remote access. If confirmed malicious, such modifications could enable attackers to gain persistent remote access to the system, facilitating further exploitation and data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_disablesecuritysettings.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.darkgate
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L1007
+author: Teoderick Contreras, Splunk
+date: 2022-07-06
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  selection_2:
+  - TargetObject|endswith: \Terminal Services\DisableSecuritySettings
+  - TargetObject|contains: \Terminal Services\DisableSecuritySettings\\
+  condition: selection and selection_2
+level: high

@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Get-Variable.EXE Execution from WindowsApps Folder
+id: 7edb95b6-bccf-4d8c-8ada-d1c5520cf0ed
+status: test
+description: |-
+  An attacker can obtain persistence by hijacking the PowerShell cmdlet 'Get-Variable' by placing Get-Variable.exe in the WindowsApps folder, which is part of the PowerShell path.
+  Whenever a PowerShell window is opened via a scheduled task, the malicious Get-Variable.exe will be run.
+  This activity was first associated with the Colibri malware.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_get_variable_exe_execution_from_windowsapps_folder.yml
+- https://thehackernews.com/2022/04/researchers-uncover-how-colibri-malware.html
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1574.008/T1574.008.yaml#L5
+author: Raven Tait, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1574.008
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \AppData\Local\Microsoft\WindowsApps\Get-Variable.exe
+  condition: selection
+level: medium

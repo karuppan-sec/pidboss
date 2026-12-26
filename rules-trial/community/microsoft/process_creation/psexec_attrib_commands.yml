@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PSExec Attrib commands
+id: 28f56c18-a66e-4c51-94f6-3c8902cb58af
+status: test
+description: Prior to deploying Macaw ransomware in an organization, adversaries wil use Attrib to display file attribute information on multiple drives and all subfolders.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Macaw%20Ransomware/PSExec%20Attrib%20commands.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.discovery
+- attack.ransomware
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    AncestorImages|contains: PSEXESVC.exe|
+    ParentCommandLine|re|i: \.bat(?:$|[^0-9a-z])
+    Image|endswith: \cmd.exe
+    CommandLine|re|i|all:
+    - -s(?:$|[^0-9a-z])
+    - -h(?:$|[^0-9a-z])
+    - -r(?:$|[^0-9a-z])
+    - -a(?:$|[^0-9a-z])
+    CommandLine|contains: \*.\*
+  condition: selection
+level: medium

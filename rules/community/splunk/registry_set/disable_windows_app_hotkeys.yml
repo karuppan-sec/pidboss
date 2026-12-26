@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable Windows App Hotkeys
+id: 1490f224-ad8b-11eb-8c4f-acde48001122
+status: test
+description: The following analytic detects a suspicious registry modification aimed at disabling Windows hotkeys for native applications. It leverages data from the Endpoint.Registry data model, focusing on specific registry paths and values indicative of this behavior. This activity is significant as it can impair an analyst's ability to use essential tools like Task Manager and Command Prompt, hindering incident response efforts. If confirmed malicious, this technique can allow an attacker to maintain persistence and evade detection, complicating the remediation process.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disable_windows_app_hotkeys.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1112
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Windows NT\CurrentVersion\Image File Execution Options\\
+    Details: HotKey Disabled
+    TargetObject|endswith: \Debugger
+    Details|exists: true
+  condition: selection
+level: high

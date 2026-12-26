@@ -1,0 +1,62 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious QEMU Execution
+id: c4c0a2d4-0675-4fde-97b7-115145ba257c
+status: test
+description: |-
+  Detects execution of the QEMU binary and an image file with the -nographic flag.
+  This causes it to run in the background without any display.
+  This has been observed as a persistence and initial access technique by some threat actors to install a rogue linux virtual machine
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_qemu_execution.yml
+- https://www.securonix.com/blog/crontrap-emulated-linux-environments-as-the-latest-tactic-in-malware-staging/
+- https://www.bleepingcomputer.com/news/security/windows-infected-with-backdoored-linux-vms-in-new-phishing-attacks/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1204.002
+- attack.t1001
+- attack.t1036
+- attack.t1564.006
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - -nographic
+    - .img
+  selection_2:
+  - Description|contains: QEMU machine
+  - Product: QEMU
+  - Company|contains: qemu
+  filter:
+    Image|contains:
+    - :\Program Files\qemu\
+    - \msys64\
+    - \scoop\apps\qemu\
+    - \chocolatey\
+  selection_3:
+    CommandLine|contains: connect=
+  filter_local:
+    CommandLine|contains:
+    - connect=127.0.0.1
+    - connect=localhost
+    - 'connect=:'
+  condition: selection and selection_2 and (not filter or (selection_3 and not filter_local))
+level: high
+changed:
+  why: -nographic with a disk .img is the normal start line of kernel and embedded developers with an installed QEMU.
+  was: 619ed7fbe869cebb
+tests:
+  match:
+  - Image: C:\Users\anna\datax\q.exe
+    CommandLine: q.exe -nographic -m 512 -hda tc.img
+    Product: QEMU
+  ignore:
+  - Image: C:\Program Files\qemu\qemu-system-riscv64.exe
+    CommandLine: qemu-system-riscv64.exe -machine virt -kernel kernel.elf -nographic -drive file=fs.img,if=none,format=raw,id=x0
+    Product: QEMU
+  - Image: C:\Program Files\qemu\qemu-system-x86_64.exe
+    CommandLine: '"C:\Program Files\qemu\qemu-system-x86_64.exe" -m 1024 -nographic -drive file=ubuntu.img,if=virtio -nic user,hostfwd=tcp::2222-:22'
+    Product: QEMU

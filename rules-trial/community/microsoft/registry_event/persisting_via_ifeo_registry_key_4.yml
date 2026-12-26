@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Persisting via IFEO Registry Key (4)
+id: f82c89fa-c969-4d12-832f-04d55d14522c-4
+status: test
+description: This query detects frequent creation and deletion of IFEO registry keys in a short time, a technique used by adversaries for system persistence.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Hunting%20Queries/PersistViaIFEORegistryKey.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.t1546.012
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+    TargetObject|re|i|all:
+    - (?:^|[^0-9a-z])HKEY_LOCAL_MACHINE(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Image File Execution Options(?:$|[^0-9a-z])
+  condition: selection
+level: medium

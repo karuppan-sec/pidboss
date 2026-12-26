@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Mark Of The Web Bypass
+id: 8ca13343-7405-4916-a2d1-ae34ce0c28ae
+status: test
+description: The following analytic identifies a suspicious process that deletes the Mark-of-the-Web (MOTW) data stream. It leverages Sysmon EventCode 23 to detect when a file's Zone.Identifier stream is removed. This activity is significant because it is a common technique used by malware, such as Ave Maria RAT, to bypass security restrictions on files downloaded from the internet. If confirmed malicious, this behavior could allow an attacker to execute potentially harmful files without triggering security warnings, leading to further compromise of the system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_mark_of_the_web_bypass.yml
+- https://attack.mitre.org/techniques/T1553/005/
+- https://github.com/nmantani/PS-MOTW#remove-motwps1
+author: Teoderick Contreras, Splunk
+date: 2023-08-14
+license: Apache-2.0
+tags:
+- attack.t1553.005
+logsource:
+  product: windows
+  category: file_delete
+detection:
+  selection:
+    TargetFilename|endswith: :Zone.Identifier
+  condition: selection
+level: high

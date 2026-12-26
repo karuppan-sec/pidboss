@@ -1,0 +1,48 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Batch File Write to System32
+id: 503d17cb-9eab-4cf8-a20e-01d5c6987ae3
+status: test
+description: |-
+  The following analytic detects the creation of a batch file (.bat) within the Windows system directory tree, specifically in the System32 or SysWOW64 folders. It leverages data from the Endpoint datamodel, focusing on process and filesystem events to identify this behavior.
+  This activity is significant because writing batch files to system directories can be indicative of malicious intent, such as persistence mechanisms or system manipulation.
+  If confirmed malicious, this could allow an attacker to execute arbitrary commands with elevated privileges, potentially compromising the entire system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/batch_file_write_to_system32.yml
+author: Steven Dick, Michael Haag, Rico Valdez, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1204.002
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+    - :\Windows\System32\\
+    - :\Windows\SysWOW64\\
+    TargetFilename|endswith:
+    - .bat
+    - .cmd
+  filter_driver:
+    Image|endswith: \drvinst.exe
+    TargetFilename|contains: \System32\DriverStore\
+  filter_update:
+    Image|startswith: C:\Windows\WinSxS\
+    Image|endswith: \TiWorker.exe
+  filter_npm:
+    TargetFilename|contains|all:
+    - \config\systemprofile\AppData\
+    - \npm
+  condition: selection and not filter_driver and not filter_update and not filter_npm
+level: medium
+changed:
+  why: Graphics drivers and Windows updates bring batch files, and the home folder of the SYSTEM account lies below System32 too.
+  was: e4d914b1e4d1db0e
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    TargetFilename: C:\Windows\System32\run.bat
+  ignore:
+  - Image: C:\Windows\System32\drvinst.exe
+    TargetFilename: C:\Windows\System32\DriverStore\Temp\{0b6a5c1e-1111-4b7c-9f0e-2f8d6f2b1a10}\Display.NvContainer\NvContainerRecovery.bat

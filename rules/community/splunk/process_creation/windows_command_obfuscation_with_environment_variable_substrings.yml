@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Command Obfuscation with Environment Variable Substrings
+id: 08a9ddcc-5b02-4055-abc5-945ba399f596
+status: test
+description: |-
+  Detects command obfuscation by using a technique to build a target command using character indexes from environment variables.
+  This hides the true intent of the command by building it on the fly.
+  In Windows command prompt, you can use the :~ format to extract substrings from environment variable values.
+  This behavior has been observed in various malware families, including Cobalt Strike and Meterpreter.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_command_obfuscation_with_environment_variable_substrings.yml
+author: Raven Tait, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1027.010
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: '%%*:~*,'
+  condition: selection
+level: medium

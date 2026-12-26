@@ -1,0 +1,68 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Powershell Cryptography Namespace
+id: f8b482f4-6d62-49fa-a905-dfa15698317b
+status: test
+description: |-
+  The following analytic detects suspicious PowerShell script execution involving the cryptography namespace via PowerShell Script Block Logging (EventCode 4104).
+  It leverages PowerShell Script Block Logging to identify scripts using cryptographic functions, excluding common hashes like SHA and MD5.
+  This activity can be associated with malware that decrypts or decodes additional malicious payloads.
+  Analysts should investigate the parent process, decrypted data, network connections, and the user executing the script.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_cryptography_namespace.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.asyncrat
+author: Teoderick Contreras, Splunk
+date: 2023-01-26
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - Security.Cryptography.Aes
+    - Security.Cryptography.AsymmetricAlgorithm
+    - Security.Cryptography.ChaCha20Poly1305
+    - Security.Cryptography.CipherMode
+    - Security.Cryptography.CryptoStream
+    - Security.Cryptography.DES
+    - Security.Cryptography.DSA
+    - Security.Cryptography.ECDiffieHellman
+    - Security.Cryptography.ECDsa
+    - Security.Cryptography.HKDF
+    - Security.Cryptography.ICryptoTransform
+    - Security.Cryptography.PaddingMode
+    - Security.Cryptography.PasswordDeriveBytes
+    - Security.Cryptography.ProtectedData
+    - Security.Cryptography.ProtectedMemory
+    - Security.Cryptography.RandomNumberGenerator
+    - Security.Cryptography.RC2
+    - Security.Cryptography.Rfc2898DeriveBytes
+    - Security.Cryptography.Rijndael
+    - Security.Cryptography.RNGCryptoServiceProvider
+    - Security.Cryptography.RSA
+    - Security.Cryptography.SymmetricAlgorithm
+    - Security.Cryptography.TripleDES
+  selection_use:
+    ScriptBlockText|contains:
+    - CreateDecryptor
+    - CreateEncryptor
+    - TransformFinalBlock
+    - ::Unprotect(
+    - .Decrypt(
+  condition: selection and selection_use
+level: medium
+changed:
+  why: 'The list holds RandomNumberGenerator, RNGCryptoServiceProvider, RSA, ProtectedData: everyday classes. PowerShell logs scripts containing ''Cryptography'' even when script logging is off.'
+  was: 04b8935d2c7d77e7
+tests:
+  match:
+  - ScriptBlockText: $a=New-Object System.Security.Cryptography.AesManaged;$a.Key=$k;$d=$a.CreateDecryptor();$p=$d.TransformFinalBlock($c,0,$c.Length)
+  - ScriptBlockText: '[System.Security.Cryptography.ProtectedData]::Unprotect($x,$null,''CurrentUser'')'
+  - ScriptBlockText: $g=[System.Security.Cryptography.AesGcm]::new($key); $g.Decrypt($nonce,$data,$tag,$plain); iex ([Text.Encoding]::UTF8.GetString($plain))
+  ignore:
+  - ScriptBlockText: |-
+      $b = New-Object byte[] 24
+      [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+      [Convert]::ToBase64String($b)

@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SnappyBee Create Test Registry
+id: 80402396-d78a-4c6e-ade5-7697ea670adf
+status: test
+description: The following analytic detects modifications to the Windows registry under `SOFTWARE\Microsoft\Test`, a location rarely used by legitimate applications in a production environment. Monitoring this key is crucial, as adversaries may create or alter values here for monitoring update of itself file path, updated configuration file, or system mark compromised. The detection leverages **Sysmon Event ID 13** (Registry Value Set) to identify unauthorized changes. Analysts should investigate processes associated with these modifications, particularly unsigned executables or suspicious command-line activity, as they may indicate malware or unauthorized software behavior.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_snappybee_create_test_registry.yml
+- https://www.trendmicro.com/en_nl/research/24/k/earth-estries.html
+author: Teoderick Contreras, Splunk
+date: 2025-02-13
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+    TargetObject|contains: \SOFTWARE\Microsoft\Test\\
+  condition: selection
+level: high

@@ -1,0 +1,21 @@
+id: printer-copyfiles-module
+title: Printer set to load an unusual library (SpoolFool)
+level: high
+tags: [attack.privilege-escalation, attack.t1068, attack.t1574]
+logsource: {category: registry_set, product: windows}
+detection:
+  selection:
+    TargetObject|contains: '\Print\Printers\'
+    TargetObject|endswith: '\Module'
+    Details|endswith: '.dll'
+  copyfiles:
+    TargetObject|contains: '\CopyFiles\'
+  # The color management library is the normal value.
+  filter_color:
+    Details|endswith: 'mscms.dll'
+  condition: selection and copyfiles and not filter_color
+tests:
+  match:
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Print\Printers\P\CopyFiles\Module', Details: 'C:\Windows\system32\spool\DRIVERS\x64\4\Test.dll'}
+  ignore:
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Print\Printers\P\CopyFiles\ICM\Module', Details: 'mscms.dll'}

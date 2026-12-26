@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Hiding Files And Directories With Attrib exe
+id: 6e5a3ae4-90a3-462d-9aa6-0119f638c0f1
+status: test
+description: The following analytic detects the use of the Windows binary attrib.exe to hide files or directories by marking them with specific flags. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line arguments that include the "+h" flag. This activity is significant because hiding files can be a tactic used by attackers to conceal malicious files or tools from users and security software. If confirmed malicious, this behavior could allow an attacker to persist in the environment undetected, potentially leading to further compromise or data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/hiding_files_and_directories_with_attrib_exe.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1222.001/T1222.001.yaml#L90
+author: Bhavin Patel, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1222.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \attrib.exe
+    CommandLine|re|i: \s(?:[-+][a-z])*\+h(?:[-+\s]|$)
+  filter:
+    CommandLine|re|i: '[\s"\\/](?:desktop\.ini|thumbs\.db|\.[\w-]+)\\?["'']?(?:\s+/[sdl])*\s*$'
+  condition: selection and not filter
+level: high
+changed:
+  why: Hiding a dot folder or desktop.ini is what attrib +h is for; '+h' also matches inside a path such as c++headers.
+  was: 01492caa87892b22
+tests:
+  match:
+  - Image: C:\Windows\System32\attrib.exe
+    CommandLine: attrib +s +h "C:\Users\Public\svchost.exe"
+  - Image: C:\Windows\System32\attrib.exe
+    CommandLine: attrib.exe  +h +s  C:\ProgramData\x
+  - Image: C:\Windows\System32\attrib.exe
+    CommandLine: attrib +s+h C:\x.exe
+  ignore:
+  - Image: C:\Windows\System32\attrib.exe
+    CommandLine: attrib +h .cache

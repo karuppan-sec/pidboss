@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Cabinet File Extraction Via Expand
+id: 4e3e3b8c-6d3a-4b47-9f5a-9e3e0a0a6f2f
+status: test
+description: |-
+  Detects usage of expand.exe to extract Microsoft Cabinet (CAB) archives, with
+  emphasis on extractions into `C:\\ProgramData` or similar staging locations. In
+  recent APT37 activity, a CAB payload (e.g., wonder.cab) was expanded into
+  ProgramData prior to persistence and execution. This behavior is a strong signal
+  for ingress tool transfer and staging of payloads.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cabinet_file_extraction_via_expand.yml
+- https://www.zscaler.com/blogs/security-research/apt37-targets-windows-rust-backdoor-and-python-loader
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1140/T1140.yaml#L304
+author: Michael Haag, Splunk
+date: 2025-10-13
+license: Apache-2.0
+tags:
+- attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \expand.exe
+    CommandLine|contains:
+    - '-F:'
+    - '/F:'
+  selection_2:
+    CommandLine|contains: \ProgramData\\
+  condition: selection and selection_2
+level: high

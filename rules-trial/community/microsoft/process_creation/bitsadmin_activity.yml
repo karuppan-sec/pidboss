@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Bitsadmin Activity
+id: 2458e226-76e6-458c-8bf7-8766cc993b82
+status: test
+description: "Background Intelligent Transfer Service (BITS) is a way to reliably download files from webservers or SMB servers. \nThis service is commonly used for legitimate purposes, but can also be used as part of a malware downloader. \nAdditionally, bitsadmin can be used to upload files and therefore can be used for data exfiltration. This\nquery will identify use of bitsadmin.exe for either purpose and will identify directionality file transfer\ndirectionality."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/Bitsadmin%20Activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.command-and-control
+- attack.exfiltration
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - /Transfer(?:$|[^0-9a-z])
+    - /AddFile(?:$|[^0-9a-z])
+    - /AddFileSet(?:$|[^0-9a-z])
+    - /AddFileWithRanges(?:$|[^0-9a-z])
+  selection_2:
+  - Image|endswith: \bitsadmin.exe
+  - OriginalFileName: bitsadmin.exe
+  condition: selection and selection_2
+level: medium

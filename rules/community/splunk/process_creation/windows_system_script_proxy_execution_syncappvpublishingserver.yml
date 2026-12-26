@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Script Proxy Execution Syncappvpublishingserver
+id: 8dd73f89-682d-444c-8b41-8e679966ad3c
+status: test
+description: The following analytic detects the execution of Syncappvpublishingserver.vbs via wscript.exe or cscript.exe, which may indicate an attempt to download remote files or perform privilege escalation. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. Monitoring this activity is crucial as it can signify malicious use of a native Windows script for unauthorized actions. If confirmed malicious, this behavior could lead to unauthorized file downloads or elevated privileges, posing a significant security risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_system_script_proxy_execution_syncappvpublishingserver.yml
+- https://lolbas-project.github.io/lolbas/Scripts/Syncappvpublishingserver/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1216/T1216.md#atomic-test-1---syncappvpublishingserver-signed-script-powershell-command-execution
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1216.002/T1216.002.yaml#L5
+author: Michael Haag, Splunk
+date: 2022-06-17
+license: Apache-2.0
+tags:
+- attack.t1216
+- attack.t1218
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \wscript.exe
+    - \cscript.exe
+    CommandLine|contains: syncappvpublishingserver.vbs
+  condition: selection
+level: high

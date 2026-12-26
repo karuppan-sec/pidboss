@@ -1,0 +1,77 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ngrok Reverse Proxy on Network
+id: 5790a766-53b8-40d3-a696-3547b978fcf0
+status: test
+description: |-
+  This analytic detects DNS lookups to ngrok-managed endpoint domains, agent gateway domains, and CNAME targets, plus a CISA-reported ngrok-themed domain.
+  Results classify TCP tunnel hostnames, tunnel.us-style agent gateway lookups, and generated-looking endpoint labels, and summarize repeated queries and distinct DNS answers by source and 15-minute interval.
+  Threat actors have used ngrok to expose internal services, including RDP and SMB, maintain persistence, move laterally, and proxy command-and-control traffic.
+  Ngrok is also a legitimate developer and remote-access service, so use the query classification, frequency, endpoint context, and approved usage baseline to prioritize investigation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/network/ngrok_reverse_proxy_on_network.yml
+- https://ngrok.com/docs/gateway/domains
+- https://ngrok.com/docs/gateway/domains/custom-domains
+- https://ngrok.com/docs/gateway/agent/cli
+- https://attack.mitre.org/software/S0508/
+- https://www.cisa.gov/uscert/sites/default/files/publications/aa22-320a_joint_csa_iranian_government-sponsored_apt_actors_compromise_federal%20network_deploy_crypto%20miner_credential_harvester.pdf
+- https://www.cisa.gov/sites/default/files/2024-08/aa24-241a-iran-based-cyber-actors-enabling-ransomware-attacks-on-us-organizations_0.pdf
+- https://www.trendmicro.com/en_us/research/24/j/earth-simnavaz-cyberattacks.html
+- https://www.microsoft.com/en-us/security/blog/2023/06/14/cadet-blizzard-emerges-as-a-novel-and-distinct-russian-threat-actor/
+- https://thedfirreport.com/2024/08/12/threat-actors-toolkit-leveraging-sliver-poshc2-batch-scripts/
+- https://github.com/benyG/Invoke-Ngrok
+- https://www.sophos.com/en-us/blog/rapid-response-the-ngrok-incident-guide
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2022-11-16
+license: Apache-2.0
+tags:
+- attack.t1572
+- attack.t1090
+- attack.t1102
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+  - QueryName|endswith:
+    - .ngrok-agent.com.
+    - .ngrok-agent.com
+    - .ngrok-cname.com.
+    - .ngrok-cname.com
+    - .ngrok-free.app.
+    - .ngrok-free.app
+    - .ngrok-free.dev.
+    - .ngrok-free.dev
+    - .ngrok-free.pizza.
+    - .ngrok-free.pizza
+    - .ngrok.app.
+    - .ngrok.app
+    - .ngrok.com.
+    - .ngrok.com
+    - .ngrok.dev.
+    - .ngrok.dev
+    - .ngrok.io.
+    - .ngrok.io
+    - .ngrok.pizza.
+    - .ngrok.pizza
+    - .ngrok.pro.
+    - .ngrok.pro
+    - .tcp.ngrok.io.
+    - .tcp.ngrok.io
+  - QueryName:
+    - korgn.su.lennut.com.
+    - korgn.su.lennut.com
+    - tunnel.*.ngrok.com.
+    - tunnel.*.ngrok.com
+  filter_website:
+    QueryName|re|i: ^(?:www|docs|dashboard|blog|status|cdn|assets)\.ngrok\.com\.?$
+  condition: selection and not filter_website
+level: medium
+changed:
+  why: '''.ngrok.com'' covers www, docs and dashboard, which only show web pages.'
+  was: 9db5d7bea05fe51a
+tests:
+  match:
+  - QueryName: tunnel.us.ngrok.com
+  - QueryName: connect.ngrok-agent.com
+  ignore:
+  - QueryName: docs.ngrok.com

@@ -1,0 +1,15 @@
+id: xp-cmdshell-blocked
+title: Attempt to run system commands through SQL Server
+level: high
+tags: [attack.persistence, attack.t1505.001, attack.execution, attack.t1059.003]
+logsource: {service: application, product: windows}
+detection:
+  selection:
+    EventID: 15281
+    Data|contains: 'xp_cmdshell'
+  condition: selection
+tests:
+  match:
+    - {EventID: 15281, Data: "procedure\nsys.xp_cmdshell"}
+  ignore:
+    - {EventID: 15281, Data: "procedure\nsys.sp_OACreate"}

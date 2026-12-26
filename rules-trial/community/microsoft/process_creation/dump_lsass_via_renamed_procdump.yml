@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dump LSASS via Renamed procdump
+id: 3e8f06d3-4946-4c4a-85b0-cd2804d3401b
+status: test
+description: Identify ProcDump usage as a means to dump LSASS data. ProcDump is a SysInternals tool that can be used to dump process memory, dumping the process memory of lsass.exe which can be used to obtain credentials.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/dump-lsass-via-renamed-procdump.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: .exe
+    CommandLine|re|i: (?:^|[^0-9a-z])lsass(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i:
+    - -ma(?:$|[^0-9a-z])
+    - -mm(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

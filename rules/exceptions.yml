@@ -1,0 +1,44 @@
+# Known harmless matches. Each entry hides one pattern from one rule, so keep
+# them narrow and explain them.
+- rule: ce72ef99-22f1-43d4-8695-419dcb5d9330 # Suspicious Windows Service Tampering
+  reason: TeamViewer's installer stops every older TeamViewer service by name.
+  when:
+    CommandLine|re|i: '^\S*net1?(\.exe)?"?\s+stop\s+"?TeamViewer( \d+)?"?\s*$'
+- rule: b69888d4-380c-45ce-9cf9-d9ce46e67821 # Hidden Executable In NTFS Alternate Data Stream
+  reason: Browsers write this stream to mark a file as downloaded.
+  when:
+    Image|startswith: ['C:\Program Files\', 'C:\Program Files (x86)\']
+    Image|endswith: ['\msedge.exe', '\chrome.exe', '\opera.exe', '\firefox.exe', '\brave.exe']
+- rule: f26eb764-fd89-464b-85e2-dc4a8e6e77b8 # Suspicious Electron Application Child Processes
+  reason: Browsers start the helper programs of their extensions through cmd.exe.
+  when:
+    ParentImage|endswith: ['\chrome.exe', '\msedge.exe', '\brave.exe']
+    Image|endswith: '\cmd.exe'
+    CommandLine|contains: ' chrome-extension://'
+- rule: f91ed517-a6ba-471d-9910-b3b4a398c0f3 # Potentially Suspicious Windows App Activity
+  reason: Windows Terminal starts the shells the user picks. The rule allows only two of them.
+  when:
+    ParentImage|startswith: 'C:\Program Files\WindowsApps\Microsoft.WindowsTerminal'
+    Image|endswith: ['\pwsh.exe', '\wsl.exe', '\bash.exe']
+- rule: b3d34dc5-2efd-4ae3-845f-8ec14921f449 # Browser Started with Remote Debugging
+  reason: >-
+    The browser hands the option on to every helper process it starts, one per tab and more.
+    Its own start has the option too and still raises the alert.
+  when:
+    Image|fieldref: ParentImage
+    CommandLine|contains: ' --type='
+- rule: 241e802a-b65e-484f-88cd-c2dc10f9206d # Read Contents From Stdin Via Cmd.EXE
+  reason: Browsers talk to the helper programs of their extensions through such pipes.
+  when:
+    ParentImage|endswith: ['\chrome.exe', '\msedge.exe', '\brave.exe']
+    CommandLine|contains|all: [' chrome-extension://', '\pipe\chrome.nativeMessaging.in.']
+- rule: 8e0bb260-d4b2-4fff-bb8d-3f82118e6892 # Potentially Suspicious CMD Shell Output Redirect
+  reason: Browsers talk to the helper programs of their extensions through such pipes.
+  when:
+    ParentImage|endswith: ['\chrome.exe', '\msedge.exe', '\brave.exe']
+    CommandLine|contains|all: [' chrome-extension://', '\pipe\chrome.nativeMessaging.out.']
+- rule: ba3f5c1b-6272-4119-9dbd-0bc8d21c2702 # Potential WinAPI Calls Via CommandLine
+  reason: Programs that build other programs name Windows' libraries in their options.
+  when:
+    Image|endswith: ['\link.exe', '\lld-link.exe', '\ld.exe', '\ld.lld.exe', '\collect2.exe']
+    CommandLine|contains: ['kernel32.lib', 'advapi32.lib', 'ntdll.lib', ' -lkernel32', ' -ladvapi32', ' -lntdll']

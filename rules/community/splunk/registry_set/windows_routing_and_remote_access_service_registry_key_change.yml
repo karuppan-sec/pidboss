@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Routing and Remote Access Service Registry Key Change
+id: a93df51e-e612-40b7-a105-33e288160575
+status: test
+description: |-
+  This analytic identifies the modification of the Windows RemoteAccess Registry Entry.
+  This technique can be used by malware, adversaries, threat actors and red teamers to gain persistence on a system by tampering with the key to add a custom DLL to be loaded.
+  This technique was also observed to be used by Gh0st RAT malware.
+  Upon seeing this behavior, it is recommended to review the system services events especially the remote access services.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_routing_and_remote_access_service_registry_key_change.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.ghost_rat
+- https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rrasm/22ad9f0e-4349-43e0-92b3-37f7a9c7ca41
+- https://s7d2.scene7.com/is/content/cylance/prod/cylance-web/en-us/resources/knowledge-center/resource-library/reports/Op_Dust_Storm_Report.pdf
+- https://www.sentinelone.com/blog/the-curious-case-of-gh0st-malware/
+author: Teoderick Contreras, Splunk
+date: 2022-04-18
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Services\RemoteAccess\RouterManagers\Ip
+  selection_library:
+  - TargetObject|endswith: \DLLPath
+  - Details|endswith: .dll
+  condition: selection and selection_library
+level: medium
+changed:
+  why: The routing service keeps its own settings here. Only a library can carry an attack.
+  was: 1e2f462d26d005d5
+tests:
+  match:
+  - TargetObject: HKLM\System\CurrentControlSet\Services\RemoteAccess\RouterManagers\Ip\TestDLL
+    Details: C:\Users\Public\hello.dll
+  - TargetObject: HKLM\SYSTEM\CurrentControlSet\Services\RemoteAccess\RouterManagers\Ip\DLLPath
+    Details: C:\Users\Public\x.dll
+  ignore:
+  - TargetObject: HKLM\SYSTEM\CurrentControlSet\Services\RemoteAccess\RouterManagers\Ip\GlobalInfo
+    Details: Binary Data

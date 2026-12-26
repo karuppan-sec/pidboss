@@ -1,0 +1,14 @@
+id: kekeo-pipe
+title: Kekeo credential theft tool pipe
+level: critical
+tags: [attack.credential-access, attack.t1558]
+logsource: {category: pipe_created, product: windows}
+detection:
+  selection:
+    PipeName|contains: '\kekeo'
+  condition: selection
+tests:
+  match:
+    - {PipeName: '\kekeo_tsssp_endpoint'}
+  ignore:
+    - {PipeName: '\srvsvc'}

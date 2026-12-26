@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PuTTY Suite Utility Execution
+id: 64d5263e-0f29-4641-81ed-03b39c27ecd4
+status: test
+description: |-
+  This analytic detects the execution of programs associated with the PuTTY SSH client suite, including putty.exe, pscp.exe, plink.exe, psftp.exe, and puttygen.exe.
+  This activity is significant because these tools can be used to establish unauthorized remote connections, transfer files, or execute commands on remote systems.
+  If identified in an unusual context, such as non-administrative accounts or unexpected systems, it may indicate attempts to bypass security controls, perform lateral movement, or exfiltrate data, which could lead to further network compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_putty_suite_utility_execution.yml
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1021.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith:
+    - \putty.exe
+    - \pscp.exe
+    - \plink.exe
+    - \psftp.exe
+    - \puttygen.exe
+  - OriginalFileName:
+    - PuTTY
+    - PSCP
+    - Plink
+    - PSFTP
+    - PuTTYgen
+  condition: selection
+level: medium

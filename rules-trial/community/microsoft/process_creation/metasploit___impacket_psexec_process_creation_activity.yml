@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Metasploit / Impacket PsExec Process Creation Activity
+id: 37cba0d1-8aa5-4f8f-bb26-25a45475ca9a
+status: test
+description: Meant to detect process creations containing names consistent with the schema used by Metasploit or Impacket's PsExec tool. Metasploit and Impacket's PsExec tooling is used by malicious actors for lateral movement & performing actions on remote systems.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Cyborg%20Security%20HUNTER/Hunting%20Queries/Metasploit%20Impacket%20PsExec%20Process%20Creation%20Activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1569.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|re|i: (?:^|[^0-9a-z])services\.exe(?:$|[^0-9a-z])
+    Image|re|i: C:\\Windows\\[a-zA-Z]{8}.exe
+  condition: selection
+level: medium

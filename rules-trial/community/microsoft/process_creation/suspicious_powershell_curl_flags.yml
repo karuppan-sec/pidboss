@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious PowerShell curl flags
+id: 9cde2f21-35c9-452b-b149-ebbed3d0c7ae
+status: test
+description: Microsoft has observed attackers who have gained entry to an environment via the Log4J vulnerability utilizing uncommon PowerShell flags to communicate to command-and-control infrastructure.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Log4J/Suspicious%20PowerShell%20curl%20flags.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.vulnerability
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - -met(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])POST(?:$|[^0-9a-z])
+    - -Body(?:$|[^0-9a-z])
+  condition: selection
+level: medium

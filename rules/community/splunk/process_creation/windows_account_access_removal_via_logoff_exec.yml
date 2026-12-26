@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Account Access Removal via Logoff Exec
+id: 223572ab-8768-4e20-9b39-c38707af80dc
+status: test
+description: The following analytic detects the process of logging off a user through the use of the quser and logoff commands. By monitoring for these commands, the analytic identifies actions where a user session is forcibly terminated, which could be part of an administrative task or a potentially unauthorized access attempt. This detection helps identify potential misuse or malicious activity where a user’s access is revoked without proper authorization, providing insight into potential security incidents involving account management or session manipulation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_account_access_removal_via_logoff_exec.yml
+- https://devblogs.microsoft.com/scripting/automating-quser-through-powershell/
+author: Teoderick Contreras, Splunk
+date: 2024-12-13
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1531
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \logoff.exe
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+  selection_2:
+    CommandLine|re|i: logoff(?:\.exe)?["']?\s+["']?[\w/-]
+  condition: selection and selection_2
+level: medium
+changed:
+  why: Plain 'logoff' typed in a shell or at the end of a script only ends the own session. Removing somebody else needs a session number or name.
+  was: 01ab32d232c2228b
+tests:
+  match:
+  - Image: C:\Windows\System32\logoff.exe
+    CommandLine: logoff 2
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\logoff.exe
+    CommandLine: '"C:\Windows\System32\logoff.exe" rdp-tcp#3 /server:srv1'
+    ParentImage: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+  ignore:
+  - Image: C:\Windows\System32\logoff.exe
+    CommandLine: logoff
+    ParentImage: C:\Windows\System32\cmd.exe

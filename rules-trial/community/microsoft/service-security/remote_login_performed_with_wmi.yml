@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Login Performed with WMI
+id: 8f658a80-7fa9-4524-a95b-d9ab608e8850
+status: test
+description: |-
+  It detects authentication attempts performed with WMI. Adversaries may abuse WMI to execute malicious commands and payloads.
+  Ref: https://www.mandiant.com/resources/bypassing-network-restrictions-through-rdp-tunneling
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Hunting%20Queries/RemoteLoginPerformedwithWMI.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1047
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID:
+    - 4624
+    - 4625
+    ProcessName|endswith: WmiPrvSE.exe
+  condition: selection
+level: low

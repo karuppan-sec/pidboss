@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows EDRSilencer Execution
+id: a206324d-4945-4b0c-a731-87c311ddae2f
+status: test
+description: |-
+  Detects the usage of EDRSilencer.
+  Inspired by the closed-source FireBlock tool from MdSec NightHawk, this custom tool was developed to block outbound traffic of running Endpoint Detection and Response (EDR) processes using Windows Filtering Platform (WFP) APIs.
+  Its features include searching for running EDR processes and applying WFP filters to block outbound traffic, adding filters for specific processes, and removing filters either individually or globally.
+  The tool includes a custom implementation to avoid file handle access issues with EDR processes by bypassing the CreateFileW API.
+  It supports a wide range of EDRs, including Microsoft Defender, Carbon Black, SentinelOne, and more, though further testing on various EDRs is recommended.
+  The tool has been tested on Windows 10 and Windows Server 2016, and its usage involves simple commands for blocking or unblocking traffic.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_edrsilencer_execution.yml
+- https://github.com/netero1010/EDRSilencer
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \EDRSilencer.exe
+  selection_2:
+  - CommandLine|endswith: ' blockedr'
+  - CommandLine|contains: ' blockedr '
+  filter:
+    CommandLine|contains: blockedreport
+  condition: selection or (selection_2 and not filter)
+level: medium

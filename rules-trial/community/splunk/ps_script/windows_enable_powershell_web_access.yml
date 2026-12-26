@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Enable PowerShell Web Access
+id: 175bb2de-6227-416b-9678-9b61999cd21f
+status: test
+description: The following analytic detects the enabling of PowerShell Web Access via PowerShell commands. It leverages PowerShell script block logging (EventCode 4104) to identify the execution of the `Install-WindowsFeature` cmdlet with the `WindowsPowerShellWebAccess` parameter. This activity is significant because enabling PowerShell Web Access can facilitate remote execution of PowerShell commands, potentially allowing an attacker to gain unauthorized access to systems and networks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_enable_powershell_web_access.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-241a
+- https://gist.github.com/MHaggis/7e67b659af9148fa593cf2402edebb41
+author: Michael Haag, Splunk
+date: 2024-09-03
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - Install-WindowsFeature*WindowsPowerShellWebAccess
+    - Install-PswaWebApplication
+    - 'Add-PswaAuthorizationRule*UserName *ComputerName '
+  condition: selection
+level: high

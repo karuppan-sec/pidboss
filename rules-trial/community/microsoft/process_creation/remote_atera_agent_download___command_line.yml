@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Atera Agent Download - Command Line
+id: bb771c73-e7ab-4705-92a2-ce322b33621d
+status: test
+description: This Threat Hunt package identifies when a tool like a lolbin is used to fetch the Atera's Remote Monitoring and Management (RMM) agent directly from Atera's distribution domain.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/remote-atera-agent-download-command-line.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.execution
+- attack.t1059
+- attack.t1219
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])atera\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])GetAgent(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])integratorLogin(?:$|[^0-9a-z])
+  condition: selection
+level: medium

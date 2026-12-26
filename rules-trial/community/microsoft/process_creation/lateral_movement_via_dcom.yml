@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Lateral Movement via DCOM
+id: 50cbf34a-4cdd-45d7-b3f5-8b53a1d0d14f
+status: test
+description: |-
+  This query detects a fairly uncommon attack technique using the Windows Distributed Component Object Model (DCOM) to make a remote execution call to another computer system and gain lateral movement throughout the network.
+  Ref: http://thenegative.zone/incident%20response/2017/02/04/MMC20.Application-Lateral-Movement-Analysis.html
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/LateralMovementViaDCOM.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.lateral-movement
+- attack.t1021.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine: C:\Windows\System32\svchost.exe -k DcomLaunch
+    CommandLine: C:\Windows\System32\mmc.exe -Embedding
+  condition: selection
+level: medium

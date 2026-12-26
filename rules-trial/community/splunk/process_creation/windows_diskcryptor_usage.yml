@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows DiskCryptor Usage
+id: d56fe0c8-4650-11ec-a8fa-acde48001122
+status: test
+description: The following analytic detects the execution of DiskCryptor, identified by the process names "dcrypt.exe" or "dcinst.exe". This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and original file names. DiskCryptor is significant because adversaries use it to manually encrypt disks during an operation, potentially leading to data inaccessibility. If confirmed malicious, this activity could result in complete disk encryption, causing data loss and operational disruption. Immediate investigation is required to mitigate potential ransomware attacks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_diskcryptor_usage.yml
+- https://thedfirreport.com/2021/11/15/exchange-exploit-leads-to-domain-wide-ransomware/
+- https://github.com/DavidXanatos/DiskCryptor
+author: Michael Haag, Splunk
+date: 2021-11-15
+license: Apache-2.0
+tags:
+- attack.t1486
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \dcrypt.exe
+  - OriginalFileName: dcinst.exe
+  condition: selection
+level: low

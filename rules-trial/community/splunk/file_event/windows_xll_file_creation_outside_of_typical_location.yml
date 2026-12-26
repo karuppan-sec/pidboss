@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows XLL File Creation Outside of Typical Location
+id: 7cdbe5e2-878d-4020-94f3-52938760155e
+status: test
+description: |-
+  Detects the creation of an XLL file outside of typical locations.
+  This can indicate an attempt to abuse Excel COM objects to load and execute a malicious XLL.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_xll_file_creation_outside_of_typical_location.yml
+- https://www.bleepingcomputer.com/news/security/new-specula-tool-uses-outlook-for-remote-code-execution-in-windows/
+- https://github.com/trustedsec/specula/wiki
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1129
+- attack.t1059
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: .xll
+  filter:
+    TargetFilename|contains:
+    - :\Program Files\Microsoft Office\\
+    - \AppData\Roaming\Microsoft\AddIns\\
+  condition: selection and not filter
+level: medium

@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Cloud Files Filter Loaded by Uncommon Process
+id: 77b85062-274e-43a5-9dab-c25862b85291
+status: test
+description: |-
+  The following analytic detects "cldapi.dll" being loaded by a process not associated with legitimate cloud sync activity.
+  The Windows Cloud Files API (cldapi.dll) is abused by several local privilege escalation exploits.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cloud_files_filter_loaded_by_uncommon_process.yml
+- https://www.huntress.com/blog/nightmare-eclipse-intrusion
+- https://www.threatlocker.com/blog/miniplasma-windows-privilege-escalation-zero-day-affects-fully-patched-systems
+author: Raven Tait, Splunk
+date: 2026-05-18
+license: Apache-2.0
+tags:
+- attack.t1543.003
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith: \cldapi.dll
+  filter:
+  - Image|endswith:
+    - \box.exe
+    - \dropbox.exe
+    - \googledrivefs.exe
+    - \icloud.exe
+    - \onedrive*.exe
+  - Image: C:\Windows\explorer.exe
+  - Image|startswith:
+    - C:\Windows\System32\\
+    - C:\Windows\Syswow64\\
+    - C:\Windows\WinSxS\\
+  condition: selection and not filter
+level: medium

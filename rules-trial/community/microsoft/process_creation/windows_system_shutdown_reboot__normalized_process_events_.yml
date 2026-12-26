@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Shutdown/Reboot (Normalized Process Events)
+id: 614a59c5-2dae-4430-bb16-951a28a5f05f
+status: test
+description: 'This detection uses Normalized Process Events to detect System Shutdown/Reboot (MITRE Technique: T1529)'
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/ASimProcess/imProcess_Windows%20System%20Shutdown-Reboot(T1529).yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+- attack.t1529
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i: (?:^|[^0-9a-z])shutdown\.exe(?:$|[^0-9a-z])
+  condition: selection
+level: medium

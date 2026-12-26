@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Fake computer account created
+id: c1faf5e8-6958-11ec-90d6-0242ac120003
+status: test
+description: "This query detects domain user accounts creation (event ID 4720) where the username ends with $. \nAccounts that end with $ are normally domain computer accounts and when they are created the event ID 4741 is generated instead."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/SecurityEvent/FakeComputerAccountCreated.yaml
+author: Vasileios Paschalidis
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1564
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4720
+    TargetUserName|endswith: $
+  condition: selection
+level: medium

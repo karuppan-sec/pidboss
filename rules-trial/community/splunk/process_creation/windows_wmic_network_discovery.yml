@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Wmic Network Discovery
+id: cce82b81-c716-4b6c-bac9-33e6a6925cc2
+status: test
+description: The following analytic detects the execution of Windows Management Instrumentation Command-line (WMIC) commands used for network interface discovery on a Windows system. Specifically, it identifies commands such as “wmic nic” that retrieve detailed information about the network adapters installed on the device. While these commands are commonly used by IT administrators for legitimate network inventory and diagnostics, they can also be leveraged by malicious actors for reconnaissance, enabling them to map network configurations and identify potential targets. Monitoring WMIC network interface queries allows security teams to detect suspicious or unauthorized enumeration activities, supporting early threat identification and response.ß
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wmic_network_discovery.yml
+- https://cert.gov.ua/article/6284730
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1082
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: ' nic'
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: medium

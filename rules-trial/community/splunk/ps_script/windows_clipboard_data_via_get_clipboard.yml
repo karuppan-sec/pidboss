@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows ClipBoard Data via Get-ClipBoard
+id: ab73289e-2246-4de0-a14b-67006c72a893
+status: test
+description: |-
+  The following analytic detects the execution of the PowerShell command 'Get-Clipboard' to retrieve clipboard data.
+  It leverages PowerShell Script Block Logging (EventCode 4104) to identify instances where this command is used.
+  This activity is significant because it can indicate an attempt to steal sensitive information such as usernames, passwords, or other confidential data copied to the clipboard.
+  If confirmed malicious, this behavior could lead to unauthorized access to sensitive information, potentially compromising user accounts and other critical assets.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_clipboard_data_via_get_clipboard.yml
+- https://attack.mitre.org/techniques/T1115/
+- https://github.com/carlospolop/PEASS-ng/tree/master/winPEAS
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+author: Teoderick Contreras, Splunk
+date: 2022-12-06
+license: Apache-2.0
+tags:
+- attack.t1115
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: Get-Clipboard
+  condition: selection
+level: medium

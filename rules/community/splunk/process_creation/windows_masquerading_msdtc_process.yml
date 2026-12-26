@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Masquerading Msdtc Process
+id: 238f3a07-8440-480b-b26f-462f41d9a47c
+status: test
+description: The following analytic identifies the execution of msdtc.exe with specific command-line parameters (-a or -b), which are indicative of the PlugX malware. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because PlugX uses these parameters to masquerade its malicious operations within legitimate processes, making it harder to detect. If confirmed malicious, this behavior could allow attackers to gain unauthorized access, exfiltrate data, and conduct espionage, severely compromising the affected system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_masquerading_msdtc_process.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.plugx
+author: Teoderick Contreras, Splunk
+date: 2023-12-06
+license: Apache-2.0
+tags:
+- attack.t1036
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \msdtc.exe
+    CommandLine|contains: msdtc.exe
+  selection_2:
+    CommandLine|contains:
+    - ' -a'
+    - ' -b'
+  condition: selection and selection_2
+level: high

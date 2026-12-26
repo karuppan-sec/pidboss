@@ -1,0 +1,16 @@
+id: transacted-file-program
+title: Program outside the usual folders used file transactions
+level: medium
+tags: [attack.stealth, attack.t1055.013]
+logsource: {service: security, product: windows}
+detection:
+  selection:
+    EventID: 4985
+  filter_installed:
+    ProcessName|startswith: ['C:\Windows\', 'C:\Program Files\', 'C:\Program Files (x86)\']
+  condition: selection and not filter_installed
+tests:
+  match:
+    - {EventID: 4985, ProcessName: 'C:\ProgramData\p.exe'}
+  ignore:
+    - {EventID: 4985, ProcessName: 'C:\Windows\System32\svchost.exe'}

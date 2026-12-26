@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: apt unidentified nov 18
+id: 04990281-436c-4dff-aff9-bcd4417d0937
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/Neo23x0/sigma/blob/master/rules/apt/apt_unidentified_nov_18.yml.
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/apt%20unidentified%20nov%2018.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|endswith: cyzfc.dat, PointFunctionCall
+  condition: selection
+level: medium

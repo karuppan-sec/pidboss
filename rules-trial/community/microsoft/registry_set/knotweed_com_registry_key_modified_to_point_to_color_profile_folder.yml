@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: KNOTWEED-COM Registry Key Modified to Point to Color Profile Folder
+id: 9c1331df-9bb3-4b52-b7d7-5a6e9e6d97b4
+status: test
+description: This query identifies modifications to COM registry keys to point to executable files in C:\Windows\System32\spool\drivers\color\
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/KNOTWEED/KNOTWEED-COMRegistryKeyModifiedtoPointtoColorProfileFolder.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|startswith: HKLM\SOFTWARE\Classes\CLSID
+    TargetObject|contains:
+    - '{ddc05a5a-351a-4e06-8eaf-54ec1bc2dcea}'
+    - '{1f486a52-3cb1-48fd-8f50-b8dc300d9f9d}'
+    - '{4590f811-1d3a-11d0-891f-00aa004b2e24}'
+    - '{4de225bf-cf59-4cfc-85f7-68b90f185355}'
+    - '{F56F6FDD-AA9D-4618-A949-C1B91AF43B1A}'
+    Details|re|i: (?:^|[^0-9a-z])System32\\spool\\drivers\\color(?:$|[^0-9a-z])
+  condition: selection
+level: medium

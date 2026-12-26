@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Unusual identity creation using exchange powershell
+id: 0a3f4f4f-46ad-4562-acd6-f17730a5aef4
+status: test
+description: |-
+  The query below identifies creation of unusual identity by the Europium actor to mimic Microsoft Exchange Health Manager Service account using Exchange PowerShell commands
+    Reference: https://www.microsoft.com/security/blog/2022/09/08/microsoft-investigates-iranian-attacks-against-the-albanian-government/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/EuropiumUnusualIdentity.yaml
+author: Microsoft Security Research
+license: MIT
+tags:
+- attack.persistence
+- attack.t1136
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])New-Mailbox(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Update-RoleGroupMember(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i: (?:^|[^0-9a-z])HealthMailbox55x2yq(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: high

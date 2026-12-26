@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Hide Notification Features Through Registry
+id: cafa4bce-9f06-11ec-a7b2-acde48001122
+status: test
+description: The following analytic detects suspicious registry modifications aimed at hiding common Windows notification features on a compromised host. It leverages data from the Endpoint.Registry data model, focusing on specific registry paths and values. This activity is significant as it is often used by ransomware to obscure visual indicators, increasing the impact of the attack. If confirmed malicious, this could prevent users from noticing critical system alerts, thereby aiding the attacker in maintaining persistence and furthering their malicious activities undetected.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_hide_notification_features_through_registry.yml
+- https://www.trendmicro.com/vinfo/us/threat-encyclopedia/malware/Ransom.Win32.ONALOCKER.A/
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2022-03-08
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\\
+    TargetObject|endswith:
+    - \HideClock
+    - \HideSCAHealth
+    - \HideSCANetwork
+    - \HideSCAPower
+    - \HideSCAVolume
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  condition: selection
+level: medium

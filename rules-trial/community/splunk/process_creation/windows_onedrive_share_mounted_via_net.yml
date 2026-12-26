@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows OneDrive Share Mounted via Net
+id: af1fe9eb-911c-4679-a475-a1193b12e4d1
+status: test
+description: |-
+  The following analytic detects the use of net.exe or net1.exe to mount a OneDrive share as a network drive.
+  This behavior may indicate an attempt to stage, access, or exfiltrate data through a cloud-hosted WebDAV path rather than a traditional file share.
+  If confirmed malicious, an attacker could use the mounted share to move data outside the environment over trusted cloud infrastructure.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_onedrive_share_mounted_via_net.yml
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1567.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - use
+    - https://d.docs.live.net
+  selection_2:
+  - Image|endswith: \net1.exe
+  - OriginalFileName: net1.exe
+  condition: selection and selection_2
+level: medium

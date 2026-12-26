@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Qakbot Craigslist Domains
+id: 44b525e1-a1dd-483c-9f45-e5e4a9ccf5ee
+status: test
+description: Qakbot operators have been abusing the Craigslist messaging system to send malicious emails. These emails contain non-clickable links to malicious domains impersonating Craigslist, which the user is instructed to manually type into the address bar to access.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Qakbot/Qakbot%20Craigslist%20Domains.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationHostname|re|i: abuse\.[a-zA-Z]\d{2}-craigslist\.org
+  condition: selection
+level: medium

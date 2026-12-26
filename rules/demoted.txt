@@ -1,0 +1,15 @@
+# Public rules moved from active to trial because they fire on clean machines.
+# Measured on the evtx-baseline v0.8.5 Windows 10, 11 and 11 (2023) client logs.
+9ae01559-cf7e-4f8e-8e14-4c290a1b4784  # CredUI.DLL loaded by uncommon process: 14 false alarms
+fdbf0b9d-0182-4c43-893b-a1eaab92d085  # Custom protocol handler: 5, any app may register one
+d29ada0f-af45-4f27-8f32-f7b77c3dbc4e  # SysmonEnte: 6 at high level, from an installer
+37774c23-25a1-4adb-bb6d-8bb9fd59c0f8  # Vssapi.dll load: 2 at high level
+5b2bbc47-dead-4ef7-8908-0cf73fcbecbf  # PrintNightmare: fires on a normal printer driver update
+dae8171c-5ec6-4396-b210-8466585b53e9  # SCM database privileged operation: 78, normal administration
+3ce8e9a4-bc61-4c9b-8e69-d7e2492a8781  # OpenSSH server listening: 16, a setting rather than an attack
+
+# Fire on ordinary use by developers and administrators. Clean virtual machines
+# do not show this, because nobody works on them.
+1193d960-2369-499f-a158-7b50a31df682  # Browser started from a document: clicking a link in Word
+3a6586ad-127a-4d3b-a677-1e6eacdf8fde  # Shell started certutil, schtasks, ...: any use from a terminal
+87e3c4e8-a6a8-4ad9-bb4f-46e7ff99a180  # -ExecutionPolicy Bypass: the usual way to run a local script

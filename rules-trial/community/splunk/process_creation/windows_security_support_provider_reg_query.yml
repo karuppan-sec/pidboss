@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Security Support Provider Reg Query
+id: 31302468-93c9-4eca-9ae3-2d41f53a4e2b
+status: test
+description: The following analytic identifies command-line activity querying the registry for Security Support Providers (SSPs) related to Local Security Authority (LSA) protection and configuration. This detection leverages Endpoint Detection and Response (EDR) telemetry, focusing on processes accessing specific LSA registry paths. Monitoring this activity is crucial as adversaries and post-exploitation tools like winpeas may use it to gather information on LSA protections, potentially leading to credential theft. If confirmed malicious, attackers could exploit this to scrape password hashes or plaintext passwords from memory, significantly compromising system security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_security_support_provider_reg_query.yml
+- https://blog.netwrix.com/2022/01/11/understanding-lsa-protection/
+- https://github.com/carlospolop/PEASS-ng/tree/master/winPEAS
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+author: Teoderick Contreras, Splunk
+date: 2022-12-06
+license: Apache-2.0
+tags:
+- attack.t1547.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - ' query '
+    - \SYSTEM\CurrentControlSet\Control\LSA
+  selection_2:
+    CommandLine|contains:
+    - RunAsPPL
+    - LsaCfgFlags
+  selection_3:
+  - Image|endswith: \reg.exe
+  - OriginalFileName: reg.exe
+  condition: selection and selection_2 and selection_3
+level: medium

@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows FFmpeg Audio and Video Device Discovery
+id: 6394c389-3863-4677-bcbd-07d1519b34d2
+status: test
+description: This analytic detects the use of FFmpeg (ffmpeg.exe) to enumerate connected audio and video devices on a Windows endpoint. Adversaries and stealers such as SalatStealer abuse FFmpeg's DirectShow (dshow) input interface by invoking it with the -list_devices true and -hide_banner flags from a temporary directory, allowing them to silently discover available webcams, microphones, and capture cards without triggering obvious user-facing activity. Device discovery of this kind maps to MITRE ATT&CK T1125 (Video Capture), where threat actors profile the system's multimedia capabilities as a precursor to covert audio or video surveillance. The combination of an unusual process path (temp), the dshow input filter, and the device-listing arguments is a strong indicator of malicious reconnaissance rather than legitimate administrative use.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_ffmpeg_audio_and_video_device_discovery.yml
+- https://www.broadcom.com/support/security-center/protection-bulletin/uac-0252-activity-delivering-shadowsniff-and-salatstealer-malware
+- https://bazaar.abuse.ch/browse/tag/SalatStealer/
+author: Teoderick Contreras, Splunk
+date: 2026-05-20
+license: Apache-2.0
+tags:
+- attack.t1125
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|contains: \temp\\
+    CommandLine|contains|all:
+    - -list_devices
+    - -hide_banner
+    - ' dshow '
+  selection_2:
+  - Image|endswith: \ffmpeg.exe
+  - OriginalFileName: ffmpeg.exe
+  condition: selection and selection_2
+level: medium

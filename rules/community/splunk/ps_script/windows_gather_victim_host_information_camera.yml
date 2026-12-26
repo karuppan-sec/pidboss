@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Gather Victim Host Information Camera
+id: e4df4676-ea41-4397-b160-3ee0140dc332
+status: test
+description: The following analytic detects a PowerShell script that enumerates camera devices on the targeted host. This detection leverages PowerShell Script Block Logging, specifically looking for commands querying Win32_PnPEntity for camera-related information. This activity is significant as it is commonly observed in DCRat malware, which collects camera data to send to its command-and-control server. If confirmed malicious, this behavior could indicate an attempt to gather sensitive visual information from the host, potentially leading to privacy breaches or further exploitation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_gather_victim_host_information_camera.yml
+- https://cert.gov.ua/article/405538
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.dcrat
+- https://www.mandiant.com/resources/analyzing-dark-crystal-rat-backdoor
+author: Teoderick Contreras, Splunk
+date: 2022-07-29
+license: Apache-2.0
+tags:
+- attack.t1592.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains|all:
+    - ' Win32_PnPEntity '
+    - SELECT
+    - WHERE
+    - PNPClass
+  selection_2:
+    ScriptBlockText|re|i: PNPClass\s*(?:=|-eq|-i?match|-i?like|LIKE)\s*["']{0,2}[%*]?(?:Image|Camera)
+  condition: selection and selection_2
+level: medium
+changed:
+  why: '''Image'' or ''Camera'' may stand anywhere in the script, for example in ''ImagePath'', and need not be the device class asked for.'
+  was: d7f1a4fe81a1d26e
+tests:
+  match:
+  - ScriptBlockText: Get-WmiObject -Query "SELECT * FROM Win32_PnPEntity WHERE (PNPClass = 'Image' OR PNPClass = 'Camera')"
+  - ScriptBlockText: Get-WmiObject -Query 'SELECT * FROM Win32_PnPEntity WHERE (PNPClass = ''Image'' OR PNPClass = ''Camera'')'
+  ignore:
+  - ScriptBlockText: |-
+      $q = "SELECT Name FROM Win32_PnPEntity WHERE PNPClass = 'Net'"
+      Get-CimInstance -Query $q | Export-Csv nics.csv
+      Copy-Item $ImagePath D:\deploy

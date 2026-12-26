@@ -1,0 +1,19 @@
+id: rare-registry-persistence
+title: Program set to start through a rarely used registry key
+level: high
+tags: [attack.persistence, attack.t1547, attack.t1112]
+logsource: {category: registry_set, product: windows}
+detection:
+  pending_gpo:
+    TargetObject|contains: '\IEAK\GroupPolicy\PendingGPOs\Path'
+  update_scheduler:
+    # CVE-2020-1313
+    TargetObject|re|i: '\\Orchestrator\\UScheduler\\[^\\]+\\(cmdLine|startArg)$'
+    Details|re|i: '\b(cmd|powershell|pwsh|mshta|rundll32|regsvr32|whoami)\b'
+  condition: 1 of them
+tests:
+  match:
+    - {TargetObject: 'HKU\S-1-5-21\Software\Microsoft\IEAK\GroupPolicy\PendingGPOs\Path1', Details: 'c:\programdata\gpo.inf'}
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler\51999\cmdLine', Details: 'c:\windows\system32\cmd.exe'}
+  ignore:
+    - {TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler\1\cmdLine', Details: 'C:\Program Files\App\update.exe'}

@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: qakbot-campaign-suspicious-javascript
+id: 1ef38d9a-7d3e-4313-a961-169bb23ff270
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Qakbot blight lingers, seeds ransomware
+  Qakbot is malware that steals login credentials from banking and financial services. It has been deployed against small businesses as well as major corporations. Some outbreaks have involved targeted ransomware campaigns that use a similar set of techniques. Links to related queries are listed under See also.
+  The following query detects possible attempts by Qakbot to execute malicious Javascript code.
+  Reference - https://www.microsoft.com/security/blog/2017/11/06/mitigating-and-eliminating-info-stealing-qakbot-and-emotet-in-corporate-networks/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/qakbot-campaign-suspicious-javascript.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \cmd.exe
+    Image|endswith: \cscript.exe
+    ParentCommandLine|re|i: (?:^|[^0-9a-z])start /MIN(?:$|[^0-9a-z])
+    CommandLine|re|i: (?:^|[^0-9a-z])E:javascript(?:$|[^0-9a-z])
+  condition: selection
+level: medium

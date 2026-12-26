@@ -1,0 +1,84 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell PInvoke Process Injection API Chain
+id: 3f1a2b4c-d5e6-7890-abcd-ef1234567890
+status: test
+description: |-
+  The following analytic detects PowerShell Script Block Logging (Event ID 4104) evidence of a complete P/Invoke process-injection API chain at either the compile phase or the execution phase.
+  Portions of this search were modified to retain the same functionality while preventing antivirus products from alerting on the detection itself
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_pinvoke_process_injection_api_chain.yml
+- https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.dllimportattribute
+- https://www.ired.team/offensive-security/code-injection-process-injection
+- https://www.broadcom.com/support/security-center/protection-bulletin/vip-keylogger-spreads-via-multi-org-impersonation-campaign
+- https://attack.mitre.org/techniques/T1055/
+- https://attack.mitre.org/techniques/T1620/
+author: Teoderick Contreras, Splunk
+date: 2026-04-29
+license: Apache-2.0
+tags:
+- attack.t1055.001
+- attack.t1055.003
+- attack.t1055.004
+- attack.t1055.012
+- attack.t1055.013
+- attack.t1059.001
+- attack.t1620
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains|all:
+    - add-type
+    - DllImport
+  selection_2:
+    ScriptBlockText|contains:
+    - extern IntPtr
+    - extern bool
+    - extern uint
+    - extern int
+  selection_3:
+    ScriptBlockText|re|i|all:
+    - (?i)[v][i][r][t][u][a][l][a][l][l][o][c]
+    - (?i)[v][i][r][t][u][a][l][p][r][o][t][e][c][t]
+    - (?i)[c][r][e][a][t][e][t][h][r][e][a][d]
+  selection_4:
+    ScriptBlockText|re|i|all:
+    - (?i)[o][p][e][n][p][r][o][c][e][s][s]
+    - (?i)[v][i][r][t][u][a][l][a][l][l][o][c]
+    - (?i)[w][r][i][t][e][p][r][o][c][e][s][s][m][e][m][o][r][y]
+  selection_5:
+    ScriptBlockText|re|i:
+    - (?i)[c][r][e][a][t][e][r][e][m][o][t][e][t][h][r][e][a][d]
+    - (?i)[q][u][e][u][e][u][s][e][r][a][p][c]
+  selection_6:
+    ScriptBlockText|re|i|all:
+    - (?i)[o][p][e][n][t][h][r][e][a][d]
+    - (?i)[s][u][s][p][e][n][d][t][h][r][e][a][d]
+    - (?i)[g][e][t][t][h][r][e][a][d][c][o][n][t][e][x][t]
+    - (?i)[w][r][i][t][e][p][r][o][c][e][s][s][m][e][m][o][r][y]
+    - (?i)[s][e][t][t][h][r][e][a][d][c][o][n][t][e][x][t]
+    - (?i)[r][e][s][u][m][e][t][h][r][e][a][d]
+  selection_7:
+    ScriptBlockText|contains|all:
+    - CreateProcess
+    - VirtualAlloc
+    - WriteProcessMemory
+    - SetThreadContext
+    - ResumeThread
+  selection_8:
+    ScriptBlockText|re|i|all:
+    - (?i)[n][t][c][r][e][a][t][e][s][e][c][t][i][o][n]
+    - (?i)[n][t][m][a][p][v][i][e][w][o][f][s][e][c][t][i][o][n]
+    - (?i)[c][r][e][a][t][e][r][e][m][o][t][e][t][h][r][e][a][d]
+  condition: selection and selection_2 and (selection_3 or (selection_4 and selection_5) or selection_6 or selection_7 or selection_8)
+level: high
+changed:
+  why: One of the five patterns had a slip in the original and could never match.
+  was: b7d131770eab0217
+tests:
+  match:
+  - ScriptBlockText: Add-Type DllImport extern bool CreateProcess VirtualAllocEx WriteProcessMemory SetThreadContext ResumeThread
+  - ScriptBlockText: Add-Type DllImport extern bool CreateProcess VirtualAllocEx WriteProcessMemory SetThreadContext ResumeThread
+  ignore:
+  - ScriptBlockText: Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);' -Name W

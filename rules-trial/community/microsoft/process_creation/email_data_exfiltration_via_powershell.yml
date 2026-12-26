@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Email data exfiltration via PowerShell
+id: 1115e499-45a0-470c-b0ec-e2f204831341
+status: test
+description: Identify email exfiltration conducted by PowerShell.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/DEV-0270/Email%20data%20exfiltration%20via%20PowerShell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.exfiltration
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Add-PSSnapin(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Get-Recipient(?:$|[^0-9a-z])
+    - -ExpandProperty(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])EmailAddresses(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])SmtpAddress(?:$|[^0-9a-z])
+    - -hidetableheaders(?:$|[^0-9a-z])
+  condition: selection
+level: medium

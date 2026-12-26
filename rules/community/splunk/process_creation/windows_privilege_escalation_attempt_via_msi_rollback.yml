@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Privilege Escalation Attempt Via MSI Rollback
+id: f40a5edd-8086-4ad8-868a-805270e9b167
+status: test
+description: |-
+  Detects an attacker abusing the Windows Installer rollback mechanism to escalate privileges from a standard user to SYSTEM without triggering a UAC prompt, using a technique known as FolderContentsDeleteToFolderDelete.
+  Windows Installer (msiexec.exe) creates rollback scripts during software installation to undo changes if an installation fails.
+  These rollback scripts are generated and executed by the Windows Installer service, which runs as SYSTEM.
+  The FolderContentsDeleteToFolderDelete technique abuses this trusted mechanism by crafting a malicious rollback script that instructs the SYSTEM-level Installer service to delete attacker-chosen files or directories — effectively giving a low-privileged attacker the ability to make SYSTEM-level filesystem modifications without any privilege prompt.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_privilege_escalation_attempt_via_msi_rollback.yml
+- https://github.com/mbog14/CVE-2024-44193
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1068
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - '/target "C:\Config.msi" '
+    - /initial
+  condition: selection
+level: high

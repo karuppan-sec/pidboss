@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powercat Download (Normalized Process Events)
+id: 4846436d-5183-4a33-a975-fc892ffea91d
+status: test
+description: Powercat is a PowerShell implementation of netcat. Whilst it can be used as a legitimate administrative tool it can be abused by attackers to exfiltrate data. This query looks for command line activity downloading PowerCat.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/ASimProcess/imProcess_PowerCatDownload.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.exfiltration
+- attack.t1011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])PowerShell_ISE\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i: powercat\.ps1(?:$|[^0-9a-z])
+  condition: selection
+level: medium

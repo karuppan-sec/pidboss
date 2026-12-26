@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Finger.exe Connecting to a Remote Host
+id: 86a5686a-7bc4-469c-9f88-2620279ede6e
+status: test
+description: |-
+  The following analytic identifies the `finger.exe` utility being spawned with a command line containing an `@` character, indicating a remote host/server was specified.
+  The Finger protocol utility is largely obsolete in modern environments and has been abused by adversaries as a living-off-the-land binary (LOLBIN) to retrieve encoded payloads or establish covert command-and-control communication with an attacker-controlled finger server.
+  This behavior is uncommon in legitimate enterprise usage and warrants investigation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_finger_exe_connecting_to_a_remote_host.yml
+- https://packetwatch.com/resources/threat-profile/clickfix-abuses-finger-to-deliver-castleloader
+- https://lolbas-project.github.io/lolbas/Binaries/Finger/
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-09-16
+license: Apache-2.0
+tags:
+- attack.t1071
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: '@'
+  selection_2:
+  - Image|endswith: \finger.exe
+  - OriginalFileName: finger.exe
+  condition: selection and selection_2
+level: high

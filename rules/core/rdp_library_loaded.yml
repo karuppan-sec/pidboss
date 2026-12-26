@@ -1,0 +1,16 @@
+id: rdp-library-loaded
+title: Uncommon program loaded the Remote Desktop client library
+level: medium
+tags: [attack.lateral-movement, attack.t1021.001]
+logsource: {category: image_load, product: windows}
+detection:
+  library:
+    ImageLoaded|endswith: '\mstscax.dll'
+  filter_installed:
+    Image|startswith: ['C:\Windows\', 'C:\Program Files\', 'C:\Program Files (x86)\']
+  condition: library and not filter_installed
+tests:
+  match:
+    - {Image: 'C:\ProgramData\x\tool.exe', ImageLoaded: 'C:\Windows\SysWOW64\mstscax.dll'}
+  ignore:
+    - {Image: 'C:\Windows\System32\mstsc.exe', ImageLoaded: 'C:\Windows\System32\mstscax.dll'}

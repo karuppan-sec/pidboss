@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disabling Services via Registry
+id: 3c6038db-c915-42f3-b20e-22ac7ebb1182
+status: test
+description: Search for processes modifying the registry to disable security features.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/DEV-0270/Disabling%20Services%20via%20Registry.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|contains|all:
+    - '"reg"'
+    - '"HKLM\SOFTWARE\Policies\\'
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+    - /v(?:$|[^0-9a-z])
+    - /t(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])REG_DWORD(?:$|[^0-9a-z])
+    - /d(?:$|[^0-9a-z])
+    - /f(?:$|[^0-9a-z])
+  selection_2:
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])DisableRealtimeMonitoring(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseTPMKey(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseTPMKeyPIN(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseAdvancedStartup(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])EnableBDEWithNoTPM(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RecoveryKeyMessageSource(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

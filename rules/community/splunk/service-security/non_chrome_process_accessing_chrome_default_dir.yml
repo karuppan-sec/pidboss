@@ -1,0 +1,53 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Non Chrome Process Accessing Chrome Default Dir
+id: 81263de4-160a-11ec-944f-acde48001122
+status: test
+description: The following analytic detects a non-Chrome process accessing files in the Chrome user default folder. It leverages Windows Security Event logs, specifically event code 4663, to identify unauthorized access attempts. This activity is significant because the Chrome default folder contains sensitive user data such as login credentials, browsing history, and cookies. If confirmed malicious, this behavior could indicate an attempt to exfiltrate sensitive information, often associated with RATs, trojans, and advanced persistent threats like FIN7. Such access could lead to data theft and further compromise of the affected system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/non_chrome_process_accessing_chrome_default_dir.yml
+author: Teoderick Contreras, Splunk
+date: 2021-09-15
+license: Apache-2.0
+tags:
+- attack.t1555.003
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectName|contains: \Google\Chrome\User Data\Default
+  filter:
+  - ProcessName|endswith:
+    - \chrome.exe
+    - \explorer.exe
+    - \dllhost.exe
+  - ProcessName|contains: sql
+  filter_windows:
+    ProcessName|startswith:
+    - C:\ProgramData\Microsoft\Windows Defender\Platform\
+    - C:\Windows\System32\Search
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  selection_script:
+    ProcessName|endswith:
+    - \pwsh.exe
+    - \python.exe
+    - \pythonw.exe
+  condition: selection and not filter and (selection_script or not filter_windows)
+level: medium
+changed:
+  why: Virus scanners, the search index and backup programs read this folder too.
+  was: 086df3e8f7ffe88d
+tests:
+  match:
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Local\Google\Chrome\User Data\Default\Login Data
+    ProcessName: C:\Users\anna\AppData\Local\Temp\steal.exe
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Local\Google\Chrome\User Data\Default\Cookies
+    ProcessName: C:\Program Files\Python312\python.exe
+  ignore:
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Local\Google\Chrome\User Data\Default\Preferences
+    ProcessName: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.5-0\MsMpEng.exe

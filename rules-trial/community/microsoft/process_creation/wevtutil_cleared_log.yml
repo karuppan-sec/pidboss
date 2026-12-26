@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Wevtutil Cleared Log
+id: 7ceada06-54e2-4b44-9dca-b4e8d4ba401d
+status: test
+description: This use case is designed to detect when "wevtutil" is used to clear logs to potentially obfuscate malicious events occurring prior to the clean up.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/wevtutil-cleared-log.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1070.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: wevtutil.exe
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])cl(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])sl(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])set-log(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])clear-log(?:$|[^0-9a-z])
+  condition: selection
+level: medium

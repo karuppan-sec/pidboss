@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Get ADUser with PowerShell
+id: 0b6ee3f4-04e3-11ec-a87d-acde48001122
+status: test
+description: The following analytic detects the execution of `powershell.exe` with command-line arguments used to enumerate domain users via the `Get-ADUser` cmdlet. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it may indicate an attempt by adversaries to gather information about domain users for situational awareness and Active Directory discovery. If confirmed malicious, this behavior could lead to further reconnaissance, enabling attackers to identify high-value targets and plan subsequent attacks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/get_aduser_with_powershell.yml
+- https://www.blackhillsinfosec.com/red-blue-purple/
+- https://attack.mitre.org/techniques/T1087/002/
+- https://docs.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2019-ps
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L17
+author: Teoderick Contreras, Mauricio Velazco, Splunk
+date: 2021-08-25
+license: Apache-2.0
+tags:
+- attack.t1087.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - Get-ADUser
+    - -filter
+  selection_2:
+  - Image|endswith: \cmd.exe
+  - Image|contains: \powershell
+  condition: selection and selection_2
+level: low

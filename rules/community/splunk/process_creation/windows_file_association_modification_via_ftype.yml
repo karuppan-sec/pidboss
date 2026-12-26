@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows File Association Modification via Ftype
+id: bab530d7-f3b4-428d-a3e6-30d7d0393fc8
+status: test
+description: |-
+  This analytic detects the use of the `ftype` command to modify Windows file associations.
+  Attackers can abuse this functionality to change how specific file types are handled, potentially redirecting legitimate file execution to malicious payloads.
+  If confirmed malicious, this behavior may enable persistence, execution of unauthorized code, or evasion of security controls.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_file_association_modification_via_ftype.yml
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:^|[\s"'(&|@])ftype\s+[^\s=&|]+\s*=
+  condition: selection
+level: medium
+changed:
+  why: '''ftype*='' matches inside words and across the whole line, in any program: RefType.cpp ... -D X=3, --ftype=png, -DREFTYPE=int.'
+  was: 4f9c76617e0e725b
+tests:
+  match:
+  - CommandLine: cmd.exe /c ftype txtfile="C:\Users\Public\a.exe" "%1"
+  - CommandLine: cmd.exe /c "assoc .abc=xfile&ftype xfile=cmd /c %1"
+  ignore:
+  - CommandLine: clang-cl.exe /c /std:c++17 /Iinclude src\RefType.cpp -DVERSION=3

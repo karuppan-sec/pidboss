@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Methods for Downloading Files with PowerShell
+id: c7b320fb-ac67-45b0-92c4-b0f1e10b4e46
+status: test
+description: Identifies PowerShell downloading files from external sources, a common malware delivery technique. Covers Invoke-WebRequest, Invoke-RestMethod and Start-BitsTransfer, the curl and wget aliases, and .NET classes System.Net.WebClient and HttpClient.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/methods-for-downloading-files-with-powershell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.execution
+- attack.t1059.001
+- attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pwsh\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell_ise\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pwsh-preview\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Invoke-WebRequest(?:$|[^0-9a-z])
+    - ' iwr(?:$|[^0-9a-z])'
+    - (?:^|[^0-9a-z])curl(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wget(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Invoke-RestMethod(?:$|[^0-9a-z])
+    - ' irm(?:$|[^0-9a-z])'
+    - (?:^|[^0-9a-z])Start-BitsTransfer(?:$|[^0-9a-z])
+    - ' sbt(?:$|[^0-9a-z])'
+    - (?:^|[^0-9a-z])System\.Net\.WebClient(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])System\.Net\.Http\.HttpClient(?:$|[^0-9a-z])
+  condition: selection
+level: medium

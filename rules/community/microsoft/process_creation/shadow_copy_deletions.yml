@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Shadow Copy Deletions
+id: ff9a1c12-e448-55ff-a576-7f53caa32044
+status: test
+description: "This rule detects when Shadow Copies are being deleted. This is a know actions that is performed by TA.\nThis query detects know commands that have been used by the ransomware actors.\nSome information from Mitre Attack: \nhttps://attack.mitre.org/techniques/T1490/"
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/ShadowCopyDeletion.yml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.ransomware
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])vssadmin\.exe delete shadows /all /quiet(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wmic\.exe shadowcopy delete(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wbadmin delete catalog -quiet(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Get-WmiObject Win32_Shadowcopy \| ForEach-Object \{\$_\.Delete\(\);\}
+    - (?:^|[^0-9a-z])del /s /f /q c:\\\*\.VHD c:\\\*\.bac c:\\\*\.bak c:\\\*\.wbcat c:\\\*\.bkf c:\\Backup\*\.\* c:\\backup\*\.\* c:\\\*\.set c:\\\*\.win c:\\\*\.dsk(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wbadmin delete systemstatebackup -keepVersions:0(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])schtasks\.exe /Change /TN "\\Microsoft\\Windows\\SystemRestore\\SR" /disable(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])schtasks\.exe /Change /TN "\\Microsoft\\Windows\\SystemRestore\\SR" /enable >nul 2>\&1(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\SystemRestore" /v "DisableConfig" /t "REG_DWORD" /d "1" /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\SystemRestore" /v "DisableSR" /t "REG_DWORD" /d "1" /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v "DisableConfig" /t "REG_DWORD" /d "1" /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v "DisableSR" /t "REG_DWORD" /d "1" /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg delete "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\SystemRestore" /v "DisableConfig" /f >nul 2>\&1(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg delete "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\SystemRestore" /v "DisableSR" /f >nul 2>\&1(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg delete "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v "DisableConfig" /f >nul 2>\&1(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])reg delete "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\SystemRestore" /v "DisableSR" /f >nul 2>\&1(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: java-executing-cmd-to-run-powershell
+id: 99a5a930-9ca6-440e-95f4-dfe23d217157
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Sysrv botnet evolution.
+  Sysrv is a Go-based botnet that targets both Windows and Linux servers, and steals resources to mine cryptocurrency.
+  The following query finds instances of the Java process being used to execute cmd.exe, and download and execute a PowerShell script.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Sysrv-botnet/java-executing-cmd-to-run-powershell.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \java.exe
+    Image|endswith: \cmd.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])powershell iex(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DownloadString(?:$|[^0-9a-z])
+  condition: selection
+level: medium

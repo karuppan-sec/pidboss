@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: apt unidentified nov 18 (1)
+id: 9bff1151-227c-4581-946d-643266c346a6
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/Neo23x0/sigma/blob/master/rules/apt/apt_unidentified_nov_18.yml.
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/apt%20unidentified%20nov%2018%20(1).yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: (?:^|[^0-9a-z])ds7002\.lnk(?:$|[^0-9a-z])
+  condition: selection
+level: medium

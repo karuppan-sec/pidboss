@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows MpCmdRun RemoveDefinitions Execution
+id: b2442e49-bd3f-4685-a2dc-2bdc292563bf
+status: test
+description: |-
+  This detection identifies the execution of MpCmdRun.exe with the "-RemoveDefinitions" argument, which is used to remove definitions from the Windows Malware Protection Engine.
+  This behavior can be significant as it might indicate potential malware activity or attempts to bypass security measures.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_mpcmdrun_removedefinitions_execution.yml
+- https://cert.gov.ua/article/6284730
+author: Teoderick Contreras, Splunk
+date: 2026-03-16
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: '-RemoveDefinitions '
+  selection_2:
+  - Image|endswith: \MpCmdRun.exe
+  - OriginalFileName: MpCmdRun.exe
+  condition: selection and selection_2
+level: medium

@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: wifikeys
+id: ad5c7f75-95e0-4eb9-93e5-b1793ef405d6
+status: test
+description: |-
+  Detect if someone run netsh and try to expose WPA keys in clear text
+  @mattiasborg82.
+  Blog.sec-labs.com.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/General%20queries/wifikeys.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|startswith: netsh
+    CommandLine|re|i: (?:^|[^0-9a-z])key=clear(?:$|[^0-9a-z])
+  condition: selection
+level: medium

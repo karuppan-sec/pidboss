@@ -1,0 +1,53 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Defender ASR Block Events
+id: 026f5f4e-e99f-4155-9e63-911ba587300b
+status: test
+description: |-
+  This detection searches for ASR block events that are generated when a process or application attempts to perform an action that is blocked by an ASR rule.
+  Typically, these will be enabled in block most after auditing and tuning the ASR rules themselves.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_defender_asr_block_events.yml
+- https://asrgen.streamlit.app/
+- https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-overview
+author: Michael Haag, Splunk
+date: 2023-12-06
+license: Apache-2.0
+tags:
+- attack.t1059
+- attack.t1566.001
+- attack.t1566.002
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID:
+    - 1121
+    - 1126
+    - 1129
+    - 1131
+    - 1133
+  filter_lsass:
+    ID|contains: 9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2
+    ProcessName|startswith:
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  condition: selection and not filter_lsass
+level: medium
+changed:
+  why: Where Defender protects LSASS, it also blocks installed updaters that merely list all processes.
+  was: 524e3ad2728fca7e
+tests:
+  match:
+  - EventID: 1121
+    ID: D1E49AAC-8F56-4280-B9BA-993A6D77406C
+    ProcessName: C:\Windows\PSEXESVC.exe
+  - EventID: 1121
+    ID: 9E6C4E1F-7D60-472F-BA1A-A39EF669E4B2
+    ProcessName: C:\Users\anna\AppData\Local\Temp\a.exe
+  - EventID: 1121
+    ID: 9E6C4E1F-7D60-472F-BA1A-A39EF669E4B2
+  ignore:
+  - EventID: 1121
+    ID: 9E6C4E1F-7D60-472F-BA1A-A39EF669E4B2
+    ProcessName: C:\Program Files (x86)\Google\GoogleUpdater\143.0.7499.0\updater.exe

@@ -1,0 +1,81 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Vbscript Execution Using Wscript App
+id: 35159940-228f-11ec-8a49-acde48001122
+status: test
+description: |-
+  The following analytic detects the execution of VBScript using the wscript.exe utility.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process and command-line telemetry.
+  It excludes scripts launched from common trusted directories, including nested subdirectories under Program Files, Windows System32, and Windows SysWOW64.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/vbscript_execution_using_wscript_app.yml
+- https://www.joesandbox.com/analysis/369332/0/html
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.asyncrat
+author: Teoderick Contreras, Splunk
+date: 2021-09-14
+license: Apache-2.0
+tags:
+- attack.t1059.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \wscript.exe
+    ParentCommandLine|contains: //e:vbscript
+  selection_2:
+    Image|endswith: \wscript.exe
+    CommandLine|contains: //e:vbscript
+  selection_3:
+    Image|endswith: \wscript.exe
+    CommandLine|contains: .vbs
+  filter:
+    CommandLine|re|i: '\s["'']?[a-z]:\\(?:Program Files(?: \(x86\))?|Windows\\(?:System32|SysWOW64))\\[^":]*\.vbs'
+  selection_4:
+  - CommandLine|contains:
+    - \AppData\
+    - \Temp\
+    - '%temp%'
+    - '%appdata%'
+    - \Downloads\
+    - \Users\Public\
+    - '%public%'
+    - \ProgramData\
+    - '%programdata%'
+    - \PerfLogs\
+    - ://
+    - ' \\\\'
+    - ' "\\\\'
+  filter_2:
+    ParentImage: C:\Windows\System32\gpscript.exe
+  filter_3:
+    ParentImage|endswith: \userinit.exe
+    CommandLine|re|i: \s["']?\\\\[^\\\s"']+\\(?:netlogon|sysvol)\\
+  condition: selection or selection_2 or (selection_3 and selection_4 and not filter and not filter_2 and not filter_3)
+level: medium
+changed:
+  why: Any wscript.exe with a .vbs counted, such as a helper that starts a program without a window. A script in Downloads was missed when wscript.exe had its full path.
+  was: a91bba3c98f34bca
+tests:
+  match:
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: wscript.exe C:\Users\Public\a.vbs
+    ParentImage: C:\Windows\System32\cmd.exe
+    ParentCommandLine: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: '"C:\Windows\System32\WScript.exe" "C:\Users\anna\Downloads\invoice.vbs" '
+    ParentImage: C:\Windows\explorer.exe
+    ParentCommandLine: C:\Windows\explorer.exe
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: wscript.exe //b //e:vbscript C:\x\a.txt
+    ParentImage: C:\Windows\explorer.exe
+    ParentCommandLine: C:\Windows\explorer.exe
+  ignore:
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: wscript.exe "D:\Tools\start-syncthing-hidden.vbs"
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: wscript.exe "\\corp.example\NETLOGON\printer.vbs" //B
+    ParentImage: C:\Windows\System32\gpscript.exe
+    ParentCommandLine: gpscript.exe /Logon
+  - Image: C:\Windows\System32\wscript.exe
+    CommandLine: '"C:\Windows\System32\WScript.exe" "\\corp.local\netlogon\logon.vbs"'
+    ParentImage: C:\Windows\System32\userinit.exe

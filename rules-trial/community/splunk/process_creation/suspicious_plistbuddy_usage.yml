@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious PlistBuddy Usage
+id: c3194009-e0eb-4f84-87a9-4070f8688f00
+status: experimental
+description: The following analytic identifies the use of the native macOS utility, PlistBuddy, to create or modify property list (.plist) files. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions involving PlistBuddy. This activity is significant because PlistBuddy can be used to establish persistence by modifying LaunchAgents, as seen in the Silver Sparrow malware. If confirmed malicious, this could allow an attacker to maintain persistence, execute arbitrary commands, and potentially escalate privileges on the compromised macOS system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/suspicious_plistbuddy_usage.yml
+- https://www.marcosantadev.com/manage-plist-files-plistbuddy/
+author: Michael Haag, Splunk
+date: 2021-02-25
+license: Apache-2.0
+tags:
+- attack.t1543.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \PlistBuddy
+    CommandLine|contains:
+    - LaunchAgents
+    - RunAtLoad
+    - 'true'
+  condition: selection
+level: high

@@ -1,0 +1,17 @@
+id: network-share-created
+title: New network share created
+level: medium
+tags: [attack.lateral-movement, attack.t1021.002, attack.exfiltration, attack.t1048]
+logsource: {category: registry_set, product: windows}
+detection:
+  selection:
+    TargetObject|re|i: '\\Services\\LanmanServer\\Shares\\[^\\]+$'
+    EventType: 'SetValue'
+  filter_printer:
+    TargetObject|endswith: ['\print$', '\prnproc$']
+  condition: selection and not filter_printer
+tests:
+  match:
+    - {EventType: SetValue, TargetObject: 'HKLM\System\CurrentControlSet\Services\LanmanServer\Shares\staging'}
+  ignore:
+    - {EventType: SetValue, TargetObject: 'HKLM\System\CurrentControlSet\Services\LanmanServer\Shares\Security\staging'}

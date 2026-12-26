@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AppCertDLL Modification Via Command Line
+id: 3ba73a2b-3396-47e4-bdef-c80e6a7895c0
+status: test
+description: |-
+  This analytic detects attempts to modify AppCertDLL registry keys via some command line utility. Values under this key are used to specify DLLs loaded by the Windows Session Manager.
+  Such modifications can be abused by attackers to load malicious code early in the system startup process, enabling persistent malware execution with high privileges.
+  If confirmed malicious, this behavior may lead to system compromise, persistence, and the evasion of security controls.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_appcertdll_modification_via_command_line.yml
+- https://www.hexacorn.com/blog/2013/01/19/beyond-good-ol-run-key-part-3/
+author: Raven Tait, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1546.009
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: \Control\Session Manager\AppCertDLLs
+  condition: selection
+level: medium

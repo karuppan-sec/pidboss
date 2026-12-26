@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Set Custom DNS ServerLevelPlugin Via Dnscmd
+id: 9add7765-4af5-45aa-a078-3b32de303e3e
+status: test
+description: |-
+  The following analytic detects command-line usage of dnscmd.exe to configure the Microsoft DNS ServerLevelPluginDll setting.
+  This setting allows the DNS service to load an arbitrary DLL, which can be abused by attackers with DNS administrative privileges to execute code in the context of the DNS service.
+  If confirmed malicious, this activity could enable persistence, privilege escalation, or domain controller compromise through malicious DLL loading.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_set_custom_dns_serverlevelplugin_via_dnscmd.yml
+- https://medium.com/@esnesenon/feature-not-bug-dnsadmin-to-dc-compromise-in-one-line-a0f779b8dc83
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/dnscmd
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1574
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \dnscmd.exe
+    CommandLine|contains|all:
+    - '/config '
+    - '/serverlevelplugindll '
+  condition: selection
+level: medium

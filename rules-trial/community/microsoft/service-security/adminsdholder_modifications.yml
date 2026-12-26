@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: AdminSDHolder Modifications
+id: 52aec824-96c1-4a03-8e44-bb70532e6cea
+status: test
+description: "This query detects modification in the AdminSDHolder  in the Active Directory which could indicate an attempt for persistence. \nAdminSDHolder Modification is a persistence technique in which an attacker abuses the SDProp process in Active Directory to establish a persistent backdoor to Active Directory.\nThis query searches for the event id 5136 where the Object DN is AdminSDHolder.\nRef: https://netwrix.com/en/cybersecurity-glossary/cyber-security-attacks/adminsdholder-attack/"
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/SecurityEvent/AdminSDHolder_Modifications.yaml
+author: Vasileios Paschalidis
+license: MIT
+tags:
+- attack.persistence
+- attack.t1078
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5136
+  selection_2:
+  - <Data Name="ObjectDN">CN=AdminSDHolder,CN=System
+  condition: selection and selection_2
+level: high

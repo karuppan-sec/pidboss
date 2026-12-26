@@ -1,0 +1,52 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Probable AdFind Recon Tool Usage
+id: c63ae777-d5e0-4113-8c9a-c2c9d3d09fcd
+status: test
+description: This query identifies the host and account that executed AdFind, by hash and filename, in addition to the flags commonly utilized by various threat actors during the reconnaissance phase.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Attacker%20Tools%20Threat%20Protection%20Essentials/Analytic%20Rules/AdFind_Usage.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.discovery
+- attack.t1016
+- attack.t1018
+- attack.t1069.002
+- attack.t1087.002
+- attack.t1482
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \cmd.exe
+  selection_2:
+  - Image|endswith: \AdFind.exe
+  - Hashes|contains: c92c158d7c37fea795114fa6491fe5f145ad2f8c08776b18ae79db811e8e36a3
+  - CommandLine|re|i:
+    - \s-sc\s+["']?(?:domainlist|dcmodes|dclist|adinfo|trustdmp|computers_pwdnotreqd)
+    - objectcategory\s*=\s*(?:person|computer|group|organizationalUnit|subnet|\*)
+    - net1?(?:\.exe)?["']?\s+group\s+["']?Domain Admins
+  condition: selection and selection_2
+level: high
+changed:
+  why: 'Single words in any command from a shell: ''Domain Admins'' is in ordinary icacls lines of administrators, ''domainlist'' and ''adinfo'' are options or file names of other tools.'
+  was: a2f96afd4e67a3fc
+tests:
+  match:
+  - Image: C:\Users\Public\af.exe
+    CommandLine: af.exe -f (objectcategory=person) > u.txt
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Users\Public\af.exe
+    CommandLine: af.exe -gcb -sc trustdmp > t.txt
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Users\Public\af.exe
+    CommandLine: af.exe -f "objectcategory=computer"
+    ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+  - Image: C:\Windows\System32\icacls.exe
+    CommandLine: icacls D:\Shares\Sales /grant "CONTOSO\Domain Admins:(OI)(CI)F" /t
+    ParentImage: C:\Windows\System32\cmd.exe

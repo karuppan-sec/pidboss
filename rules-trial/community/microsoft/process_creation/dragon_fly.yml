@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dragon Fly
+id: 0132d53e-8457-4ed3-b9be-e3ef5ea7d273
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/SigmaHQ/sigma/blob/master/deprecated/windows/proc_creation_win_apt_dragonfly.yml
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Dragon%20Fly.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \crackmapexec.exe
+  condition: selection
+level: medium

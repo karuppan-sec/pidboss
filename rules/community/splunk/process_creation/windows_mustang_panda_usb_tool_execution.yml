@@ -1,0 +1,67 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Mustang Panda USB Tool Execution
+id: e66a167f-6506-4e5b-8e4d-1b04940c70be
+status: test
+description: |-
+  Detects known executables used for infection or DLL side loading by Mustang Panda being launched from a non-C:\ location.
+  This can indicate a compromise via USB, or external storage device.
+  You will have to adapt this detection if you do not use C:\ as the root device.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_mustang_panda_usb_tool_execution.yml
+- https://decoded.avast.io/threatintel/apt-treasure-trove-avast-suspects-chinese-apt-group-mustang-panda-is-collecting-data-from-burmese-government-agencies-and-opposition-groups/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1574.001
+- attack.t1204.002
+- attack.t1020
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - atkexComSvcRes.exe
+    - AtlTraceTool8.exe
+    - browser.ex
+    - CefSub.exe
+    - dabs.ex
+    - FacialFeatureDemo.exe
+    - GoogleUpdate*.exe
+    - GUP.exe
+    - HPCustParticUI.exe
+    - install_.exe
+    - mcsync.ex
+    - melt_64.exe
+    - mscorsvw.exe
+    - OleView.exe
+    - piz.exe
+    - PlugInInstallerUtility2.exe
+    - rar330.exe
+    - Samvd.exe
+    - scx.exe
+    - spoololk.exe
+    - Symantec.exe
+    - SymantecHp.exe
+    - Symantecs.exe
+    - Symantecsy.exe
+    - upservice.exe
+    - vivaldi.exe
+    - wsc_proxy.exe
+    - ygfdt.exe
+  filter:
+    Image|startswith: C:\\
+  filter_2:
+    Image|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|Windows)\\|\\(?:[^\\]*(?:notepad|npp)[^\\]*\\(?:[^\\]+\\)?updater\\GUP|Vivaldi\\Application\\vivaldi|Windows Kits\\.+\\oleview)\.exe$'
+  condition: selection and not filter and not filter_2
+level: high
+changed:
+  why: 'The list holds ordinary programs (Notepad++ updater GUP.exe, vivaldi.exe, GoogleUpdate, OleView). Everything not on C: counts, so programs installed on D: fire.'
+  was: ace2d8c0f0d8a918
+tests:
+  match:
+  - Image: E:\Usb Drive\3.0\GUP.exe
+  ignore:
+  - Image: D:\Program Files\Notepad++\updater\GUP.exe
+  - Image: D:\npp.8.6\updater\GUP.exe

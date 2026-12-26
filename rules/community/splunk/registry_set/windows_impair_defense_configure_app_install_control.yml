@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Impair Defense Configure App Install Control
+id: c54b7439-cfb1-44c3-bb35-b0409553077c
+status: test
+description: The following analytic detects modifications to the Windows registry that disable the Windows Defender SmartScreen App Install Control feature. It leverages data from the Endpoint.Registry data model to identify changes to specific registry values. This activity is significant because disabling App Install Control can allow users to install potentially malicious web-based applications without restrictions, increasing the risk of security vulnerabilities. If confirmed malicious, this action could lead to the installation of harmful applications, potentially compromising the system and exposing sensitive information.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_impair_defense_configure_app_install_control.yml
+- https://x.com/malmoeb/status/1742604217989415386?s=20
+- https://github.com/undergroundwires/privacy.sexy
+author: Teoderick Contreras, Splunk
+date: 2024-01-30
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details: Anywhere
+  selection_2:
+  - TargetObject|endswith: \Microsoft\Windows Defender\SmartScreen\ConfigureAppInstallControl
+  - TargetObject|contains: \Microsoft\Windows Defender\SmartScreen\ConfigureAppInstallControl\\
+  selection_3:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_4:
+  - TargetObject|endswith: \Microsoft\Windows Defender\SmartScreen\ConfigureAppInstallControlEnabled
+  - TargetObject|contains: \Microsoft\Windows Defender\SmartScreen\ConfigureAppInstallControlEnabled\\
+  condition: (selection and selection_2) or (selection_3 and selection_4)
+level: high

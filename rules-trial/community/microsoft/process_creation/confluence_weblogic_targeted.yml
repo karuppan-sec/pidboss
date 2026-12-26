@@ -1,0 +1,54 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: confluence-weblogic-targeted
+id: 8b8be25f-1bc0-4d57-81a7-76ef97f1d64f
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Confluence and WebLogic abuse.
+  2019 has seen several seemingly related campaigns targeting Atlassian Confluence Server and Oracle WebLogic Server. Although these campaigns use different implants and delivery methods, they consistently use the same infrastructure, and exploit the same vulnerabilities.
+  The campaigns have specifically targeted:
+  1. CVE-2019-3396 - Software update
+  2. CVE-2019-2725 - Software update
+  The following query detects activity broadly associated with these campaigns.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/confluence-weblogic-targeted.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.vulnerability
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - AncestorImages|contains: \beasvc.exe|
+  - ParentImage|endswith: \beasvc.exe
+  - ParentCommandLine|contains: //confluence
+  selection_2:
+    Image|endswith:
+    - \powershell.exe
+    - \powershell_ise.exe
+    CommandLine|contains:
+    - $
+    - '-e '
+    - encodedcommand
+    - wget
+  filter:
+    CommandLine|startswith: POWERSHELL.EXE  -C "GET-WMIOBJECT -COMPUTERNAME
+  filter_2:
+    CommandLine|contains: ApplicationNo
+  filter_3:
+    CommandLine|contains: CustomerGroup
+  filter_4:
+    CommandLine|contains: Cosmos
+  filter_5:
+    CommandLine|contains: Unrestricted
+  selection_3:
+    Image|endswith: \cmd.exe
+    CommandLine|contains|all:
+    - '@echo'
+    - '>'
+  selection_4:
+    Image|endswith: \certutil.exe
+    CommandLine|contains: -split
+  condition: selection and ((selection_2 and not filter and not filter_2 and not filter_3 and not filter_4 and not filter_5) or selection_3 or selection_4)
+level: medium

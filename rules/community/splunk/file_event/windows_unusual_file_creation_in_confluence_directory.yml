@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Unusual File Creation in Confluence Directory
+id: aa9d80d9-ed47-44da-aceb-2909ca4dc19e
+status: test
+description: |-
+  The following analytic detects executable file formats being created within the Confluence main directory.
+  This can be indicative of exploitation of the Confluence web services to stage malware.
+  This won't catch adversaries who modify the output location outside the Confluence directory when exploiting.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_unusual_file_creation_in_confluence_directory.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-289a
+- https://confluence.atlassian.com/security/cve-2023-22515-broken-access-control-vulnerability-in-confluence-data-center-and-server-1295682276.html
+- https://www.rapid7.com/blog/post/2023/10/04/etr-cve-2023-22515-zero-day-privilege-escalation-in-confluence-server-and-data-center/
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1608.001
+- attack.t1608.002
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains: \Atlassian\Confluence\\
+    TargetFilename|endswith:
+    - .bat
+    - .cmd
+    - .dat
+    - .dll
+    - .exe
+    - .msc
+    - .ps1
+    - .vbe
+    - .vbs
+  condition: selection
+level: medium

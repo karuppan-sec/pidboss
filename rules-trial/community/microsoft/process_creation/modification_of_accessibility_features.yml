@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Modification of Accessibility Features
+id: d714ef62-1a56-4779-804f-91c4158e528d
+status: test
+description: |-
+  Adversaries may establish persistence and/or elevate privileges by executing malicious content triggered by accessibility features. Windows contains accessibility features that may be launched with a key combination before a user has logged in (ex: when the user is on the Windows logon screen). An adversary can modify the way these programs are launched to get a command prompt or backdoor without logging in to the system.
+  Two common accessibility programs are C:\Windows\System32\sethc.exe, launched when the shift key is pressed five times and C:\Windows\System32\utilman.exe, launched when the Windows + U key combination is pressed. The sethc.exe program is often referred to as "sticky keys", and has been used by adversaries for unauthenticated access through a remote desktop login screen. [1]
+  Ref: https://attack.mitre.org/techniques/T1546/008/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/SecurityEvent/AccessibilityFeaturesModification.yaml
+author: Vasileios Paschalidis
+license: MIT
+tags:
+- attack.persistence
+- attack.t1546.008
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])sethc\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])utilman\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])osk\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Magnify\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Narrator\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DisplaySwitch\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])AtBroker\.exe(?:$|[^0-9a-z])
+  filter:
+    OriginalFileName|re|i:
+    - (?:^|[^0-9a-z])sethc\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])utilman\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])osk\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Magnify\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Narrator\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DisplaySwitch\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])AtBroker\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])SR\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])utilman2\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ScreenMagnifier\.exe(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

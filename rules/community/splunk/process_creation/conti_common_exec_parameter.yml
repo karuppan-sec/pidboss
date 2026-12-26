@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Conti Common Exec parameter
+id: 624919bc-c382-11eb-adcc-acde48001122
+status: test
+description: The following analytic detects the execution of suspicious command-line arguments commonly associated with Conti ransomware, specifically targeting local drives and network shares for encryption. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that include command-line details. This activity is significant because it indicates a potential ransomware attack, which can lead to widespread data encryption and operational disruption. If confirmed malicious, the impact could be severe, resulting in data loss, system downtime, and potential ransom demands.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/conti_common_exec_parameter.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.conti
+author: Teoderick Contreras, Splunk
+date: 2021-06-04
+license: Apache-2.0
+tags:
+- attack.t1204
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:^|\s)-(?:m\s+(?:local|net|all)|nomutex)(?:\s|$)
+  filter:
+    CommandLine|re|i: (?:^|[\s"'\\/&(])(?:go|git|py|python[\d.]*|pytest|tox|nox)(?:\.exe)?["']?\s
+  condition: selection and not filter
+level: high
+changed:
+  why: '''-m all'', ''-m local'' and ''-m net'' in any program: ''go list -m all'' is a standard Go command, ''pytest -m local'' and git commit -m work the same way.'
+  was: 89dd5b901fcfc095
+tests:
+  match:
+  - CommandLine: lock.exe -m local -nomutex
+  - CommandLine: '"C:\Users\Public\lock.exe"  -p \\srv\c$ -m  net'
+  ignore:
+  - CommandLine: go list -m all

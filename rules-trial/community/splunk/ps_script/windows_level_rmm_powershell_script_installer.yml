@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Level RMM PowerShell Script Installer
+id: 1abf472a-88c9-41bb-9002-3272037531b7
+status: test
+description: |-
+  Detects the PowerShell installer for the Level tool.
+  Level is a commercial remote management tool from Level.io.
+  Remote management tools, when used for legitimate purposes, can help IT professionals and system administrators remotely access and manage computer systems.
+  However, threat actors may exploit these tools for malicious purposes.
+  It can be used to maintain persistence and execution on a host by a malicious actor.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_level_rmm_powershell_script_installer.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-320a
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1219
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - '$env:LEVEL_API_KEY '
+    - https://downloads.level.io/install_windows.ps1
+  condition: selection
+level: medium

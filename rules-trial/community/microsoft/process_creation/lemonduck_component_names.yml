@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: LemonDuck-component-names
+id: bcb5f147-863a-4972-aec9-48f67cc24727
+status: test
+description: LemonDuck is an actively updated and robust malware primarily known for its botnet and cryptocurrency mining objectives. First discovered in 2019, LemonDuck has since adopted more sophisticated behavior and escalated its operations in 2021. Today, beyond using resources for its traditional bot and mining activities, LemonDuck steals credentials, removes security controls, spreads via emails, moves laterally, and ultimately drops more tools for human-operated activity.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/LemonDuck/LemonDuck-component-names.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.persistence
+- attack.lateral-movement
+- attack.impact
+- attack.vulnerability
+- attack.malware,-component
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \cmd.exe
+    ParentCommandLine|re|i:
+    - (?:^|[^0-9a-z])kr\.bin(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])if\.bin(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])m6\.bin(?:$|[^0-9a-z])
+  condition: selection
+level: medium

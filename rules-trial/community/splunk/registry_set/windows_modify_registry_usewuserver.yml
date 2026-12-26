@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry USeWuServer
+id: c427bafb-0b2c-4b18-ad85-c03c6fed9e75
+status: test
+description: The following analytic detects a suspicious modification to the Windows Update configuration registry key "UseWUServer." It leverages data from the Endpoint.Registry data model to identify changes where the registry value is set to "0x00000001." This activity is significant because it is commonly used by adversaries, including malware like RedLine Stealer, to bypass detection mechanisms and potentially exploit zero-day vulnerabilities. If confirmed malicious, this modification could allow attackers to evade defenses, persist on the target host, and deploy additional malicious payloads.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_usewuserver.yml
+- https://learn.microsoft.com/de-de/security-updates/windowsupdateservices/18127499
+author: Teoderick Contreras, Splunk
+date: 2023-04-26
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  selection_2:
+  - TargetObject|endswith: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\UseWUServer
+  - TargetObject|contains: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\UseWUServer\\
+  condition: selection and selection_2
+level: low

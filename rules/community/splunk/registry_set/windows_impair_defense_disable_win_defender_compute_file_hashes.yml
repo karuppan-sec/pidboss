@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Impair Defense Disable Win Defender Compute File Hashes
+id: fe52c280-98bd-4596-b6f6-a13bbf8ac7c6
+status: test
+description: The following analytic detects modifications to the Windows registry that disable Windows Defender's file hash computation by setting the EnableFileHashComputation value to 0. This detection leverages data from the Endpoint.Registry data model, focusing on changes to the specific registry path associated with Windows Defender. Disabling file hash computation can significantly impair Windows Defender's ability to detect and scan for malware, making it a critical behavior to monitor. If confirmed malicious, this activity could allow attackers to bypass Windows Defender, facilitating undetected malware execution and persistence in the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_impair_defense_disable_win_defender_compute_file_hashes.yml
+- https://x.com/malmoeb/status/1742604217989415386?s=20
+- https://github.com/undergroundwires/privacy.sexy
+author: Teoderick Contreras, Splunk
+date: 2024-01-29
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_2:
+  - TargetObject|endswith: \Windows Defender\MpEngine\EnableFileHashComputation
+  - TargetObject|contains: \Windows Defender\MpEngine\EnableFileHashComputation\\
+  condition: selection and selection_2
+level: high

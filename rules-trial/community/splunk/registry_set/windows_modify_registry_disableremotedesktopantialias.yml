@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry DisableRemoteDesktopAntiAlias
+id: 4927c6f1-4667-42e6-bd7a-f5222116386b
+status: test
+description: The following analytic detects modifications to the Windows registry key "DisableRemoteDesktopAntiAlias" with a value set to 0x00000001. This detection leverages data from the Endpoint datamodel, specifically monitoring changes in the Registry node. This activity is significant as it may indicate the presence of DarkGate malware, which alters this registry setting to enhance its remote desktop capabilities. If confirmed malicious, this modification could allow an attacker to maintain persistence and control over the compromised host, potentially leading to further exploitation and data exfiltration.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_disableremotedesktopantialias.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.darkgate
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L994
+author: Teoderick Contreras, Splunk
+date: 2022-07-06
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  selection_2:
+  - TargetObject|endswith: \Terminal Services\DisableRemoteDesktopAntiAlias
+  - TargetObject|contains: \Terminal Services\DisableRemoteDesktopAntiAlias\\
+  condition: selection and selection_2
+level: high

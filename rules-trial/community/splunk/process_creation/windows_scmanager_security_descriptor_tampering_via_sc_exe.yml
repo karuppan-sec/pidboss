@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows ScManager Security Descriptor Tampering Via Sc.EXE
+id: 04023928-0381-4935-82cb-03372b2ef644
+status: test
+description: The following analytic detects changes in the ScManager service security descriptor settings. It leverages data from Endpoint Detection and Response (EDR) agents, specifically searching for any process execution involving the "sc.exe" binary with the "sdset" flag targeting the "scmanager" service. If confirmed malicious, this could allow an attacker to escalate their privileges.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_scmanager_security_descriptor_tampering_via_sc_exe.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/8ac5c4f84692b11ea2832d18d3dc6f1ce7fb4e41/atomics/T1569.002/T1569.002.md#atomic-test-7---modifying-acl-of-service-control-manager-via-sdet
+- https://0xv1n.github.io/posts/scmanager/
+- https://attack.mitre.org/techniques/T1569/002/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1569.002/T1569.002.yaml#L208
+author: Nasreddine Bencherchali, Michael Haag, Splunk
+date: 2024-12-06
+license: Apache-2.0
+tags:
+- attack.t1569.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - 'sdset '
+    - scmanager
+  selection_2:
+  - Image|endswith: \sc.exe
+  - OriginalFileName: sc.exe
+  condition: selection and selection_2
+level: high

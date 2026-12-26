@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Regedit Silent Reg Import
+id: 824dd598-71be-4203-bc3b-024f4cda340e
+status: test
+description: The following analytic detects the modification of the Windows registry using the regedit.exe application with the silent mode parameter. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant because the silent mode allows registry changes without user confirmation, which can be exploited by adversaries to import malicious registry settings. If confirmed malicious, this could enable attackers to persist in the environment, escalate privileges, or manipulate system configurations, leading to potential system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_regedit_silent_reg_import.yml
+- https://app.any.run/tasks/a6f2ffe2-e6e2-4396-ae2e-04ea0143f2d8/
+- https://www.techtarget.com/searchwindowsserver/tip/Command-line-options-for-Regeditexe
+author: Teoderick Contreras, Splunk
+date: 2022-07-06
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - ' /s '
+    - .reg
+  selection_2:
+  - Image|endswith: \regedit.exe
+  - OriginalFileName: regedit.exe
+  condition: selection and selection_2
+level: medium

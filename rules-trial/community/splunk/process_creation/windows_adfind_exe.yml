@@ -1,0 +1,64 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AdFind Exe
+id: bd3b0187-189b-46c0-be45-f52da2bae67f
+status: test
+description: The following analytic identifies the execution of `adfind.exe` standalone or with specific command-line arguments related to Active Directory queries. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, command-line arguments, and parent Processes. This activity is significant because `adfind.exe` is a powerful tool often used by threat actors like Wizard Spider and FIN6 to gather sensitive AD information. If confirmed malicious, this activity could allow attackers to map the AD environment, facilitating further attacks such as privilege escalation or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_adfind_exe.yml
+- https://www.volexity.com/blog/2020/12/14/dark-halo-leverages-solarwinds-compromise-to-breach-organizations/
+- https://www.mandiant.com/resources/a-nasty-trick-from-credential-theft-malware-to-business-disruption
+- https://www.joeware.net/freetools/tools/adfind/index.htm
+- https://thedfirreport.com/2023/05/22/icedid-macro-ends-in-nokoyawa-ransomware/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L71
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L96
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L121
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L146
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L378
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1087.002/T1087.002.yaml#L399
+author: Jose Hernandez, Bhavin Patel, Nasreddine Bencherchali, Splunk
+date: 2020-12-17
+license: Apache-2.0
+tags:
+- attack.t1018
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \AdFind.exe
+  selection_2:
+    OriginalFileName: AdFind.exe
+  selection_3:
+    CommandLine|contains:
+    - ' -f '
+    - ' /f'
+  selection_4:
+    CommandLine|contains: objectcategory=
+  selection_5:
+    CommandLine|contains:
+    - ' -sc '
+    - ' /sc '
+  selection_6:
+    CommandLine|contains:
+    - ' -gcb '
+    - ' /gcb '
+  selection_7:
+    CommandLine|contains:
+    - ' -sc '
+    - ' /sc '
+  selection_8:
+    CommandLine|contains:
+    - ' trustdmp'
+    - ' dclist'
+    - ' dcdmp'
+    - ' adobjcnt'
+    - ' adamobjcnt'
+    - ' sdump'
+    - ' exchaddresses'
+    - ' getacl'
+    - ' domainlist'
+    - ' export_user'
+    - ' export_group'
+    - ' admincountdmp'
+  condition: selection or selection_2 or (selection_3 and selection_4) or (selection_5 and selection_6) or (selection_7 and selection_8)
+level: high

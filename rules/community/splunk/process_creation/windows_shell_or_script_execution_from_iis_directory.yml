@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Shell or Script Execution From IIS Directory
+id: f058f7f9-d5cf-4a79-a720-24e93e87c8bf
+status: test
+description: |-
+  Detects Windows command tools such as cmd, PowerShell, or pwsh being executed from the IIS installation directory.
+  This can be indicative of exploitation of software reliant on IIS such as Exchange.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_shell_or_script_execution_from_iis_directory.yml
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1505.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CurrentDirectory|contains: :\Windows\System32\inetsrv\\
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+  filter:
+    Image|endswith:
+    - \appcmd.exe
+    - \conhost.exe
+  condition: selection and not filter
+level: medium
+changed:
+  why: The description means shells running in the IIS folder; the condition takes any child of any shell there, so the administrator's own appcmd.exe, which lives in that folder, fires.
+  was: d071b64aeeec9990
+tests:
+  match:
+  - Image: C:\Windows\System32\whoami.exe
+    ParentImage: C:\Windows\System32\cmd.exe
+    CurrentDirectory: C:\Windows\System32\inetsrv\
+  ignore:
+  - Image: C:\Windows\System32\inetsrv\appcmd.exe
+    ParentImage: C:\Windows\System32\cmd.exe
+    CurrentDirectory: C:\Windows\System32\inetsrv\

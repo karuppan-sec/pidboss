@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Software Discovery Via PowerShell
+id: 213b4187-1bb9-449e-9406-5bb686a53440
+status: test
+description: |-
+  Detects the use of PowerShell based registry queries to pull installed software information from the Uninstall key.
+  This will give an attacker version information on installed software which could be used to identify further vulnerabilities.
+  False positives are unlikely as this is an unusual key to query with PowerShell.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_software_discovery_via_powershell.yml
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1518
+- attack.t1059.001
+- attack.t1012
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains|all:
+    - 'Get-ItemProperty '
+    - Windows\CurrentVersion\Uninstall
+  condition: selection
+level: medium

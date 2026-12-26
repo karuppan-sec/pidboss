@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Wmic Systeminfo Discovery
+id: 97937ece-cb13-4dbc-9684-c0dc3afd400a
+status: test
+description: The following analytic detects the execution of Windows Management Instrumentation Command-line (WMIC) commands used for computer system discovery on a Windows system. Specifically, it monitors for commands such as “wmic computersystem” that retrieve detailed information about the computer’s model, manufacturer, name, domain, and other system attributes. While these commands are commonly used by administrators for inventory and troubleshooting, they may also be exploited by adversaries to gain insight into the target environment during the reconnaissance phase of an attack. Identifying and alerting on WMIC computer system queries helps security teams recognize unauthorized information gathering and take steps to mitigate potential threats.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wmic_systeminfo_discovery.yml
+- https://cert.gov.ua/article/6284730
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1082/T1082.yaml#L381
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1082
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: ' computersystem'
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: medium

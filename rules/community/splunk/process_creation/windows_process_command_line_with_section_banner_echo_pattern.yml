@@ -1,0 +1,80 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Command Line With Section Banner Echo Pattern
+id: a4668224-fc32-4a4d-94e9-4da95bd27845
+status: test
+description: |-
+  The following analytic detects cmd.exe or powershell.exe command lines that contain quoted section banners such as '--- section name ---' or "=== section name ===", started by a command shell, a WinRM host process or a WMI host process.
+  It leverages endpoint process telemetry mapped to the Endpoint.Processes data model.
+  Agentic offensive frameworks such as ARTEX chain several enumeration commands in one invocation and print a banner between them so the model can split the output.
+  This activity is significant because it can indicate LLM-driven hands-on-keyboard activity over WinRM, WMI or SMB-based remote execution.
+  If confirmed malicious, the actor is enumerating the host to find credentials, weak service configurations and privilege escalation paths.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_command_line_with_section_banner_echo_pattern.yml
+- https://attack.mitre.org/techniques/T1059/001/
+- https://attack.mitre.org/techniques/T1059/003/
+- https://github.com/ThreatDefence/agentic-attack-detections
+- https://www.reversinglabs.com/blog/threat-researchers-notebook-detection-strategies-for-artex-and-related-forks
+- https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-12-04
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \scrcons.exe
+    - \winrshost.exe
+    - \wmiprvse.exe
+    - \wsmprovhost.exe
+    CommandLine|contains:
+    - '---'
+    - ===
+    CommandLine|re|i: '[\x22\x27][\-\=]{3}\s{0,}[^\n\=]+\s{0,}[\-\=]{3}[\x22\x27]'
+  selection_2:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+    - \cmd.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+    - Cmd.Exe
+  filter:
+    CommandLine|contains: '---SNC-SEPERATOR---REGISTRY-SECTION---'
+  selection_3:
+  - ParentImage|endswith:
+    - \scrcons.exe
+    - \winrshost.exe
+    - \wmiprvse.exe
+    - \wsmprovhost.exe
+  - CommandLine|re|i: (?:^|[^\w-])(?:whoami|systeminfo|ipconfig|net1?(?:\.exe)?\s+(?:user|localgroup|group|view|share)|nltest|quser|qwinsta|cmdkey|Get-LocalUser|Get-LocalGroup(?:Member)?|Get-MpComputerStatus|Get-AD\w+|Win32_Service|ConsoleHost_history)(?:$|[^\w-])
+  condition: selection and selection_2 and selection_3 and not filter
+level: medium
+changed:
+  why: Build scripts and coding assistants print such headings all the time. The command now has to look around the PC as well.
+  was: 099ff1c65d9bfd1b
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell -Command "'---Service paths---'; Get-CimInstance Win32_Service | Select Name,PathName"
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /c "echo "--- users ---" & net user & echo "--- who ---" & whoami"
+    ParentImage: C:\Windows\System32\wsmprovhost.exe
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /c "echo "=== who ===" & whoami /all"
+    ParentImage: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+  ignore:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: C:\Windows\system32\cmd.exe /c "echo "=== Running tests ===" & npm test"
+    ParentImage: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe

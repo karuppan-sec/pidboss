@@ -1,0 +1,49 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: RunDLL Loading DLL By Ordinal
+id: 6c135f8d-5e60-454e-80b7-c56eed739833
+status: test
+description: The following analytic detects rundll32.exe loading a DLL export function by ordinal value. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process command-line executions. This behavior is significant because adversaries may use rundll32.exe to execute malicious code while evading security tools that do not monitor this process. If confirmed malicious, this activity could allow attackers to execute arbitrary code, potentially leading to system compromise, privilege escalation, or persistent access within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/rundll_loading_dll_by_ordinal.yml
+- https://thedfirreport.com/2022/02/07/qbot-likes-to-move-it-move-it/
+- https://twitter.com/M_haggis/status/1491109262428635136
+- https://twitter.com/pr0xylife/status/1590394227758104576
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1218.011/T1218.011.yaml#L222
+author: Michael Haag, David Dorsey, Splunk
+date: 2019-10-16
+license: Apache-2.0
+tags:
+- attack.t1218.011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: rundll32(?:\.exe)?["']?\s+["']?[^"',#]+["']?[\s,]+#\d+
+  selection_2:
+  - Image|endswith: \rundll32.exe
+  - OriginalFileName: RUNDLL32.EXE
+  filter:
+    ParentImage|endswith:
+    - \Tracker.exe
+    - \MSBuild.exe
+    CommandLine|re|i: \\FileTracker(?:32|64|A4)?\.dll["']?,#1\s*$
+  condition: selection and selection_2 and not filter
+level: high
+changed:
+  why: '''rundll32.+#\d+'' finds #3 anywhere later, e.g. in a photo name opened with Windows Photo Viewer, or a C#7 folder. MSBuild''s Tracker.exe also loads FileTracker32/64.dll,#1 by design.'
+  was: 335f89bdf1daa4be
+tests:
+  match:
+  - Image: C:\Windows\System32\rundll32.exe
+    CommandLine: rundll32.exe C:\Users\Public\a.dll,#1
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\rundll32.exe
+    CommandLine: '"C:\Windows\System32\rundll32.exe" "C:\Users\my user\a.dat", #12'
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\rundll32.exe
+    CommandLine: 'rundll32 C:\Users\my user\a.dll #1'
+    ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+  - Image: C:\Windows\System32\rundll32.exe
+    CommandLine: 'C:\Windows\System32\rundll32.exe "C:\Program Files\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen D:\Photos\Birthday #3.jpg'

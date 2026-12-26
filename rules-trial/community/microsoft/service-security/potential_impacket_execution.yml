@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Potential Impacket Execution
+id: 24ae555c-5e33-4b5d-827a-44206e39f6b4
+status: test
+description: This hunting query identifies execution of Impacket tool. Impacket is a popular tool used by attackers for remote service execution,     Kerberos   manipulation and Windows credential dumping.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Attacker%20Tools%20Threat%20Protection%20Essentials/Hunting%20Queries/PotentialImpacketExecution.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1557.001
+- attack.t1040
+- attack.t1003.001
+- attack.t1003.002
+- attack.t1003.003
+- attack.t1003.004
+- attack.t1558.003
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5145
+    RelativeTargetName|re|i: (?:^|[^0-9a-z])SYSTEM32(?:$|[^0-9a-z])
+    RelativeTargetName|endswith: .tmp
+    ShareName|contains: \\\\\*\ADMIN$
+  condition: selection
+level: medium

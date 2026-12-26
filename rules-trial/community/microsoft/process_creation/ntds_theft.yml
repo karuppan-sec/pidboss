@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: NTDS theft
+id: 2a03d94e-991b-44f7-a2b3-e12ce6fd6c57
+status: test
+description: Microsoft has observed compromises related to Bazacall resulting in theft of the Active Directory database using ntdsutil.exe.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Bazacall/NTDS%20theft.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.exfiltration
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \ntdsutil.exe
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])full(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])fu(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])temp(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])perflogs(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])programdata(?:$|[^0-9a-z])
+  filter:
+    CommandLine|contains: Backup
+  condition: selection and selection_2 and not filter
+level: medium

@@ -1,0 +1,76 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable Show Hidden Files
+id: 6f3ccfa2-91fe-11eb-8f9b-acde48001122
+status: test
+description: The following analytic detects modifications to the Windows registry that disable the display of hidden files. It leverages data from the Endpoint.Registry data model, specifically monitoring changes to registry paths associated with hidden file settings. This activity is significant because malware, such as worms and trojan spyware, often use hidden files to evade detection. If confirmed malicious, this behavior could allow an attacker to conceal malicious files on the system, making it harder for security tools and analysts to identify and remove the threat.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disable_show_hidden_files.yml
+- https://www.sophos.com/en-us/threat-center/threat-analyses/viruses-and-spyware/W32~Tiotua-P/detailed-analysis
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-03-31
+license: Apache-2.0
+tags:
+- attack.t1112
+- attack.t1685
+- attack.t1564.001
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details|exists: true
+  selection_2:
+    TargetObject|endswith: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden
+  selection_3:
+    TargetObject|contains: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden\\
+  selection_4:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  selection_5:
+  - TargetObject|endswith: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\HideFileExt
+  - TargetObject|contains: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\HideFileExt\\
+  selection_6:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_7:
+  - TargetObject|endswith: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\ShowSuperHidden
+  - TargetObject|contains: \SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced\ShowSuperHidden\\
+  selection_hide:
+    Details:
+    - '0x00000002'
+    - DWORD (0x00000002)
+    - QWORD (0x00000000-0x00000002)
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  filter_explorer:
+    Image:
+    - C:\Windows\explorer.exe
+    - C:\Windows\ImmersiveControlPanel\SystemSettings.exe
+  condition: selection and not filter_explorer and ((selection_hide and (selection_2 or selection_3)) or (selection_4 and selection_5) or (selection_6 and selection_7))
+level: medium
+changed:
+  why: Showing hidden files counted as hiding them, and Explorer writes these values whenever the user switches the view.
+  was: 48a8f13a370eeec1
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden
+    Details: DWORD (0x00000002)
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\HideFileExt
+    Details: DWORD (0x00000001)
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden
+    Image: C:\Users\anna\AppData\Local\Temp\x.exe
+    Details: DWORD (0x00000000)
+  ignore:
+  - Image: C:\Windows\explorer.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden
+    Details: DWORD (0x00000001)
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Hidden
+    Image: C:\Windows\ImmersiveControlPanel\SystemSettings.exe
+    Details: DWORD (0x00000002)

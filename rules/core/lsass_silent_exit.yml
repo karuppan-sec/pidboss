@@ -1,0 +1,15 @@
+id: lsass-silent-exit
+title: LSASS memory dumped through Silent Process Exit
+level: critical
+tags: [attack.credential-access, attack.t1003.001]
+logsource: {service: application, product: windows}
+detection:
+  selection:
+    EventID: [3000, 3001]
+    param1|endswith: '\lsass.exe'
+  condition: selection
+tests:
+  match:
+    - {EventID: 3001, param1: 'C:\Windows\System32\lsass.exe', param2: 'C:\x.exe'}
+  ignore:
+    - {EventID: 3001, param1: 'C:\Windows\System32\notepad.exe', param2: 'C:\x.exe'}

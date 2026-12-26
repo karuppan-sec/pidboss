@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows BitLocker Suspicious Command Usage
+id: d0e6ec70-6e40-41a2-8b93-8d9ff077a746
+status: test
+description: This analytic is developed to detect the usage of BitLocker commands used to disable or impact boot settings. The malware ShrinkLocker uses various commands change how BitLocker handles encryption, potentially bypassing TPM requirements, enabling BitLocker without TPM, and enforcing specific startup key and PIN configurations. Such modifications can weaken system security, making it easier for unauthorized access and data breaches. Detecting these changes is crucial for maintaining robust encryption and data protection.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_bitlocker_suspicious_command_usage.yml
+- https://attack.mitre.org/techniques/T1486/
+- https://www.nccgroup.com/us/research-blog/nameless-and-shameless-ransomware-encryption-via-bitlocker/
+- https://www.bitdefender.com/en-us/blog/businessinsights/shrinklocker-decryptor-from-friend-to-foe-and-back-again
+- https://www.bleepingcomputer.com/news/security/new-shrinklocker-ransomware-uses-bitlocker-to-encrypt-your-files/
+author: Steven Dick
+date: 2025-02-10
+license: Apache-2.0
+tags:
+- attack.t1486
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \manage-bde.exe
+    CommandLine|contains:
+    - ' -protectors -disable '
+    - ' -protectors -delete '
+    - ' -forcerecovery '
+    - ' -lock '
+  filter:
+    CommandLine|re|i: -protectors\s+-disable\s.*-(?:RebootCount|rc)\s+[1-9]
+  condition: selection and not filter
+level: high
+changed:
+  why: '''manage-bde -protectors -disable C: -RebootCount 1'' is the recommended pause before a BIOS update; BitLocker switches itself on again.'
+  was: 5e374f9dba70740c
+tests:
+  match:
+  - Image: C:\Windows\System32\manage-bde.exe
+    CommandLine: 'manage-bde -protectors -delete C: '
+  ignore:
+  - Image: C:\Windows\System32\manage-bde.exe
+    CommandLine: 'manage-bde -protectors -disable C: -RebootCount 1'

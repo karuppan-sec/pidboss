@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Bitlocker Encryption
+id: 476c9326-c53d-495c-8a54-c304a43cb446
+status: test
+description: Looks for potential instances of bitlocker modifying registry settings to allow encryption, where it's executed via a .bat file.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/Suspicious%20Bitlocker%20Encryption.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.ransomware
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \reg.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])EnableBDEWithNoTPM(?:$|[^0-9a-z])
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])C:\\Windows\\
+    - \.bat(?:$|[^0-9a-z])
+  selection_2:
+  - CommandLine|re|i: (?:^|[^0-9a-z])true(?:$|[^0-9a-z])
+  - CommandLine|contains: '1'
+  condition: selection and selection_2
+level: medium

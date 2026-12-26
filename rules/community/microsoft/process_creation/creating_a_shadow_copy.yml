@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Creating a Shadow Copy
+id: 262d9692-6d36-4b10-9fc5-159930cff604
+status: test
+description: This Threat Hunt package identifies suspicious activities related shadow copies being created from a variety of techniques.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/creating-a-shadow-copy.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.collection
+- attack.credential-access
+- attack.t1003.003
+- attack.t1005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: create\s+shadow\s+[-/](?:for|autoretry)|shadowcopy.{0,80}[^a-z]create(?:$|[^a-z])|(?:^|[^a-z])create[^a-z].{0,80}win32_shadowcopy
+  condition: selection
+level: medium
+changed:
+  why: 'Word ''create'' plus ''shadow'' anywhere, any program: prisma --create-only --shadow-database-url, git commit -m ''create shadow DOM'', games with shadow in the name. Checkpoint-Computer only makes a restore point.'
+  was: b9cf5c64d0fe6018
+tests:
+  match:
+  - CommandLine: 'vssadmin.exe Create Shadow /for=C:'
+  - CommandLine: powershell (gwmi -List Win32_ShadowCopy).Create('C:\','ClientAccessible')
+  - CommandLine: wmic shadowcopy call create Volume='C:\'
+  ignore:
+  - CommandLine: node node_modules\prisma\build\index.js migrate dev --create-only --shadow-database-url postgresql://localhost/shadow

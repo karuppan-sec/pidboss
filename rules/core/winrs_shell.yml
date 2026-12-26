@@ -1,0 +1,17 @@
+id: winrs-shell
+title: Command run through Windows Remote Shell
+# Medium: administrators use this too.
+level: medium
+tags: [attack.lateral-movement, attack.t1021.006, attack.execution, attack.t1059]
+logsource: {category: process_creation, product: windows}
+detection:
+  selection:
+    ParentImage|endswith: '\winrshost.exe'
+  filter_console:
+    Image|endswith: '\conhost.exe'
+  condition: selection and not filter_console
+tests:
+  match:
+    - {ParentImage: 'C:\Windows\System32\winrshost.exe', Image: 'C:\Windows\System32\cmd.exe'}
+  ignore:
+    - {ParentImage: 'C:\Windows\System32\winrshost.exe', Image: 'C:\Windows\System32\conhost.exe'}

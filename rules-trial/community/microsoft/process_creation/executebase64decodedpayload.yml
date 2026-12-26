@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: ExecuteBase64DecodedPayload
+id: 0c068643-049c-4c10-8771-ef3865627aa2
+status: test
+description: |-
+  Process executed from binary hidden in Base64 encoded file.  Encoding malicious software is a.
+  Technique to obfuscate files from detection.
+  The first and second ProcessCommandLine component is looking for Python decoding base64.
+  The third ProcesssCommandLine component is looking for the Bash/sh commandline base64 decoding tool.
+  The fourth one is looking for Ruby decoding base64.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/ExecuteBase64DecodedPayload.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - .decode('base64')
+    - .b64decode(
+    - base64 --decode
+    - .decode64(
+  condition: selection
+level: medium

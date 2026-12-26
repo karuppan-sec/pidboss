@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Alternate Data Stream Created Over Local Share
+id: e974a5c9-cbe9-4b4a-8fba-b55e7dbc8259
+status: test
+description: |-
+  The following analytic detects the creation of an NTFS alternate data stream (ADS) accessed over a local administrative share targeting the loopback address (127.0.0.1).
+  It leverages Windows Security Event Logs with EventCode 5145 to identify this activity.
+  Legitimate local processes access files directly rather than through a local SMB share.
+  This behavior is a hallmark of the ShieldBreak exploit, which abuses a symbolic link swap through a loopback share to redirect a privileged, Defender-driven write into an alternate data stream on a system-owned file, ultimately landing attacker content in C:\Windows\System32.
+  If confirmed malicious, this activity indicates an in-progress local privilege escalation attempt and should be investigated immediately.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_alternate_data_stream_created_over_local_share.yml
+- https://www.cyderes.com/howler-cell/rogueplanet-windows-zero-day
+- https://www.threatlocker.com/blog/nightmareeclipse-releases-new-poc-shieldbreak-exploits-same-weakness-as-rogueplanet
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-08-19
+license: Apache-2.0
+tags:
+- attack.t1564.004
+- attack.t1021.002
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5145
+    IpAddress:
+    - 127.0.0.1
+    - ::1
+    ObjectType: File
+    RelativeTargetName|re|i: (?i)\:\w+$
+  condition: selection
+level: medium

@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: evasive-powershell-executions
+id: 33e69a06-206e-4eda-930d-13d2f61f9185
+status: test
+description: Jupyter, otherwise known as SolarMarker, is a malware family and cluster of components known for its info-stealing and backdoor capabilities that mainly proliferates through search engine optimization manipulation and malicious advertising in order to successfully encourage users to download malicious templates and documents. This malware has been popular since 2020 and currently is still active as of 2021.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Jupyter-Solarmaker/evasive-powershell-executions.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i|all:
+    - -command(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])FromBase64String(?:$|[^0-9a-z])
+    - -bxor(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UTF8\.GetString(?:$|[^0-9a-z])
+    CommandLine|contains|all:
+    - ));remove-item $
+    - .length;$j++){$
+    - $i++;if($i -ge $
+  condition: selection
+level: medium

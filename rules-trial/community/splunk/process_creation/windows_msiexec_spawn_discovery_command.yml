@@ -1,0 +1,114 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows MSIExec Spawn Discovery Command
+id: e9d05aa2-32f0-411b-930c-5b8ca5c4fcee
+status: test
+description: |-
+  The following analytic detects MSIExec spawning multiple discovery commands.
+  This behavior is identified using data from Endpoint Detection and Response (EDR) agents, focusing on process creation events where MSIExec is the parent process.
+  If confirmed malicious, an attacker could use these discovery commands to gather system information, potentially leading to further exploitation or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_msiexec_spawn_discovery_command.yml
+- https://thedfirreport.com/2022/06/06/will-the-real-msiexec-please-stand-up-exploit-leads-to-data-exfiltration/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1218.007/T1218.007.md
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2022-06-17
+license: Apache-2.0
+tags:
+- attack.t1218.007
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \msiexec.exe
+  selection_2:
+    Image|endswith: \arp.exe
+  selection_3:
+    Image|endswith: \dsget.exe
+  selection_4:
+    Image|endswith: \hostname.exe
+  selection_5:
+    Image|endswith: \ipconfig.exe
+  selection_6:
+    Image|endswith: \nbtstat.exe
+  selection_7:
+    Image|endswith: \netdom.exe
+  selection_8:
+    Image|endswith: \nltest.exe
+  selection_9:
+    Image|endswith: \ntdsutil.exe
+  selection_10:
+    Image|endswith: \qprocess.exe
+  selection_11:
+    Image|endswith: \qwinsta.exe
+  selection_12:
+    Image|endswith: \systeminfo.exe
+  selection_13:
+    Image|endswith: \wmic.exe
+  selection_14:
+    Image|endswith:
+    - \bash.exe
+    - \cmd.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+    - \pwsh.exe
+  selection_15:
+    CommandLine|contains: 'arp '
+  selection_16:
+    CommandLine|contains: dsget
+  selection_17:
+    CommandLine|contains: hostname
+  selection_18:
+    CommandLine|contains: ipconfig
+  selection_19:
+    CommandLine|contains: nbtstat
+  selection_20:
+    CommandLine|contains: netdom
+  selection_21:
+    CommandLine|contains: nltest
+  selection_22:
+    CommandLine|contains: ntdsutil
+  selection_23:
+    CommandLine|contains: 'qprocess '
+  selection_24:
+    CommandLine|contains: qwinsta
+  selection_25:
+    CommandLine|contains: systeminfo
+  selection_26:
+    CommandLine|contains: 'wmic '
+  selection_27:
+    CommandLine|contains: view
+  selection_28:
+  - CommandLine|contains:
+    - 'net '
+    - 'net.exe '
+    - net1
+    - net1.exe
+  - Image|endswith:
+    - \net.exe
+    - \net1.exe
+  selection_29:
+    CommandLine|contains: query
+  selection_30:
+  - CommandLine|contains:
+    - 'reg '
+    - 'reg.exe '
+    - 'sc '
+    - 'sc.exe '
+  - Image|endswith:
+    - \reg.exe
+    - \sc.exe
+  filter:
+    CommandLine|contains: ' /SC '
+  selection_31:
+    CommandLine|endswith:
+    - ' process'
+    - ' session'
+    - ' user'
+  selection_32:
+  - CommandLine|contains:
+    - 'query '
+    - query.exe
+  - Image|endswith: \query.exe
+  condition: selection and (selection_2 or selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or selection_8 or selection_9 or selection_10 or selection_11 or selection_12 or selection_13 or (selection_14 and (selection_15 or selection_16 or selection_17 or selection_18 or selection_19 or selection_20 or selection_21 or selection_22 or selection_23 or selection_24 or selection_25 or selection_26 or (selection_27 and selection_28) or (selection_29 and selection_30 and not filter) or (selection_31 and selection_32))))
+level: medium

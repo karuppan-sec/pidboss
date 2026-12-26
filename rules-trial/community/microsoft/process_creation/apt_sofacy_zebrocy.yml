@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: apt sofacy zebrocy
+id: 92f02b0b-cd8e-4d49-957c-5ad0ee86da65
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/Neo23x0/sigma/blob/master/rules/apt/apt_sofacy_zebrocy.yml.
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/apt%20sofacy%20zebrocy.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|endswith: cmd.exe /c SYSTEMINFO & TASKLIST
+  condition: selection
+level: medium

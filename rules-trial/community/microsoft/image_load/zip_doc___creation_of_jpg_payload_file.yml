@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Zip-Doc - Creation of JPG Payload File
+id: b760519d-392b-4baf-a2d6-087dc302de1c
+status: test
+description: In the campaign where Bazarloader is delivered via emails containing pw protected zip attachments, regsvr32.exe is used to launch a malicious payload that is disguised as a JPG file.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Bazarloader/Zip-Doc%20-%20Creation%20of%20JPG%20Payload%20File.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith: \regsvr32.exe
+    CommandLine|re|i: \.jpg(?:$|[^0-9a-z])
+    ImageLoaded|endswith: .jpg
+  condition: selection
+level: medium

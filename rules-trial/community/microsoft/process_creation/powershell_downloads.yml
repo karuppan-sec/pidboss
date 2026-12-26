@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell downloads
+id: c34d1d0e-1cf4-45d0-b628-a2cfde329182
+status: test
+description: Finds PowerShell execution events that could involve a download.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/PowerShell%20downloads.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \powershell.exe
+    - \powershell_ise.exe
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Net\.WebClient(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DownloadFile(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Invoke-WebRequest(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Invoke-Shellcode(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])http(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])IEX(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Start-BitsTransfer(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mpcmdrun\.exe(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell Add Module to Global Assembly Cache
+id: 3fc16961-97e5-4a5b-a079-e4ab0d9763eb
+status: test
+description: The following analytic detects the addition of a DLL to the Windows Global Assembly Cache (GAC) using PowerShell. It leverages PowerShell Script Block Logging to identify commands containing "system.enterpriseservices.internal.publish". This activity is significant because adding a DLL to the GAC allows it to be shared across multiple applications, potentially enabling an adversary to execute malicious code system-wide. If confirmed malicious, this could lead to widespread code execution, privilege escalation, and persistent access across the operating system, posing a severe security risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_add_module_to_global_assembly_cache.yml
+- https://www.microsoft.com/en-us/security/blog/2022/12/12/iis-modules-the-evolution-of-web-shells-and-how-to-detect-them/
+- https://www.microsoft.com/en-us/security/blog/2022/07/26/malicious-iis-extensions-quietly-open-persistent-backdoors-into-servers/
+author: Michael Haag, Splunk
+date: 2023-01-18
+license: Apache-2.0
+tags:
+- attack.t1505.004
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: system.enterpriseservices.internal.publish
+  condition: selection
+level: high

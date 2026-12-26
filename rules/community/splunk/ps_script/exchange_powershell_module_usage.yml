@@ -1,0 +1,46 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Exchange PowerShell Module Usage
+id: 2d10095e-05ae-11ec-8fdf-acde48001122
+status: test
+description: The following analytic detects the usage of specific Exchange PowerShell modules, such as New-MailboxExportRequest, New-ManagementRoleAssignment, New-MailboxSearch, and Get-Recipient. It leverages PowerShell Script Block Logging (EventCode 4104) to identify these commands. This activity is significant because these modules can be exploited by adversaries who have gained access via ProxyShell or ProxyNotShell vulnerabilities. If confirmed malicious, attackers could export mailbox contents, assign management roles, conduct mailbox searches, or view recipient objects, potentially leading to data exfiltration, privilege escalation, or unauthorized access to sensitive information.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/exchange_powershell_module_usage.yml
+- https://docs.microsoft.com/en-us/powershell/module/exchange/new-mailboxexportrequest?view=exchange-ps
+- https://docs.microsoft.com/en-us/powershell/module/exchange/new-managementroleassignment?view=exchange-ps
+- https://blog.orange.tw/2021/08/proxyshell-a-new-attack-surface-on-ms-exchange-part-3.html
+- https://www.zerodayinitiative.com/blog/2021/8/17/from-pwn2own-2021-a-new-attack-surface-on-microsoft-exchange-proxyshell
+- https://thedfirreport.com/2021/11/15/exchange-exploit-leads-to-domain-wide-ransomware/
+- https://www.cisa.gov/uscert/ncas/alerts/aa22-264a
+- https://learn.microsoft.com/en-us/powershell/module/exchange/new-mailboxsearch?view=exchange-ps
+- https://learn.microsoft.com/en-us/powershell/module/exchange/get-recipient?view=exchange-ps
+- https://thedfirreport.com/2022/03/21/apt35-automates-initial-access-using-proxyshell/
+author: Michael Haag, Splunk
+date: 2021-08-25
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+  - ScriptBlockText|contains:
+    - New-MailboxExportRequest
+    - New-ManagementRoleAssignment
+    - New-MailboxSearch
+    - Search-Mailbox
+  filter_generated:
+    ScriptBlockText|contains:
+    - Get-PSImplicitRemotingSession
+    - __psImplicitRemoting
+  condition: selection and not filter_generated
+level: high
+changed:
+  why: Get-Recipient is an everyday command, and connecting to Exchange makes PowerShell name all of them without anybody using them.
+  was: 0472d47ee68b2bc0
+tests:
+  match:
+  - ScriptBlockText: New-MailboxExportRequest -Mailbox ceo -FilePath \\srv\c$\x.pst
+  - ScriptBlockText: New-ManagementRoleAssignment -Role 'Mailbox Import Export' -User bob
+  ignore:
+  - ScriptBlockText: Get-Recipient -ResultSize Unlimited | Select-Object DisplayName,PrimarySmtpAddress

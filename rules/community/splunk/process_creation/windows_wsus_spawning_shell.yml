@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows WSUS Spawning Shell
+id: 76ea28ac-6f10-43fd-b5fe-340022ad0fd3
+status: test
+description: The following analytic identifies instances where a shell (PowerShell.exe or Cmd.exe) is spawned from wsusservice.exe, the Windows Server Update Services process. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process creation events where the parent process is wsusservice.exe. This activity is significant as it may indicate exploitation of CVE-2025-59287, a critical deserialization vulnerability in WSUS that allows unauthenticated remote code execution. If confirmed malicious, this behavior could allow attackers to execute arbitrary commands on WSUS servers, potentially leading to system compromise, data exfiltration, domain enumeration, or further lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wsus_spawning_shell.yml
+- https://www.huntress.com/blog/exploitation-of-windows-server-update-services-remote-code-execution-vulnerability
+- https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-59287
+- https://hawktrace.com/blog/CVE-2025-59287-UNAUTH
+author: Michael Haag, Splunk
+date: 2021-03-04
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1505.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \wsusservice.exe
+  selection_2:
+  - Image|endswith:
+    - \cmd.exe
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - Cmd.Exe
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  condition: selection and selection_2
+level: high

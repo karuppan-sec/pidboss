@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Mimikatz Crypto Export File Extensions
+id: 3a9a6806-16a8-4cda-8d73-b49d10a05b16
+status: test
+description: The following analytic detects the creation of files with extensions commonly associated with the Mimikatz Crypto module. It leverages the Endpoint.Filesystem data model to identify specific file names indicative of certificate export activities. This behavior is significant as it may indicate the use of Mimikatz to export cryptographic keys, which is a common tactic for credential theft. If confirmed malicious, this activity could allow an attacker to exfiltrate sensitive cryptographic material, potentially leading to unauthorized access and further compromise of the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_mimikatz_crypto_export_file_extensions.yml
+- https://github.com/gentilkiwi/mimikatz/blob/master/mimikatz/modules/kuhl_m_crypto.c#L628-L645
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1552.004/T1552.004.yaml#L377
+author: Michael Haag, Splunk
+date: 2023-02-09
+license: Apache-2.0
+tags:
+- attack.t1649
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith:
+    - .keyx.rsa.pvk
+    - sign.rsa.pvk
+    - sign.dsa.pvk
+    - dsa.ec.p8k
+    - dh.ec.p8k
+  selection_store:
+    TargetFilename|re|i: \\(?:CERT_SYSTEM_STORE_)?(?:CURRENT_USER|LOCAL_MACHINE|CURRENT_SERVICE|SERVICES|USERS)[^\\]*_\d+_[^\\]*\.(?:der|pfx)$
+  selection_backup:
+    TargetFilename|re|i: \\ntds_(?:capi|legacy|unknown)_\d+_[^\\]*\.(?:der|pfx|key|pvk)$
+  condition: selection or selection_store or selection_backup
+level: medium
+changed:
+  why: Every .pfx and .der certificate counted. They now need the names that Mimikatz gives its exports.
+  was: 38e3c9037cc37a3e
+tests:
+  match:
+  - TargetFilename: C:\Users\anna\AppData\Local\Temp\ntds_capi_0_bf9171b9-98bd-4f7a-84cd-d99ec7d98914.der
+  - TargetFilename: C:\t\CURRENT_USER_My_0_Administrator.pfx
+  - TargetFilename: C:\t\CERT_SYSTEM_STORE_LOCAL_MACHINE_My_2_srv1.corp.local.der
+  ignore:
+  - TargetFilename: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\share\cmake-4.3\Templates\Windows\Windows_TemporaryKey.pfx

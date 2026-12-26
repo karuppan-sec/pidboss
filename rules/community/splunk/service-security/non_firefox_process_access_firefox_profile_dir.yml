@@ -1,0 +1,52 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Non Firefox Process Access Firefox Profile Dir
+id: e6fc13b0-1609-11ec-b533-acde48001122
+status: test
+description: The following analytic detects non-Firefox processes accessing the Firefox profile directory, which contains sensitive user data such as login credentials, browsing history, and cookies. It leverages Windows Security Event logs, specifically event code 4663, to monitor access attempts. This activity is significant because it may indicate attempts by malware, such as RATs or trojans, to harvest user information. If confirmed malicious, this behavior could lead to data exfiltration, unauthorized access to user accounts, and further compromise of the affected system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/non_firefox_process_access_firefox_profile_dir.yml
+author: Teoderick Contreras, Splunk
+date: 2021-09-15
+license: Apache-2.0
+tags:
+- attack.t1555.003
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectName|contains: \AppData\Roaming\Mozilla\Firefox\Profiles
+  filter:
+  - ProcessName|endswith:
+    - \firefox.exe
+    - \explorer.exe
+  - ProcessName|contains: sql
+  filter_windows:
+    ProcessName|startswith:
+    - C:\ProgramData\Microsoft\Windows Defender\Platform\
+    - C:\Windows\System32\Search
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  selection_script:
+    ProcessName|endswith:
+    - \pwsh.exe
+    - \python.exe
+    - \pythonw.exe
+  condition: selection and not filter and (selection_script or not filter_windows)
+level: medium
+changed:
+  why: Virus scanners, the search index and backup programs read this folder too.
+  was: f10cff09be8e4327
+tests:
+  match:
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Roaming\Mozilla\Firefox\Profiles\ab12.default-release\logins.json
+    ProcessName: C:\Users\anna\AppData\Local\Temp\steal.exe
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Roaming\Mozilla\Firefox\Profiles\a.default\key4.db
+    ProcessName: C:\Program Files\Python312\python.exe
+  ignore:
+  - EventID: 4663
+    ObjectName: C:\Users\anna\AppData\Roaming\Mozilla\Firefox\Profiles\ab12.default-release\cookies.sqlite
+    ProcessName: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26110.5-0\MsMpEng.exe

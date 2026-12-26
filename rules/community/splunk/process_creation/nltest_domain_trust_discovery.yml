@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: NLTest Domain Trust Discovery
+id: c3e05466-5f22-11eb-ae93-0242ac130002
+status: test
+description: The following analytic identifies the execution of `nltest.exe` with command-line arguments `/domain_trusts` or `/all_trusts` to query Domain Trust information. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs and command-line arguments. This activity is significant as it indicates potential reconnaissance efforts by adversaries to understand domain trust relationships, which can inform their lateral movement strategies. If confirmed malicious, this activity could enable attackers to map out trusted domains, facilitating further compromise and pivoting within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/nltest_domain_trust_discovery.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1482/T1482.md
+- https://malware.news/t/lets-learn-trickbot-implements-network-collector-module-leveraging-cmd-wmi-ldap/19104
+- https://attack.mitre.org/techniques/T1482/
+- https://owasp.org/www-pdf-archive/Red_Team_Operating_in_a_Modern_Environment.pdf
+- https://ss64.com/nt/nltest.html
+- https://redcanary.com/threat-detection-report/techniques/domain-trust-discovery/
+- https://thedfirreport.com/2020/10/08/ryuks-return/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1482/T1482.yaml#L16
+author: Michael Haag, Splunk
+date: 2021-01-25
+license: Apache-2.0
+tags:
+- attack.t1482
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - /domain_trusts
+    - /all_trusts
+  selection_2:
+  - Image|endswith: \nltest.exe
+  - OriginalFileName: nltestrk.exe
+  condition: selection and selection_2
+level: high

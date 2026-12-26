@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows COM Hijacking InprocServer32 Modification
+id: b7bd83c0-92b5-4fc7-b286-23eccfa2c561
+status: test
+description: The following analytic detects the modification of the InProcServer32 registry key by reg.exe, indicative of potential COM hijacking. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process and command-line execution logs. COM hijacking is significant as it allows adversaries to insert malicious code that executes in place of legitimate software, providing a means for persistence. If confirmed malicious, this activity could enable attackers to execute arbitrary code, disrupt legitimate system components, and maintain long-term access to the compromised environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_com_hijacking_inprocserver32_modification.yml
+- https://attack.mitre.org/techniques/T1546/015/
+- https://blog.cluster25.duskrise.com/2022/09/23/in-the-footsteps-of-the-fancy-bear-powerpoint-graphite/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1546.015/T1546.015.md
+author: Michael Haag, Splunk
+date: 2022-09-26
+license: Apache-2.0
+tags:
+- attack.t1546.015
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: inprocserver32
+    CommandLine|re|i: \s(?:add|copy)\s
+  selection_2:
+  - Image|endswith: \reg.exe
+  - OriginalFileName: reg.exe
+  filter:
+    CommandLine|contains: '{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'
+  selection_3:
+    CommandLine|re|i: \s[-/]d\s+["']?[^\s"'/]
+  condition: selection and selection_2 and not (filter and not selection_3)
+level: high
+changed:
+  why: Reading the key counted, and so did the well-known command that brings back the old right-click menu of Windows 11.
+  was: aa46c72fa7dd8d3b
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg add HKCU\Software\Classes\CLSID\{b5f8350b-0548-48b1-a6ee-88bd00b4a5e7}\InprocServer32 /ve /t REG_SZ /d C:\Users\Public\a.dll /f
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg add HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32 /ve /d "C:\Users\Public\a.dll" /f
+  ignore:
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /f /ve

@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: NetSupport Manager Execution from Abnormal Folder - Potential Malicious Use of RMM Tool
+id: 3f329a8c-0102-4a61-8cf3-63948aab5ef4
+status: test
+description: NetSupport is a legitimate remote control tool, and the base of the NetSupport RAT, abused to access victim machines and deploy malware. This hunt excludes common install paths, surfacing execution from directories such as Temp or System32.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/netsupport-manager-execution-from-abnormal-folder-potential-malicious-use-of-rmm-tool.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.t1219
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: client32.exe
+  filter:
+  - Image|re|i:
+    - (?:^|[^0-9a-z])Program Files \(x86\)\\NetSupport(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Program Files\\NetSupport(?:$|[^0-9a-z])
+  - Image|contains:
+    - \ProgramData\NetSupport\\
+    - \AppData\Local\NetSupport\\
+  condition: selection and not filter
+level: medium

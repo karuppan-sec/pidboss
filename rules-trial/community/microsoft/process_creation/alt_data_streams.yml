@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: alt-data-streams
+id: 7d8692e0-e643-43cb-ac77-6efc5a6b7f4d
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Ransomware continues to hit healthcare, critical services. There is also a related blog.
+  In April of 2020, security researchers observed multiple ransomware campaigns using the same set of techniques.
+  The following query detects suspicious use of Alternate Data Streams (ADS), which may indicate an attempt to mask malicious activity. These campaigns have been known to deploy ransomware in-memory and exploit ADS.
+  The See also section below lists more queries related to techniques shared by these campaigns.
+  References:
+  https://www.microsoft.com/security/blog/2020/04/28/ransomware-groups-continue-to-target-healthcare-critical-services-heres-how-to-reduce-risk/
+  https://docs.microsoft.com/sysinternals/downloads/streams
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Defense%20evasion/alt-data-streams.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|startswith: -q -s
+    CommandLine|re|i: (?:^|[^0-9a-z])-p
+  filter:
+    Image|re|i:
+    - (?:^|[^0-9a-z])visual studio(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ide(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

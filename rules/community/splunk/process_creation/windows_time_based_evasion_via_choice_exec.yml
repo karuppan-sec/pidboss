@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Time Based Evasion via Choice Exec
+id: d5f54b38-10bf-4b3a-b6fc-85949862ed50
+status: test
+description: The following analytic detects the use of choice.exe in batch files as a delay tactic, a technique observed in SnakeKeylogger malware. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it indicates potential time-based evasion techniques used by malware to avoid detection. If confirmed malicious, this behavior could allow attackers to execute code stealthily, delete malicious files, and persist on compromised hosts, making it crucial for SOC analysts to investigate promptly.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_time_based_evasion_via_choice_exec.yml
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/choice
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.404keylogger
+author: Teoderick Contreras, Splunk
+date: 2021-08-24
+license: Apache-2.0
+tags:
+- attack.t1497.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \choice.exe
+    CommandLine|contains|all:
+    - /T
+    - /N
+  selection_2:
+  - ParentCommandLine|re|i: (?:^|[\s"'&|(@])(?:del|erase|rd|rmdir|move|start)\s
+  - CommandLine|re|i: '[-/]c\s*:?\s*["'']?y["'']?(?:\s|$)'
+  condition: selection and selection_2
+level: medium
+changed:
+  why: A batch menu with a time limit looks the same. It now needs a single choice, or a command that deletes, moves or starts something.
+  was: 750cbfda136816c1
+tests:
+  match:
+  - Image: C:\Windows\System32\choice.exe
+    CommandLine: choice  /C Y /N /D Y /T 3
+    ParentCommandLine: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\System32\choice.exe
+    CommandLine: choice  /C Y /N /D Y /T 3
+    ParentCommandLine: '"C:\Windows\System32\cmd.exe" /C choice /C Y /N /D Y /T 3 & Del "C:\Users\Public\a.exe"'
+  - Image: C:\Windows\System32\choice.exe
+    CommandLine: choice /T 5 /D Y /N /C Y
+  ignore:
+  - Image: C:\Windows\System32\choice.exe
+    CommandLine: choice /C 123 /N /T 10 /D 1

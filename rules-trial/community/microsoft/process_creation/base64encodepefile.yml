@@ -1,0 +1,19 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Base64encodePEFile
+id: 1174ae5b-8ce9-4321-a4e2-99e5f016beed
+status: test
+description: |-
+  Finding base64 encoded PE files header seen in the command line parameters.
+  Tags: #fileLess  #powershell.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/Base64encodePEFile.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: TVqQAAMAAAAEAAA
+  condition: selection
+level: medium

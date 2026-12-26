@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SQL Server Startup Procedure
+id: 7bec7c5c-2262-4adb-ba56-c8028512bc58
+status: test
+description: This detection identifies when a startup procedure is registered or executed in SQL Server. Startup procedures automatically execute when SQL Server starts, making them an attractive persistence mechanism for attackers. The detection monitors for suspicious stored procedure names and patterns that may indicate malicious activity, such as attempts to execute operating system commands or gain elevated privileges.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_sql_server_startup_procedure.yml
+- https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-procoption-transact-sql
+- https://www.netspi.com/blog/technical-blog/network-penetration-testing/sql-server-persistence-part-1-startup-stored-procedures/
+- https://attack.mitre.org/techniques/T1505/001/
+author: Michael Haag, Splunk
+date: 2025-02-13
+license: Apache-2.0
+tags:
+- attack.t1505.001
+logsource:
+  product: windows
+  service: application
+detection:
+  selection:
+    EventID: 17135
+  condition: selection
+level: medium

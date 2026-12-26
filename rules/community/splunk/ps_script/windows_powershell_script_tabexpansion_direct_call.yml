@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell Script TabExpansion Direct Call
+id: d36a09b3-35ac-4d6f-964a-39fd337abc2f
+status: test
+description: |-
+  Detects specific indicators associated with the execution of the TabExpansion internal function in PowerShell.
+  Calling this function directly is not normal and can be indicative of malicious activity such as TabShell.
+  Due to the way PowerShell internals work it can be used in conjunction with directory transversal to load any PowerShell functions even in a sandboxed session.
+  False positives could include legitimate usage of the TabExpansion function but calling it directly is very rare.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_script_tabexpansion_direct_call.yml
+- https://blog.viettelcybersecurity.com/tabshell-owassrf/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1129
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains|all:
+    - $lastWord
+    - $_val=' + $_expression
+    - function Write-Members
+  condition: selection
+level: medium

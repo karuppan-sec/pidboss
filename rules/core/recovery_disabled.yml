@@ -1,0 +1,30 @@
+id: recovery-disabled
+title: Backups or system recovery deleted
+level: high
+tags: [attack.impact, attack.t1490]
+logsource: {category: process_creation, product: windows}
+detection:
+  vssadmin:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains|all: ['delete', 'shadows']
+  vssadmin_resize:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains|all: ['resize', 'shadowstorage', 'maxsize']
+  wmic:
+    Image|endswith: '\wmic.exe'
+    CommandLine|contains|all: ['shadowcopy', 'delete']
+  wbadmin:
+    Image|endswith: '\wbadmin.exe'
+    CommandLine|contains: 'delete'
+  bcdedit:
+    Image|endswith: '\bcdedit.exe'
+    CommandLine|re|i: '(recoveryenabled\s+(no|off)|ignoreallfailures)'
+  condition: 1 of them
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\vssadmin.exe', CommandLine: 'vssadmin delete shadows /all /quiet'}
+    - {Image: 'C:\Windows\System32\bcdedit.exe', CommandLine: 'bcdedit /set {default} recoveryenabled No'}
+    - {Image: 'C:\Windows\System32\wbem\WMIC.exe', CommandLine: 'wmic shadowcopy delete'}
+  ignore:
+    - {Image: 'C:\Windows\System32\vssadmin.exe', CommandLine: 'vssadmin list shadows'}
+    - {Image: 'C:\Windows\System32\bcdedit.exe', CommandLine: 'bcdedit /enum'}

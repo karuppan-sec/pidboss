@@ -1,0 +1,40 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect SharpHound File Modifications
+id: 42b4b438-beed-11eb-ba1d-acde48001122
+status: test
+description: The following analytic detects the creation of files typically associated with SharpHound, a reconnaissance tool used for gathering domain and trust data. It leverages file modification events from the Endpoint.Filesystem data model, focusing on default file naming patterns like `*_BloodHound.zip` and various JSON files. This activity is significant as it indicates potential domain enumeration, which is a precursor to more targeted attacks. If confirmed malicious, an attacker could gain detailed insights into the domain structure, facilitating lateral movement and privilege escalation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/detect_sharphound_file_modifications.yml
+- https://attack.mitre.org/software/S0521/
+- https://thedfirreport.com/?s=bloodhound
+- https://github.com/BloodHoundAD/BloodHound/tree/master/Collectors
+- https://github.com/BloodHoundAD/SharpHound3
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1059.001/T1059.001.md#atomic-test-2---run-bloodhound-from-local-disk
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1059.001/T1059.001.yaml#L36
+author: Michael Haag, Splunk
+date: 2021-06-03
+license: Apache-2.0
+tags:
+- attack.t1069.001
+- attack.t1069.002
+- attack.t1087.001
+- attack.t1087.002
+- attack.t1482
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: (?:bloodhound\.zip|\\[^\\]*\d{14}_(?:[^\\]*_)?(?:computers|gpos|domains|users|groups|ous|containers)\.json)$
+  condition: selection
+level: high
+changed:
+  why: '''_users.json'', ''_groups.json'', ''_domains.json'' match test data and exports of any program. SharpHound and its relatives put a 14-digit time in front.'
+  was: 190e8ac460a09837
+tests:
+  match:
+  - TargetFilename: C:\Users\anna\20261225120000_users.json
+  - TargetFilename: C:\Users\anna\x_20261225120000_BloodHound.zip
+  - TargetFilename: C:\t\20261225120000_corp-local_computers.json
+  ignore:
+  - TargetFilename: D:\src\shop\tests\fixtures\mock_users.json

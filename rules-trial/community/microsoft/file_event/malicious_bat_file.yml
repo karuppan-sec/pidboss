@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Malicious bat file
+id: c903138d-b948-4975-a660-57495b3f8754
+status: test
+description: ZLoader was delivered in a campaign in late summer 2021. This campaign was tweeted by @MsftSecIntel on twitter.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/ZLoader/Malicious%20bat%20file.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: .bat
+    TargetFilename|re|i: (?:^|[^0-9a-z])Program Files \(x86\)\\Sun Technology Network\\Oracle Java SE(?:$|[^0-9a-z])
+  condition: selection
+level: medium

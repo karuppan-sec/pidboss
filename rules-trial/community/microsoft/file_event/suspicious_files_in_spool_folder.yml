@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious files in spool folder
+id: 664afd0d-c979-4970-affe-fc17f01276fb
+status: test
+description: Monitor for creation of suspicious files in the /spools/driver/ folder. This is a broad-based search that will surface any creation or modification of files in the folder targeted by this exploit. False Positives for legitimate driver activity (when that activity should be present) in this folder are possible
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/Print%20Spooler%20RCE/Suspicious%20files%20in%20spool%20folder.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.exploit
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: (?:^|[^0-9a-z])System32\\spool\\drivers(?:$|[^0-9a-z])
+  condition: selection
+level: medium

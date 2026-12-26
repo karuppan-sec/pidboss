@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: HTA Startup Persistence
+id: 10d275ce-bb52-41b7-b67e-05b974ed1179
+status: test
+description: Use this query to locate persistence in Startup with HTA files.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/HTA%20Startup%20Persistence.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.ransomware
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains: \AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\\
+    TargetFilename|endswith: .hta
+  condition: selection
+level: medium

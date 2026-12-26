@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerView SPN Discovery
+id: a7093c28-796c-4ebb-9997-e2c18b870837
+status: test
+description: The following analytic detects the execution of the `Get-DomainUser` or `Get-NetUser` PowerShell cmdlets with the `-SPN` parameter, indicating the use of PowerView for SPN discovery. It leverages PowerShell Script Block Logging (EventCode=4104) to identify these specific commands. This activity is significant as it suggests an attempt to enumerate domain accounts associated with Service Principal Names (SPNs), a common precursor to Kerberoasting attacks. If confirmed malicious, this could allow an attacker to identify and target accounts for credential theft, potentially leading to unauthorized access and privilege escalation within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powerview_spn_discovery.yml
+- https://book.hacktricks.xyz/windows-hardening/active-directory-methodology/kerberoast
+- https://github.com/PowerShellMafia/PowerSploit/blob/master/Recon/PowerView.ps1
+- https://www.ired.team/offensive-security-experiments/active-directory-kerberos-abuse/t1208-kerberoasting
+- https://attack.mitre.org/techniques/T1558/003
+author: Gowthamaraj Rajendran, Splunk
+date: 2022-06-22
+license: Apache-2.0
+tags:
+- attack.t1558.003
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - Get-NetUser
+    - Get-DomainUser
+  selection_2:
+    ScriptBlockText|contains: -SPN
+  condition: selection and selection_2
+level: high

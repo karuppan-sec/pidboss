@@ -1,0 +1,40 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry UpdateServiceUrlAlternate
+id: ca4e94fb-7969-4d63-8630-3625809a1f70
+status: test
+description: The following analytic detects a suspicious modification to the Windows Update configuration registry key, specifically targeting the UpdateServiceUrlAlternate setting. It leverages data from the Endpoint.Registry datamodel to identify changes to this registry path. This activity is significant because adversaries, including malware like RedLine Stealer, exploit this technique to bypass detection and deploy additional payloads. If confirmed malicious, this modification could allow attackers to redirect update services, potentially leading to the execution of malicious code, further system compromise, and persistent evasion of security defenses.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_updateserviceurlalternate.yml
+- https://learn.microsoft.com/de-de/security-updates/windowsupdateservices/18127499
+author: Teoderick Contreras, Splunk
+date: 2023-04-26
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+  - TargetObject|endswith: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\UpdateServiceUrlAlternate
+  - TargetObject|contains: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\UpdateServiceUrlAlternate\\
+  filter_policy:
+    Image:
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\mmc.exe
+  filter_empty:
+    Details: (Empty)
+  condition: selection and not filter_policy and not filter_empty
+level: medium
+changed:
+  why: Any write or deletion counts, also the empty value the policy writes when an update server is set (svchost.exe).
+  was: c8da87b712713ea3
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\UpdateServiceUrlAlternate
+    Details: http://203.0.113.5
+  ignore:
+  - Image: C:\Windows\System32\svchost.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\UpdateServiceUrlAlternate
+    Details: (Empty)

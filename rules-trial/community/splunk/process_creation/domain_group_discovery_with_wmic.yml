@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Domain Group Discovery With Wmic
+id: a87736a6-95cd-4728-8689-3c64d5026b3e
+status: test
+description: The following analytic identifies the execution of `wmic.exe` with command-line arguments used to query for domain groups. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it indicates potential reconnaissance efforts by adversaries to gain situational awareness and map out Active Directory structures. If confirmed malicious, this behavior could allow attackers to identify and target specific domain groups, potentially leading to privilege escalation or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/domain_group_discovery_with_wmic.yml
+- https://attack.mitre.org/techniques/T1069/002/
+author: Mauricio Velazco, Splunk
+date: 2021-08-26
+license: Apache-2.0
+tags:
+- attack.t1069.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - /NAMESPACE:\\\root\directory\ldap
+    - ds_group
+    - GET ds_samaccountname
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: low

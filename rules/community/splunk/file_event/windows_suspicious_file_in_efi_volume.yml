@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious File in EFI Volume
+id: 4000d728-faaf-44d4-969b-12216f2879e1
+status: test
+description: |-
+  Detects data files in the EFI volume.
+  This is sometimes indicative of an actor attempting to bypass secure boot through vulnerabilities such as CVE-2024-7344.
+  These use vulnerable boot loaders to run malicious system firmware code.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_file_in_efi_volume.yml
+- https://www.welivesecurity.com/en/eset-research/under-cloak-uefi-secure-boot-introducing-cve-2024-7344/
+- https://www.bleepingcomputer.com/news/security/new-hybridpetya-ransomware-can-bypass-uefi-secure-boot/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1542.001
+- attack.t1490
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains: \EFI\Boot\\
+    TargetFilename|endswith: .dat
+  condition: selection
+level: high

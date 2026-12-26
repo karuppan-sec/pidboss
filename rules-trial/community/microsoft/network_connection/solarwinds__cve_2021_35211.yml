@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: SolarWinds -CVE-2021-35211
+id: ff01fb94-9b27-48b9-a304-2e86108b5ca4
+status: test
+description: //Check for network connections with SolarWInds IP's based on DeviceNetworkEvents## Query
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/SolarWinds%20-CVE-2021-35211.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationPort: '443'
+    Protocol: Tcp
+    DestinationIp:
+    - 98.176.196.89
+    - 68.235.178.32
+    - 208.113.35.58
+    - 144.34.179.162
+    - 97.77.97.58
+  condition: selection
+level: medium

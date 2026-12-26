@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Account Discovery for None Disable User Account
+id: eddbf5ba-b89e-47ca-995e-2d259804e55e
+status: test
+description: The following analytic detects the execution of the PowerView PowerShell cmdlet Get-NetUser with the UACFilter parameter set to NOT_ACCOUNTDISABLE, indicating an attempt to enumerate Active Directory user accounts that are not disabled. This detection leverages PowerShell Script Block Logging (EventCode 4104) to identify the specific script block text. Monitoring this activity is significant as it may indicate reconnaissance efforts by an attacker to identify active user accounts for further exploitation. If confirmed malicious, this activity could lead to unauthorized access, privilege escalation, or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_account_discovery_for_none_disable_user_account.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-347a
+- https://powersploit.readthedocs.io/en/stable/Recon/README/
+- https://book.hacktricks.xyz/windows-hardening/basic-powershell-for-pentesters/powerview
+- https://atomicredteam.io/discovery/T1087.001/
+author: Teoderick Contreras, Splunk
+date: 2024-01-10
+license: Apache-2.0
+tags:
+- attack.t1087.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains|all:
+    - Get-NetUser
+    - NOT_ACCOUNTDISABLE
+    - -UACFilter
+  condition: selection
+level: low

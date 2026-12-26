@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Reg exe Manipulating Windows Services Registry Keys
+id: 8470d755-0c13-45b3-bd63-387a373c10cf
+status: test
+description: The following analytic detects the use of reg.exe to modify registry keys associated with Windows services and their configurations. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, parent processes, and command-line executions. This activity is significant because unauthorized changes to service registry keys can indicate an attempt to establish persistence or escalate privileges. If confirmed malicious, this could allow an attacker to control service behavior, potentially leading to unauthorized code execution or system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/reg_exe_manipulating_windows_services_registry_keys.yml
+author: Rico Valdez, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1574.011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \reg.exe
+    CommandLine|re|i: \sadd\s+["']?(?:\\\\[^\\\s]+\\)?(?:HKLM|HKEY_LOCAL_MACHINE)\\SYSTEM\\(?:CurrentControlSet|ControlSet\d+)\\Services(?:\\|["'\s])
+  condition: selection
+level: high
+changed:
+  why: '''add'' is found in IPAddress and other words, ''Services'' in any key name. A mere reg query fires, also ''reg add HKCU\Software\MyServices''.'
+  was: 6209e795c57a6824
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\evil" /v ImagePath /d x
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg  add HKEY_LOCAL_MACHINE\System\ControlSet001\Services\WinDefend /v Start /t REG_DWORD /d 4 /f
+  ignore:
+  - Image: C:\Windows\System32\reg.exe
+    CommandLine: reg query HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces /s /v IPAddress

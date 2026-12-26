@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell History Modification or Deletion
+id: ccdd03de-8fbf-436b-99ba-00dfee83d42f
+status: test
+description: Adversaries may attempt to clear the command history of compromised hosts to conceal the actions that they have performed during an attack. This content will detect if PowerShell's history was cleared, disabled, or modified.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/powershell-history-modification-or-deletion.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1070
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Clear-History(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])del \(Get-PSReadlineOption\)\.HistorySavePath\*
+    - (?:^|[^0-9a-z])rm \(Get-PSReadlineOption\)\.HistorySavePath(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Remove-Item \(Get-PSReadlineOption\)\.HistorySavePath(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Set-PSReadlineOption -HistorySaveStyle SaveNothing(?:$|[^0-9a-z])
+  condition: selection
+level: medium

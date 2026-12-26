@@ -1,0 +1,60 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Anomalous .NET runtime loading for fileless payload
+id: 2df3fa1f-d573-4e0a-82f2-da62d3f2973f
+status: test
+description: Identifies native processes or binaries in writable paths loading .NET runtimes. This suggests in-memory code injection and ETW patching used by malware to execute code while evading detection by security tools.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Defense%20evasion/AnomalousNETRuntimeFilelessInjection.yaml
+author: Younes Al Taleb
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.execution
+- attack.t1562.001
+- attack.t1055
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith:
+    - \clr.dll
+    - \mscoree.dll
+    - \mscorwks.dll
+    - \coreclr.dll
+  selection_2:
+    Image|endswith: \rundll32.exe
+  selection_3:
+    Image|endswith: \regsvr32.exe
+  selection_4:
+    Image|endswith: \mshta.exe
+  selection_5:
+    Image|endswith: \dllhost.exe
+  selection_6:
+    Image|endswith: \svchost.exe
+  selection_7:
+    Image|endswith: \spoolsv.exe
+  selection_8:
+    Image|endswith: \werfault.exe
+  selection_9:
+    Image|endswith: \explorer.exe
+  selection_10:
+    Image|endswith: \wscript.exe
+  selection_11:
+    Image|endswith: \cscript.exe
+  selection_12:
+    Image|endswith: \wmic.exe
+  selection_13:
+    Image|endswith: \msiexec.exe
+  selection_14:
+    Image|endswith: \odbcconf.exe
+  selection_15:
+    Image|endswith: \control.exe
+  selection_16:
+    Image|endswith: \cmstp.exe
+  selection_17:
+    Image|endswith: \certutil.exe
+  filter:
+    Image|re|i: ^[a-zA-Z]:\\(?:Program Files|Program Files \(x86\)|Windows)(?:\\|$)
+  condition: selection and (selection_2 or selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or selection_8 or selection_9 or selection_10 or selection_11 or selection_12 or selection_13 or selection_14 or selection_15 or selection_16 or selection_17 or not filter)
+level: medium

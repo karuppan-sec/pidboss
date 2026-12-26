@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Registry Keys
+id: fab0fc37-d74a-43b6-9f13-d517b9cbcb14
+status: test
+description: |-
+  ZLoader was delivered in a campaign in late summer 2021 using malvertising to download malicious .msi files onto affected machines. This campaign was originally tweeted by @MsftSecIntel on Twitter.
+  In this campaign, the malicious .msi files create registry keys that use that attacker-created comapny names.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/ZLoader/Suspicious%20Registry%20Keys.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - Flyintellect Inc.
+    - Datalyst ou
+  condition: selection
+level: medium

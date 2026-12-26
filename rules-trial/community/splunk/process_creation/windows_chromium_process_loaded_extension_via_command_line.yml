@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chromium Process Loaded Extension via Command-Line
+id: 1b8a468a-52e3-4206-b14a-73165441684c
+status: test
+description: The following analytic detects instances where Google Chrome is started with the --load-extension command-line flag, which allows loading unpacked or non-standard extensions. This behavior can indicate attempts to bypass enterprise extension policies, install malicious extensions, or load potentially harmful browser components. Monitoring such activity helps identify unauthorized extension usage, potential malware persistence mechanisms, or policy violations that could compromise browser security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chromium_process_loaded_extension_via_command_line.yml
+- https://www.gdatasoftware.com/blog/2025/11/38298-learning-about-browser-hijacking
+- https://peter.sh/experiments/chromium-command-line-switches/
+author: Teoderick Contreras, Splunk
+date: 2026-01-12
+license: Apache-2.0
+tags:
+- attack.t1185
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \Chrome.exe
+    CommandLine|contains: --load-extension
+  condition: selection
+level: medium

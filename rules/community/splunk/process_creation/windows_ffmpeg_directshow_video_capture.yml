@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows FFmpeg DirectShow Video Capture
+id: 636f1a0b-562a-4629-80f6-5ad46d2ebdee
+status: test
+description: This analytic detects active video capture performed by FFmpeg (ffmpeg.exe) via the Windows DirectShow (dshow) interface, a technique observed in SalatStealer and related UAC-0252 campaigns. After enumerating available devices, threat actors invoke FFmpeg with a specific video capture command that references a named webcam device (video=), requests MJPEG encoding (mjpeg), and uses the dshow input filter — all from a temporary directory to reduce forensic footprint. This sequence moves beyond reconnaissance into active collection, aligning with MITRE ATT&CK T1125 (Video Capture), where adversaries silently record from the victim's webcam to gather intelligence or capture sensitive on-screen activity. The presence of ffmpeg.exe in a temp path combined with these DirectShow video arguments is highly anomalous outside of dedicated multimedia or screen-recording software, making it a strong signal of covert surveillance activity.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_ffmpeg_directshow_video_capture.yml
+- https://www.broadcom.com/support/security-center/protection-bulletin/uac-0252-activity-delivering-shadowsniff-and-salatstealer-malware
+- https://bazaar.abuse.ch/browse/tag/SalatStealer/
+author: Teoderick Contreras, Splunk
+date: 2026-05-20
+license: Apache-2.0
+tags:
+- attack.t1125
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|contains: \temp\\
+    CommandLine|contains|all:
+    - video=
+    - ' mjpeg '
+    - ' dshow '
+  selection_2:
+  - Image|endswith: \ffmpeg.exe
+  - OriginalFileName: ffmpeg.exe
+  condition: selection and selection_2
+level: medium

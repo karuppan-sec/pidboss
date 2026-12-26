@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows User Discovery Via Net
+id: 7742987e-88c1-476b-a626-a869e088ab72
+status: test
+description: |-
+  The following analytic detects the execution of `net.exe` or `net1.exe` with command-line arguments `user` or `users` to query local and domain accounts.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it indicates potential reconnaissance efforts by adversaries to enumerate local and domain users, which is a common step in situational awareness and Active Directory discovery.
+  If confirmed malicious, this behavior could lead to further attacks, including privilege escalation and lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_user_discovery_via_net.yml
+- https://attack.mitre.org/techniques/T1087/001/
+- https://attack.mitre.org/techniques/T1087/002/
+- https://ss64.com/nt/net-user.html
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/net-user?source=recommendations#parameters
+author: Mauricio Velazco, Teoderick Contreras, Nasreddine Bencherchali, Splunk
+date: 2021-08-24
+license: Apache-2.0
+tags:
+- attack.t1087.001
+- attack.t1087.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \net1.exe
+  - OriginalFileName: net1.exe
+  selection_2:
+  - CommandLine|contains:
+    - 'user '
+    - 'users '
+  - CommandLine|endswith:
+    - user
+    - users
+  filter:
+    CommandLine|contains:
+    - /add
+    - /active
+    - /delete
+    - /times
+  condition: selection and selection_2 and not filter
+level: low

@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: DetectTorrentUse
+id: 4011047d-6a0b-4ef0-bf62-d3eda0784e15
+status: test
+description: Custom detection to find use of torrenting software or browsing related to torrents.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Discovery/DetectTorrentUse.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+  - DestinationHostname|re|i:
+    - (?:^|[^0-9a-z])torrent(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])vuze(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])azureus(?:$|[^0-9a-z])
+  - DestinationHostname|endswith: .tor
+  - Image|re|i:
+    - (?:^|[^0-9a-z])torrent(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])vuze(?:$|[^0-9a-z])
+  - Image|contains: azureus
+  condition: selection
+level: medium

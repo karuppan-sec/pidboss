@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry wuStatusServer
+id: 073e69d0-68b2-4142-aa90-a7ee6f590676
+status: test
+description: The following analytic identifies suspicious modifications to the Windows Update configuration registry, specifically targeting the WUStatusServer key. It leverages data from the Endpoint datamodel to detect changes in the registry path associated with Windows Update settings. This activity is significant as it is commonly used by adversaries, including malware like RedLine Stealer, to bypass detection and deploy additional payloads. If confirmed malicious, this modification could allow attackers to evade defenses, potentially leading to further system compromise and persistent unauthorized access.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_wustatusserver.yml
+- https://learn.microsoft.com/de-de/security-updates/windowsupdateservices/18127499
+author: Teoderick Contreras, Splunk
+date: 2023-04-26
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+  - TargetObject|endswith: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\WUStatusServer
+  - TargetObject|contains: \SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\WUStatusServer\\
+  condition: selection
+level: low

@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Network Config Discovery Display DNS
+id: e24f0a0e-41a9-419f-9999-eacab15efc36
+status: test
+description: The following analytic identifies the execution of the "ipconfig /displaydns" command, which retrieves DNS reply information using the built-in Windows tool IPConfig. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process command-line executions. Monitoring this activity is significant as threat actors and post-exploitation tools like WINPEAS often abuse this command to gather network information. If confirmed malicious, this activity could allow attackers to map the network, identify DNS servers, and potentially facilitate further network-based attacks or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_system_network_config_discovery_display_dns.yml
+- https://superuser.com/questions/230308/explain-output-of-ipconfig-displaydns
+- https://github.com/carlospolop/PEASS-ng/tree/master/winPEAS
+- https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
+author: Teoderick Contreras, Splunk
+date: 2022-12-06
+license: Apache-2.0
+tags:
+- attack.t1016
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: /displaydns
+  selection_2:
+  - Image|endswith: \ipconfig.exe
+  - OriginalFileName: ipconfig.exe
+  condition: selection and selection_2
+level: medium

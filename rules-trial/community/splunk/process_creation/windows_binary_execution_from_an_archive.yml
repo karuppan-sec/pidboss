@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Binary Execution from an Archive
+id: 1516a16f-391e-457f-b9a3-a81dfdf218a6
+status: experimental
+description: |-
+  Detects the execution of a binary from archive-related paths in the user's Temp directory.
+  It looks for binaries launched by `explorer.exe`, `winrar.exe`, or `7zFM.exe`, where the executed process path includes Temp and archive markers such as RAR, 7z, or ZIP.
+  This was abused by attackers to bypass Mark-of-the-Web (MOTW) such as CVE-2025-0411 or exploit certain vulnerabilities.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_binary_execution_from_an_archive.yml
+- https://redcanary.com/threat-detection-report/threats/scarlet-goldfinch/
+author: Raven Tait, Nasreddine Bencherchali, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1204.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \explorer.exe
+    - \winrar.exe
+    - \7zFM.exe
+    Image|contains: \AppData\Local\Temp\\
+  selection_2:
+    Image|contains:
+    - \rar
+    - \7z
+    - .zip
+  condition: selection and selection_2
+level: medium

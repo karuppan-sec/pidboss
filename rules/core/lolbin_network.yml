@@ -1,0 +1,34 @@
+id: lolbin-network
+title: Windows utility connected to the internet
+level: medium
+tags: [attack.command-and-control, attack.t1218, attack.t1105]
+logsource: {category: network_connection, product: windows}
+detection:
+  tool:
+    Image|endswith:
+      - '\mshta.exe'
+      - '\regsvr32.exe'
+      - '\certutil.exe'
+      - '\wscript.exe'
+      - '\cscript.exe'
+      - '\installutil.exe'
+      - '\msbuild.exe'
+  has_address:
+    DestinationIp|exists: true
+  filter_local:
+    DestinationIp|cidr:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 127.0.0.0/8
+      - 169.254.0.0/16
+      - '::1/128'
+      - 'fc00::/7'
+      - 'fe80::/10'
+  condition: tool and has_address and not filter_local
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\mshta.exe', DestinationIp: 203.0.113.5}
+  ignore:
+    - {Image: 'C:\Windows\System32\mshta.exe', DestinationIp: 192.168.1.10}
+    - {Image: 'C:\Program Files\Mozilla Firefox\firefox.exe', DestinationIp: 203.0.113.5}

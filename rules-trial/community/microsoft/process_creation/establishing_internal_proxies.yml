@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Establishing internal proxies
+id: ce38c16c-a560-46c0-88d6-7757b88f08e9
+status: test
+description: "This hunting query helps to detect attempts to create proxies on compromised systems using the \n built-in netsh portproxy command. VoltTyphoon has been seen creating these proxies on compromised hosts to manage command and control communications."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/InternalProxies.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.t1090
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])portproxy(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])netsh(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wmic(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])process call create(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])v4tov4(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])listenport=50100(?:$|[^0-9a-z])
+  condition: selection
+level: medium

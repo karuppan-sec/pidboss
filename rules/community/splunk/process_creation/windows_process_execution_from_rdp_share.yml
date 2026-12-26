@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Execution From RDP Share
+id: 6b1b84c4-3834-4dee-b062-9b79bdb31d15
+status: test
+description: |-
+  The following analytic identifies process executions originating from RDP shares on Windows endpoints.
+  Remote Desktop Protocol (RDP) shares, typically accessed via the "tsclient" path, allow users to share files between their local machine and a remote desktop session. However, threat actors may exploit RDP shares to execute malicious processes or transfer harmful files onto a compromised system.
+  This detection focuses on identifying any process executions that originate from RDP shares, which could indicate unauthorized access or malicious activity.
+  Security teams should investigate any instances of such process executions, especially if they are found on systems that should not be using RDP shares or if the executed processes are unfamiliar or suspicious.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_execution_from_rdp_share.yml
+- https://jsac.jpcert.or.jp/archive/2024/pdf/JSAC2024_2_7_hara_shoji_higashi_vickie-su_nick-dai_en.pdf
+- https://thedfirreport.com/2020/04/04/gogoogle-ransomware/
+- https://www.welivesecurity.com/2022/09/30/amazon-themed-campaigns-lazarus-netherlands-belgium/
+author: Nasreddine Bencherchali, Splunk
+date: 2025-10-24
+license: Apache-2.0
+tags:
+- attack.t1021.001
+- attack.t1105
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: ^\s*["']?\\\\tsclient\\|\\\\tsclient\\[^"']*\.(?:exe|dll|com|scr|cpl|msi|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|lnk|py|jar)(?:["'\s,]|$)
+  condition: selection
+level: medium
+changed:
+  why: 'The path \\tsclient\ anywhere in the line is enough: opening a text or Office file from the redirected drive counts as ''execution'' from it.'
+  was: 90fc156691819b1e
+tests:
+  match:
+  - CommandLine: '"\\tsclient\C\a.exe"'
+  - CommandLine: rundll32.exe \\tsclient\C\a.dll,x
+  ignore:
+  - CommandLine: '"C:\Windows\System32\notepad.exe" \\tsclient\C\Users\anna\Desktop\notes.txt'

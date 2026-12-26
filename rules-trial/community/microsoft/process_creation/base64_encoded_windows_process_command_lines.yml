@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Base64 encoded Windows process command-lines
+id: ca67c83e-7fff-4127-a3e3-1af66d6d4cad
+status: test
+description: Identifies instances of a base64-encoded PE file header seen in the process command line parameter.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/base64_encoded_pefile.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.defense-evasion
+- attack.t1059
+- attack.t1027
+- attack.t1140
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: TVqQAAMAAAAEAAA
+  filter:
+    CommandLine: null
+  condition: selection and not filter
+level: medium

@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: UAC Bypass With Colorui COM Object
+id: 2bcccd20-fc2b-11eb-8d22-acde48001122
+status: test
+description: The following analytic detects a potential UAC bypass using the colorui.dll COM Object. It leverages Sysmon EventCode 7 to identify instances where colorui.dll is loaded by a process other than colorcpl.exe, excluding common system directories. This activity is significant because UAC bypass techniques are often used by malware, such as LockBit ransomware, to gain elevated privileges without user consent. If confirmed malicious, this could allow an attacker to execute code with higher privileges, leading to further system compromise and persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/uac_bypass_with_colorui_com_object.yml
+- https://news.sophos.com/en-us/2020/04/24/lockbit-ransomware-borrows-tricks-to-keep-up-with-revil-and-maze/
+author: Teoderick Contreras, Splunk
+date: 2021-08-13
+license: Apache-2.0
+tags:
+- attack.t1218.003
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith: \colorui.dll
+  filter:
+    Image|endswith: \colorcpl.exe
+  filter_2:
+    Image|contains:
+    - \windows\\
+    - \program files
+  condition: selection and not filter and not filter_2
+level: high

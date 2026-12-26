@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Monitoring tool - PcVisit - Create Process
+id: 5472e953-c247-4e89-b849-3b16b839aeb5
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_PcVisit_createproc.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Company|re|i: (?:^|[^0-9a-z])pcvisit software ag(?:$|[^0-9a-z])
+    Product|re|i: (?:^|[^0-9a-z])pcvisit(?:$|[^0-9a-z])
+  condition: selection
+level: medium

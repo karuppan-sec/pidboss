@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Audit Policy Restored via Auditpol
+id: d7d1795b-ea18-47e5-9ca6-2c330d052d21
+status: test
+description: The following analytic identifies the execution of `auditpol.exe` with the "/restore" command-line argument used to restore the audit policy from a file. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity can be significant as it indicates potential defense evasion by adversaries or Red Teams, aiming to limit data that can be leveraged for detections and audits. Attackers can provide an audit policy file that disables certain or all audit policy configuration. If confirmed malicious, this behavior could allow attackers to bypass defenses, and plan further attacks, potentially leading to full machine compromise or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_audit_policy_restored_via_auditpol.yml
+- https://www.microsoft.com/en-us/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
+- https://www.cybereason.com/blog/research/prometei-botnet-exploiting-microsoft-exchange-vulnerabilities
+- https://attack.mitre.org/techniques/T1562/002/
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-restore
+author: Nasreddine Bencherchali, Splunk
+date: 2025-02-19
+license: Apache-2.0
+tags:
+- attack.t1685.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - /restore
+    - /file
+  selection_2:
+  - Image|endswith: \auditpol.exe
+  - OriginalFileName: AUDITPOL.EXE
+  filter:
+    CommandLine|contains: /\?
+  condition: selection and selection_2 and not filter
+level: medium

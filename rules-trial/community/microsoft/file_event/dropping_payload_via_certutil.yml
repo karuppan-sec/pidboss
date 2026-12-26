@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dropping payload via certutil
+id: f5ff5b00-a90e-40b8-b241-9427a8ec5189
+status: test
+description: |-
+  BazaCall is a campaign that manipulate users into calling a customer support center, where they are instructed to download an Excel file to unsubscribe from a phony service. When the user opens the Excel file, they are prompted to enable a malicious macro that infects their device with BazaLoader.
+  This query hunts for an attacker-created copy of certutil.exe, a legitimate process, which the macro uses to download BazaLoader.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Bazacall/Dropping%20payload%20via%20certutil.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - -urlcache(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])split(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])http(?:$|[^0-9a-z])
+  filter:
+    Image|endswith: \certutil.exe
+  filter_2:
+    Image|endswith: \cmd.exe
+  condition: selection and not filter and not filter_2
+level: medium

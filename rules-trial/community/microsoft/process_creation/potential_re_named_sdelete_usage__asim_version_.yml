@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Potential re-named sdelete usage (ASIM Version)
+id: 5b6ae038-f66e-4f74-9315-df52fd492be4
+status: test
+description: |-
+  This detection looks for command line parameters associated with the use of Sysinternals sdelete (https://docs.microsoft.com/sysinternals/downloads/sdelete) to delete multiple files on a host's C drive.
+  A threat actor may re-name the tool to avoid detection and then use it for destructive attacks on a host.
+  This detection uses the ASIM imProcess parser, this will need to be deployed before use - https://docs.microsoft.com/azure/sentinel/normalization
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/ASimProcess/Potentialre-namedsdeleteusage(ASIMVersion).yaml
+author: Microsoft Security Research
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.impact
+- attack.t1485
+- attack.t1036
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])accepteula(?:$|[^0-9a-z])
+    - -s(?:$|[^0-9a-z])
+    - -r(?:$|[^0-9a-z])
+    - -q(?:$|[^0-9a-z])
+  filter:
+    Image|endswith: sdelete.exe
+  filter_2:
+    CommandLine|re|i: (?:^|[^0-9a-z])sdelete(?:$|[^0-9a-z])
+  condition: selection and not filter and not filter_2
+level: low

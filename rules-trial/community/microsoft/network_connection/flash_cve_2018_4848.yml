@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Flash-CVE-2018-4848
+id: 8e32bc35-72e6-4bc9-b3bb-2ee346c8acf0
+status: test
+description: |-
+  This query checks for specific processes and domain TLD used in the CVE-2018-4878 flash 0day exploit attack reported by KrCERT.
+  CVE: CVE-2018-4878.
+  Read more here:.
+  Https://www.krcert.or.kr/data/secNoticeView.do?bulletin_writing_sequence=26998.
+  Https://helpx.adobe.com/security/products/flash-player/apsa18-01.html.
+  Http://blog.talosintelligence.com/2018/02/group-123-goes-wild.html.
+  Http://blog.morphisec.com/flash-exploit-cve-2018-4878-spotted-in-the-wild-massive-malspam-campaign.
+  Tags: #exploit #CVE-2018-4878 #0day #Korea #Flash.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/Flash-CVE-2018-4848.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith: \cmd.exe
+    ParentImage|endswith: \excel.exe
+    DestinationHostname|endswith: .kr
+  condition: selection
+level: medium

@@ -1,0 +1,67 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Disable or Stop Browser Process
+id: 220d34b7-b6c7-45fe-8dbb-c35cdd9fe6d5
+status: test
+description: The following analytic detects the use of the taskkill command in a process command line to terminate several known browser processes, a technique commonly employed by the Braodo stealer malware to steal credentials. By forcefully closing browsers like Chrome, Edge, and Firefox, the malware can unlock files that store sensitive information, such as passwords and login data. This detection focuses on identifying taskkill commands targeting these browsers, signaling malicious intent. Early detection allows security teams to investigate and prevent further credential theft and system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_disable_or_stop_browser_process.yml
+- https://x.com/suyog41/status/1825869470323056748
+- https://g0njxa.medium.com/from-vietnam-to-united-states-malware-fraud-and-dropshipping-98b7a7b2c36d
+author: Teoderick Contreras, Splunk
+date: 2024-10-18
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: taskkill
+    CommandLine|endswith:
+    - chrome.exe
+    - firefox.exe
+    - brave.exe
+    - opera.exe
+    - msedge.exe
+    - chromium.exe
+  selection_2:
+  - ParentImage|contains:
+    - \AppData\
+    - \Temp\
+    - \Downloads\
+    - \Users\Public\
+    - \ProgramData\
+    - \PerfLogs\
+  - ParentCommandLine|contains:
+    - \AppData\
+    - \Temp\
+    - '%temp%'
+    - '%appdata%'
+    - \Downloads\
+    - \Users\Public\
+    - '%public%'
+    - \ProgramData\
+    - \PerfLogs\
+  filter:
+    ParentImage|re|i: \\AppData\\(?:Local\\(?:Programs\\(?:Python\\Python\d+(?:-\d+)?\\pythonw?|Git\\(?:usr\\)?bin\\(?:ba)?sh|Microsoft VS Code\\Code)|Python\\(?:pythoncore-[^\\]+|bin)\\pythonw?)|Roaming\\(?:uv\\python\\[^\\]+\\pythonw?|nvm\\v[\d.]+\\node))\.exe$
+  selection_3:
+    ParentCommandLine|re|i: ^\s*(?:"[^"]*"|[^\s"]+)\s.*(?:\\AppData\\(?:Roaming|LocalLow|Local\\Temp)\\|\\Temp\\|%temp%|%appdata%|\\Downloads\\|\\Users\\Public\\|%public%|\\ProgramData\\|\\PerfLogs\\)
+  condition: selection and selection_2 and not (filter and not selection_3)
+level: medium
+changed:
+  why: People and test scripts close a hanging browser with this command. It now needs a caller from a folder that everybody can write to.
+  was: 40488dc43a97e109
+tests:
+  match:
+  - CommandLine: cmd /c taskkill /f /im chrome.exe
+    ParentImage: C:\Users\Public\Document\python.exe
+    ParentCommandLine: C:\Users\Public\Document\python.exe
+  - CommandLine: taskkill /f /im chrome.exe
+    ParentImage: C:\Windows\System32\cmd.exe
+    ParentCommandLine: cmd /c "C:\Users\anna\AppData\Local\Temp\a.bat"
+  ignore:
+  - CommandLine: taskkill /im chrome.exe
+  - CommandLine: C:\Windows\system32\cmd.exe /c taskkill /f /im chrome.exe
+    ParentImage: C:\Users\anna\AppData\Local\Programs\Python\Python312\python.exe
+    ParentCommandLine: python D:\src\test.py

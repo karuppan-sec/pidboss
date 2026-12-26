@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: qakbot-campaign-self-deletion
+id: 0ec8d8df-2a7f-4cc0-9bd4-64d8f5103e3b
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Qakbot blight lingers, seeds ransomware
+  Qakbot is malware that steals login credentials from banking and financial services. It has been deployed against small businesses as well as major corporations. Some outbreaks have involved targeted ransomware campaigns that use a similar set of techniques. Links to related queries are listed under See also.
+  The following query detects if an instance of Qakbot has attempted to overwrite its original binary.
+  Reference - https://www.microsoft.com/security/blog/2017/11/06/mitigating-and-eliminating-info-stealing-qakbot-and-emotet-in-corporate-networks/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Defense%20evasion/qakbot-campaign-self-deletion.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \ping.exe
+    ParentImage|endswith: \cmd.exe
+    ParentCommandLine|re|i|all:
+    - (?:^|[^0-9a-z])calc\.exe(?:$|[^0-9a-z])
+    - -n 6(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])127\.0\.0\.1(?:$|[^0-9a-z])
+  condition: selection
+level: medium

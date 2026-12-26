@@ -1,0 +1,89 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Star Blizzard-Domain IOCs
+id: 4b14590a-a1f0-4756-9f3d-baafa696e051
+status: test
+description: This query identifies matches based on domain IOCs related to Star Blizzard against Microsoft Defender for Endpoint device network connections
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/StarBlizzardDomainIOCsAug2022.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.initial-access
+- attack.t1566
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationHostname|re|i:
+    - (?:^|[^0-9a-z])cache-dns\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-dns-forwarding\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-dns-preview\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-docs\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-pdf\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-pdf\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cache-services\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cloud-docs\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cloud-drive\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cloud-storage\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-cache\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-forwarding\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-info\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-shared\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-shared\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-view\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])document-forwarding\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])document-online\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])document-preview\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-cloud\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-cloud\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-forwarding\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])document-share\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-online\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-pdf\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-preview\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])documents-view\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])document-view\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])drive-docs\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])drive-share\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])goo-link\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])hypertextteches\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mail-docs\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])officeonline365\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])online365-office\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])online-document\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])online-storage\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-cache\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-cache\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-docs\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-forwarding\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])protection-checklinks\.xyz(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])protection-link\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])protectionmail\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])protection-office\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])protect-link\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])proton-docs\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])proton-reader\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])proton-viewer\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])relogin-dashboard\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])safe-connection\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])safelinks-protect\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])secureoffice\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])webresources\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])word-yand\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])yandx-online\.cloud(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])y-ml\.co(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-drive\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])docs-info\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cloud-mail\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])onlinecloud365\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-cloud\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])pdf-shared\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])proton-pdf\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])proton-view\.online(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])office365-online\.live(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])doc-viewer\.com(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])file-milgov\.systems(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])office-protection\.online(?:$|[^0-9a-z])
+  condition: selection
+level: high

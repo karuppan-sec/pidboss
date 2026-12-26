@@ -1,0 +1,49 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious Tomcat Confluence Process Launch
+id: 500e4cf1-9c25-4dfa-88f1-a23d95407e35
+status: test
+description: |-
+  The query checks for suspicious Tomcat process launches associated with likely exploitation of Confluence - CVE-2022-26134
+  Read more here:.
+  https://confluence.atlassian.com/doc/confluence-security-advisory-2022-06-02-1130377146.html
+  https://nvd.nist.gov/vuln/detail/CVE-2022-26134
+  Tags: #exploit #CVE-2022-26134
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/CVE-2022-26134-Confluence.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.privilege-escalation
+- attack.t1203
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|re|i: (?:^|[^0-9a-z])tomcat
+    ParentCommandLine|re|i: (?:^|[^0-9a-z])confluence(?:$|[^0-9a-z])
+  selection_2:
+  - CommandLine|re|i:
+    - (?:^|[^0-9a-z])certutil(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])whoami(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])nltest(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])curl(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ifconfig(?:$|[^0-9a-z])
+    - '(?:^|[^0-9a-z])cat '
+    - (?:^|[^0-9a-z])net user(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])net time /domain(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])tasklist(?:$|[^0-9a-z])
+    - -c ls(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ipconfig(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])arp(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ping(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])net view(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])net group(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])netstat(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])wmic datafile(?:$|[^0-9a-z])
+  - CommandLine|contains: ' dir '
+  - Image|endswith: \powershell.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])-e
+  condition: selection and selection_2
+level: medium

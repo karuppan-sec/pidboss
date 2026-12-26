@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Montioring tool - Action1 - Create Process
+id: cab70ba2-e9e7-4f38-8b3c-0808fd4756a0
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_Action1_createproc.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Company|re|i: (?:^|[^0-9a-z])Action1(?:$|[^0-9a-z])
+    Product|re|i: (?:^|[^0-9a-z])Action1(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: ASR Bypassing Writing Executable Content
+id: efe4efef-5ca7-4b51-a53e-0e96492ce97a
+status: test
+description: The query checks for any file which has been created/written by an Office application and shortly after renamed to one of the deny-listed "executable extensions" which are text files. (e.g. ps1, .js, .vbs).
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/FalconFriday/Analytic%20Rules/ASRBypassingWritingExecutableContent.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1211
+logsource:
+  product: windows
+  category: file_rename
+detection:
+  selection:
+    Image|endswith:
+    - \winword.exe
+    - \excel.exe
+    - \outlook.exe
+    - \powerpnt.exe
+  condition: selection
+level: medium

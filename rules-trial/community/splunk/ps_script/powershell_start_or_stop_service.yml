@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PowerShell Start or Stop Service
+id: 04207f8a-e08d-4ee6-be26-1e0c4488b04a
+status: test
+description: The following analytic identifies the use of PowerShell's Start-Service or Stop-Service cmdlets on an endpoint. It leverages PowerShell Script Block Logging to detect these commands. This activity is significant because attackers can manipulate services to disable or stop critical functions, causing system instability or disrupting business operations. If confirmed malicious, this behavior could allow attackers to disable security services, evade detection, or disrupt essential services, leading to potential system downtime and compromised security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_start_or_stop_service.yml
+- https://learn-powershell.net/2012/01/15/startingstopping-and-restarting-remote-services-with-powershell/
+- https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/start-service?view=powershell-7.3
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1543.003/T1543.003.yaml#L191
+author: Michael Haag, Splunk
+date: 2023-03-24
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - start-service
+    - stop-service
+  condition: selection
+level: medium

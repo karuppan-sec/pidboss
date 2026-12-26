@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows InProcServer32 New Outlook Form
+id: fedb49c4-4bd7-4d42-8fd9-f8c8538c73c4
+status: test
+description: The following analytic detects the creation or modification of registry keys associated with new Outlook form installations, potentially indicating exploitation of CVE-2024-21378. It leverages data from the Endpoint.Registry datamodel, focusing on registry paths involving InProcServer32 keys linked to Outlook forms. This activity is significant as it may signify an attempt to achieve authenticated remote code execution via malicious form objects. If confirmed malicious, this could allow an attacker to create arbitrary files and registry keys, leading to remote code execution and potential full system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_inprocserver32_new_outlook_form.yml
+- https://www.netspi.com/blog/technical/red-team-operations/microsoft-outlook-remote-code-execution-cve-2024-21378/
+author: Michael Haag, Splunk
+date: 2024-04-04
+license: Apache-2.0
+tags:
+- attack.t1566
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \InProcServer32\
+    Details|re|i: \\(?:Microsoft|MICROS~\d)\\FORMS\\
+  condition: selection
+level: medium
+changed:
+  why: '''\FORMS\'' in the path of any registered component counts. Malicious Outlook forms lie in ...\AppData\Local\Microsoft\FORMS\.'
+  was: ed4f1ca9614f9570
+tests:
+  match:
+  - TargetObject: HKCR\CLSID\{00000000-1234-1234-1234-000000000000}\InprocServer32\(Default)
+    Details: C:\Users\anna\MICROS~1\FORMS\X~1.Y\a.dll
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Classes\CLSID\{0D43FE01-0000-11CF-8940-00A0C9054228}\InProcServer32\(Default)
+    Details: C:\Users\anna\AppData\Local\Microsoft\FORMS\IPM.Note.Evil\test.dll
+  ignore:
+  - TargetObject: HKLM\SOFTWARE\Classes\CLSID\{0D43FE01-F093-11CF-8940-00A0C9054228}\InProcServer32\(Default)
+    Details: D:\dev\Forms\Release\GridCtl.ocx

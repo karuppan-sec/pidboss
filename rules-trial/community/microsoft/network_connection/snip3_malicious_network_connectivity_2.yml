@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Snip3 Malicious Network Connectivity
+id: b3470e40-39ae-4c28-9282-440038f6f964
+status: test
+description: This hunting query looks for potentially hollowed processes that may be used to facilitate command-and-control or exfiltration by Snip3 malware.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Microsoft%20Defender%20XDR/Hunting%20Queries/Campaigns/Snip3MaliciousNetworkConnectivity.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.exfiltration
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith:
+    - \RegSvcs.exe
+    - \RegAsm.exe
+    - \InstallUtil.exe
+    CommandLine:
+    - '"RegAsm.exe"'
+    - '"RegSvcs.exe"'
+    - '"InstallUtil.exe"'
+    ParentImage|endswith:
+    - powershell.exe
+    - powershell_ise.exe
+    - pwsh.exe
+  condition: selection
+level: medium

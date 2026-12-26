@@ -1,0 +1,26 @@
+id: uac-bypass-registry
+title: Registry change used to bypass User Account Control
+level: high
+tags: [attack.privilege-escalation, attack.stealth, attack.t1548.002]
+logsource: {category: registry_set, product: windows}
+detection:
+  system_folder:
+    TargetObject|endswith:
+      - '\Volatile Environment\SYSTEMROOT'
+      - '\Volatile Environment\windir'
+      - '\Environment\SYSTEMROOT'
+      - '\Environment\windir'
+    TargetObject|startswith: 'HKU\'
+  launcher:
+    TargetObject|contains:
+      - '\Launcher.SystemSettings\shell\open\command'
+      - '\ms-settings\shell\open\command'
+      - '\ms-settings\CurVer'
+      - '\AppX82a6gwre4fdg3bt635tn5ctqjf8msdd2\Shell\open\command'
+  condition: 1 of them
+tests:
+  match:
+    - {TargetObject: 'HKU\S-1-5-21\Volatile Environment\SYSTEMROOT', Details: 'c:\users\a\appdata\local\temp'}
+    - {TargetObject: 'HKU\S-1-5-21_Classes\Launcher.SystemSettings\shell\open\command\(Default)', Details: 'cmd.exe'}
+  ignore:
+    - {TargetObject: 'HKU\S-1-5-21\Environment\Path', Details: 'C:\Tools'}

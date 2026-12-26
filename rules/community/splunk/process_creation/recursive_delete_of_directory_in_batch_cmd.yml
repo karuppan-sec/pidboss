@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Recursive Delete of Directory In Batch CMD
+id: ba570b3a-d356-11eb-8358-acde48001122
+status: test
+description: The following analytic detects the execution of a batch command designed to recursively delete files or directories, a technique often used by ransomware like Reddot to delete files in the recycle bin and prevent recovery. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions that include specific flags for recursive and quiet deletions. This activity is significant as it indicates potential ransomware behavior aimed at data destruction. If confirmed malicious, it could lead to significant data loss and hinder recovery efforts, severely impacting business operations.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/recursive_delete_of_directory_in_batch_cmd.yml
+- https://app.any.run/tasks/c0f98850-af65-4352-9746-fbebadee4f05/
+author: Teoderick Contreras, Splunk
+date: 2021-06-23
+license: Apache-2.0
+tags:
+- attack.t1070.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - /c
+    - ' rd '
+    - /s
+    - /q
+  selection_2:
+  - Image|endswith: \cmd.exe
+  - OriginalFileName: Cmd.Exe
+  selection_3:
+    CommandLine|re|i: '\srd\s[^&|]*?(?:%+(?:systemdrive|systemroot|windir|userprofile|public|appdata|programdata)%+|[a-z]:)\\*(?:\$recycle\.bin[^\s"&|]*|users|windows|program files(?: \(x86\))?|programdata|recovery|system volume information)?\\*\*?["'']?(?:[\s&|]|$)'
+  condition: selection and selection_2 and selection_3
+level: high
+changed:
+  why: Every clean step of a build deletes a folder this way. It now has to be a drive, the recycle bin or a system folder.
+  was: 35c1bdbc26b131d1
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: '"C:\Windows\System32\cmd.exe" /c rd /s /q D:\\$Recycle.bin'
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd.exe /c rd /s /q %systemdrive%\$Recycle.bin
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd /c rd C:\$Recycle.Bin /s /q
+  ignore:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: C:\Windows\system32\cmd.exe /d /s /c "if exist dist rd /s /q dist"

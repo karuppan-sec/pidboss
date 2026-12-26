@@ -1,0 +1,48 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious Child Process of TieringEngineService.exe
+id: 69edec6c-877e-4423-9b9b-025b589123a8
+status: test
+description: |-
+  Detects the RedSun privilege escalation exploit delivering a SYSTEM-level shell to the attacker's session.
+  RedSun replaces the legitimate TieringEngineService.exe with a malicious binary, which launches a process as SYSTEM, usually some sort of shell or shell spawner (conhost.exe, cmd.exe, PowerShell, etc.) in the attacker's active session.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_child_process_of_tieringengineservice_exe.yml
+- https://github.com/Nightmare-Eclipse/RedSun
+- https://www.huntress.com/blog/nightmare-eclipse-intrusion
+author: Raven Tait, Splunk
+date: 2026-05-01
+license: Apache-2.0
+tags:
+- attack.t1068
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \TieringEngineService.exe
+    User|contains:
+    - AUTHORITY
+    - System
+  selection_2:
+  - CommandLine|contains:
+    - bitsadmin.exe
+    - cmd.exe
+    - conhost.exe
+    - cscript.exe
+    - curl.exe
+    - powershell.exe
+    - pwsh.exe
+    - rundll32.exe
+    - wmic.exe
+  - Image|endswith:
+    - \bitsadmin.exe
+    - \cmd.exe
+    - \conhost.exe
+    - \cscript.exe
+    - \curl.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \rundll32.exe
+    - \wmic.exe
+  condition: selection and selection_2
+level: high

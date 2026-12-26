@@ -1,0 +1,15 @@
+{"ts":1000,"category":"process_creation","ProcessId":4000,"ParentProcessId":3900,"Image":"C:\\Windows\\explorer.exe","CommandLine":"C:\\Windows\\explorer.exe","ParentImage":"C:\\Windows\\System32\\userinit.exe"}
+{"ts":2000,"category":"process_creation","ProcessId":4100,"ParentProcessId":900,"Image":"C:\\Windows\\System32\\svchost.exe","CommandLine":"svchost.exe -k netsvcs -p","ParentImage":"C:\\Windows\\System32\\services.exe"}
+{"ts":3000,"category":"process_access","SourceProcessId":3000,"SourceImage":"C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.1-0\\MsMpEng.exe","TargetImage":"C:\\Windows\\System32\\lsass.exe","GrantedAccess":"0x1010"}
+{"ts":4000,"category":"registry_set","ProcessId":4050,"Image":"C:\\Users\\a\\AppData\\Local\\Microsoft\\OneDrive\\Update\\OneDriveSetup.exe","TargetObject":"HKU\\S-1-5-21\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\OneDrive","Details":"\"C:\\Users\\a\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe\" /background"}
+{"ts":60000,"category":"process_creation","ProcessId":5000,"ParentProcessId":4000,"Image":"C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE","CommandLine":"WINWORD.EXE /n C:\\Users\\a\\report.docx"}
+{"ts":61000,"category":"process_creation","ProcessId":5050,"ParentProcessId":5000,"Image":"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe","CommandLine":"chrome.exe --single-argument https://example.com/"}
+{"ts":62000,"category":"process_creation","ProcessId":5060,"ParentProcessId":5050,"Image":"C:\\Windows\\System32\\cmd.exe","CommandLine":"cmd.exe /d /c \"C:\\Tools\\host.exe\" chrome-extension://abcdef/ --parent-window=0"}
+{"ts":63000,"category":"process_termination","ProcessId":5000}
+{"ts":90000,"category":"process_creation","ProcessId":5000,"ParentProcessId":4000,"Image":"C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.21.3231.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe","CommandLine":"wt.exe"}
+{"ts":91000,"category":"process_creation","ProcessId":5100,"ParentProcessId":5000,"Image":"C:\\Program Files\\PowerShell\\7\\pwsh.exe","CommandLine":"pwsh.exe -NoLogo"}
+{"ts":92000,"category":"process_creation","ProcessId":5110,"ParentProcessId":5100,"Image":"C:\\Program Files\\Git\\cmd\\git.exe","CommandLine":"git status"}
+{"ts":93000,"category":"process_creation","ProcessId":5120,"ParentProcessId":5100,"Image":"C:\\Windows\\System32\\certutil.exe","CommandLine":"certutil -hashfile setup.exe SHA256"}
+{"ts":94000,"category":"process_creation","ProcessId":5130,"ParentProcessId":5100,"Image":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe","CommandLine":"powershell -ExecutionPolicy Bypass -File C:\\scripts\\backup.ps1"}
+{"ts":95000,"category":"network_connection","ProcessId":5130,"DestinationIp":"192.168.1.20","DestinationPort":445}
+{"ts":96000,"category":"process_creation","ProcessId":5140,"ParentProcessId":5100,"Image":"C:\\Windows\\System32\\schtasks.exe","CommandLine":"schtasks /create /tn Backup /tr \"C:\\Program Files\\Backup\\b.exe\" /sc daily"}

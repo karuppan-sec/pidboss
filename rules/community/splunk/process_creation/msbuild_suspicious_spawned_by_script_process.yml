@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: MSBuild Suspicious Spawned By Script Process
+id: 213b3148-24ea-11ec-93a2-acde48001122
+status: test
+description: The following analytic detects the suspicious spawning of MSBuild.exe by Windows Script Host processes (cscript.exe or wscript.exe). This behavior is often associated with malware or adversaries executing malicious MSBuild processes via scripts on compromised hosts. The detection leverages Endpoint Detection and Response (EDR) telemetry, focusing on process creation events where MSBuild is a child of script hosts. This activity is significant as it may indicate an attempt to execute malicious code. If confirmed malicious, it could lead to unauthorized code execution, potentially compromising the host and allowing further malicious activities.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/msbuild_suspicious_spawned_by_script_process.yml
+- https://app.any.run/tasks/dc93ee63-050c-4ff8-b07e-8277af9ab939/
+author: Teoderick Contreras, Splunk
+date: 2021-10-04
+license: Apache-2.0
+tags:
+- attack.t1127.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \wscript.exe
+    - \cscript.exe
+  selection_2:
+  - Image|endswith: \msbuild.exe
+  - OriginalFileName: MSBuild.exe
+  condition: selection and selection_2
+level: high

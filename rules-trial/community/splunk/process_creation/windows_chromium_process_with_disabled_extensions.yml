@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chromium Process with Disabled Extensions
+id: ce245717-779b-483b-bc52-fc7a94729973
+status: test
+description: The following analytic detects instances of Chromium-based browser processes on Windows launched with extensions explicitly disabled via command-line arguments. Disabling extensions can be used by automation frameworks, testing tools, or headless browser activity, but may also indicate defense evasion or abuse of browser functionality by malicious scripts or malware. This behavior reduces browser visibility and bypasses user-installed security extensions, making it relevant for detecting non-interactive execution, suspicious automation, or living-off-the-land techniques. Analysts should validate execution context, parent process, and command-line parameters to determine legitimacy.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chromium_process_with_disabled_extensions.yml
+- https://www.trendmicro.com/en_us/research/26/a/analysis-of-the-evelyn-stealer-campaign.html
+- https://peter.sh/experiments/chromium-command-line-switches/
+author: Teoderick Contreras, Splunk
+date: 2026-02-02
+license: Apache-2.0
+tags:
+- attack.t1497
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \Chrome.exe
+    - \Brave.exe
+    - \Opera.exe
+    - \Vivaldi.exe
+    - \msedge.exe
+    CommandLine|contains: --disable-extensions
+  condition: selection
+level: medium

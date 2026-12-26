@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Mshta spawning Rundll32 OR Regsvr32 Process
+id: 4aa5d062-e893-11eb-9eb2-acde48001122
+status: test
+description: The following analytic detects a suspicious mshta.exe process spawning rundll32 or regsvr32 child processes. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process GUID, process name, and parent process fields. This activity is significant as it is a known technique used by malware like Trickbot to load malicious DLLs and execute payloads. If confirmed malicious, this behavior could allow attackers to execute arbitrary code, escalate privileges, or download additional malware, posing a severe threat to the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/mshta_spawning_rundll32_or_regsvr32_process.yml
+- https://twitter.com/cyb3rops/status/1416050325870587910?s=21
+author: Teoderick Contreras, Splunk
+date: 2021-07-19
+license: Apache-2.0
+tags:
+- attack.t1218.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \mshta.exe
+  selection_2:
+  - Image|endswith:
+    - \rundll32.exe
+    - \regsvr32.exe
+  - OriginalFileName:
+    - RUNDLL32.EXE
+    - REGSVR32.EXE
+  condition: selection and selection_2
+level: high

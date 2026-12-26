@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Midnight Blizzard - Script payload stored in Registry
+id: 00cb180c-08a8-4e55-a276-63fb1442d5b5
+status: test
+description: |-
+  This query identifies when a process execution command-line indicates that a registry value is written to allow for later execution a malicious script
+   References: https://www.microsoft.com/security/blog/2021/03/04/goldmax-goldfinder-sibot-analyzing-nobelium-malware/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/SecurityEvent/MidnightBlizzard_SuspiciousScriptRegistryWrite.yaml
+author: Shain
+license: MIT
+tags:
+- attack.execution
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - \\Microsoft\\Windows\\CurrentVersion(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Execute(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])CreateObject(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RegRead(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])window\.close(?:$|[^0-9a-z])
+  filter:
+    CommandLine|re|i:
+    - \\Software\\Microsoft\\Windows\\CurrentVersion\\Run(?:$|[^0-9a-z])
+    - \\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

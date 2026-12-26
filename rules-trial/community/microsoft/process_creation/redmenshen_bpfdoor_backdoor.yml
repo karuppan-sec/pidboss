@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: RedMenshen-BPFDoor-backdoor
+id: bfb8eaed-941c-4866-a2cc-d5d4465bfc2a
+status: test
+description: |-
+  This query was originally published by PWC Security Research Team.
+  BPFDoor is custom backdoor malware used by Red Menshen. The BPFDoor allows an adversary to backdoor a system and remotely execute codes without opening any new network ports or firewall rules.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/redmenshen-bpfdoor-backdoor.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1095
+- attack.t1059.004
+- attack.t1070
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - ParentCommandLine|re|i: /dev/shm/kdmtmpflush(?:$|[^0-9a-z])
+  - Image|re|i:
+    - (?:^|[^0-9a-z])haldrund\.pid(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])kdevrund\.pid(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chrome Auto-Update Disabled via Registry
+id: 619eac6c-0f03-4699-ae29-5f337877bcf9
+status: test
+description: |-
+  The following analytic detects modifications to Windows registry values that disable Google Chrome auto-updates.
+  Changes to values such as DisableAutoUpdateChecksCheckboxValue = 1, Update{8A69D345-D564-463C-AFF1-A69D9E530F96} = 0, UpdateDefault = 0, and AutoUpdateCheckPeriodMinutes = 0 can prevent Chrome from receiving security updates.
+  This behavior may indicate attempts to bypass update policies, maintain unauthorized extensions, or facilitate malware persistence.
+  Monitoring these registry changes helps identify potential policy violations or malicious activity targeting browser security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chrome_auto_update_disabled_via_registry.yml
+- https://www.gdatasoftware.com/blog/2025/11/38298-learning-about-browser-hijacking
+author: Teoderick Contreras, Splunk
+date: 2026-01-12
+license: Apache-2.0
+tags:
+- attack.t1185
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Google\Update
+  selection_2:
+  - TargetObject|endswith: \DisableAutoUpdateChecksCheckboxValue
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  - TargetObject|endswith:
+    - \AutoUpdateCheckPeriodMinutes
+    - \Update{8A69D345-D564-463C-AFF1-A69D9E530F96}
+    - \UpdateDefault
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  condition: selection and selection_2
+level: medium

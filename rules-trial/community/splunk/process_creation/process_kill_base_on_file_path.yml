@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Process Kill Base On File Path
+id: 5ffaa42c-acdb-11eb-9ad3-acde48001122
+status: test
+description: The following analytic detects the use of `wmic.exe` with the `delete` command to remove an executable path. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, parent processes, and command-line executions. This activity is significant because it often indicates the initial stages of an adversary setting up malicious activities, such as cryptocurrency mining, on an endpoint. If confirmed malicious, this behavior could allow an attacker to disable security tools or other critical processes, facilitating further compromise and persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/process_kill_base_on_file_path.yml
+- https://thedfirreport.com/2020/04/20/sqlserver-or-the-miner-in-the-basement/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - process
+    - executablepath
+    - delete
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: high

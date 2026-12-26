@@ -1,0 +1,64 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Shai-Hulud 2 Exfiltration Artifact Files
+id: 9e7d3c0f-4a5b-6c8d-1e2f-3a4b5c6d7e8f
+status: test
+description: |-
+  Detects creation of exfiltration artifact files associated with Shai-Hulud 2.0 npm supply
+  chain malware. The malware creates cloud.json, contents.json, environment.json, truffleSecrets.json,
+  and actionsSecrets.json files containing harvested credentials from AWS, Azure, GCP, GitHub secrets,
+  and environment variables. These files are staged before being pushed to attacker-controlled repositories.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/shai_hulud_2_exfiltration_artifact_files.yml
+- https://www.wiz.io/blog/shai-hulud-2-0-ongoing-supply-chain-attack
+- https://securelist.com/shai-hulud-worm-infects-500-npm-packages-in-a-supply-chain-attack/117547/
+author: Michael Haag, Splunk
+date: 2025-11-25
+license: Apache-2.0
+tags:
+- attack.t1074.001
+- attack.t1552.001
+- attack.t1195.002
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith:
+    - \truffleSecrets.json
+    - \actionsSecrets.json
+  selection_common:
+    Image|endswith:
+    - \bun.exe
+    - \node.exe
+    TargetFilename|endswith:
+    - \cloud.json
+    - \contents.json
+    - \environment.json
+  filter_assets:
+    TargetFilename|contains:
+    - .xcassets\
+    - \node_modules\
+    - \assets\
+    - \widgets\
+  selection_package_root:
+    TargetFilename|re|i: \\node_modules\\(?:@[^\\]+\\)?[^\\]+\\[^\\]+$
+  filter_output:
+    TargetFilename|re|i: ^[a-z]:\\.+\\(?:dist|build)\\
+  condition: selection or (selection_common and (selection_package_root or not (filter_assets or filter_output)))
+level: high
+changed:
+  why: contents.json is in every iOS project, and the two other common names are ordinary settings files.
+  was: aa098efee2a21026
+tests:
+  match:
+  - Image: C:\Program Files\nodejs\node.exe
+    TargetFilename: C:\Users\anna\repos\x\cloud.json
+  - Image: C:\Program Files\nodejs\node.exe
+    TargetFilename: D:\src\shop\truffleSecrets.json
+  - Image: C:\Users\anna\.bun\bin\bun.exe
+    TargetFilename: D:\src\shop\cloud.json
+  ignore:
+  - Image: C:\Program Files\Git\mingw64\bin\git.exe
+    TargetFilename: D:\src\shop\ios\Shop\Images.xcassets\AppIcon.appiconset\Contents.json
+  - TargetFilename: D:\src\shop\dist\assets\environment.json
+    Image: C:\Program Files\nodejs\node.exe

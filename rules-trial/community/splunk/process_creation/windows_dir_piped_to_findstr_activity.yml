@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Dir Piped to Findstr Activity
+id: 43cd7a59-3d52-4969-a01a-d677630b1426
+status: test
+description: |-
+  The following analytic detects the execution of the `dir` command piped to `findstr` on Windows systems.
+  This technique is commonly used by attackers during the reconnaissance phase to enumerate files, directories, or sensitive data by filtering directory listings for specific strings or patterns.
+  While this command combination can have legitimate administrative uses, adversaries frequently leverage it to locate credentials, configuration files, or other high-value targets on a compromised system.
+  If confirmed malicious, this activity could indicate an attacker is actively mapping the file system in preparation for data exfiltration, lateral movement, or further exploitation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_dir_piped_to_findstr_activity.yml
+author: Raven Tait, Splunk
+date: 2026-07-30
+license: Apache-2.0
+tags:
+- attack.t1119
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: 'dir *|*findstr '
+  condition: selection
+level: low

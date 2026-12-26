@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Query Registry UnInstall Program List
+id: 535fd4fc-7151-4062-9d7e-e896bea77bf6
+status: test
+description: The following analytic detects an access request on the uninstall registry key. It leverages Windows Security Event logs, specifically event code 4663. This activity is significant because adversaries or malware can exploit this key to gather information about installed applications, aiding in further attacks. If confirmed malicious, this behavior could allow attackers to map out installed software, potentially identifying vulnerabilities or software to exploit, leading to further system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_query_registry_uninstall_program_list.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.redline_stealer
+author: Teoderick Contreras, Splunk
+date: 2023-05-02
+license: Apache-2.0
+tags:
+- attack.t1012
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectName|contains: \Microsoft\Windows\CurrentVersion\Uninstall\\
+  filter_known:
+    ProcessName|startswith:
+    - C:\Windows\ImmersiveControlPanel\
+    - C:\Windows\explorer.exe
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\msiexec.exe
+    - C:\Windows\System32\CompatTelRunner.exe
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  condition: selection and not filter_known
+level: medium
+changed:
+  why: 'No program is excluded: Settings, Explorer, the installer service and setup programs read this list.'
+  was: 22b098f2eb965d93
+tests:
+  match:
+  - EventID: 4663
+    ObjectName: \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\7-Zip
+    ProcessName: C:\Users\anna\AppData\Local\Temp\steal.exe
+  ignore:
+  - EventID: 4663
+    ObjectName: \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\7-Zip
+    ProcessName: C:\Windows\ImmersiveControlPanel\SystemSettings.exe

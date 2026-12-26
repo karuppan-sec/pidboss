@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Time Provider Persistence Registry
+id: 5ba382c4-2105-11ec-8d8f-acde48001122
+status: test
+description: |-
+  The following analytic detects suspicious modifications to the time provider registry for persistence and autostart. It leverages data from the Endpoint.Registry data model, focusing on changes to the "CurrentControlSet\\Services\\W32Time\\TimeProviders" registry path.
+  This activity is significant because such modifications are uncommon and can indicate an attempt to establish persistence on a compromised host.
+  If confirmed malicious, this technique allows an attacker to maintain access and execute code automatically upon system boot, potentially leading to further exploitation and control over the affected system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/time_provider_persistence_registry.yml
+- https://pentestlab.blog/2019/10/22/persistence-time-providers/
+- https://attack.mitre.org/techniques/T1547/003/
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-09-29
+license: Apache-2.0
+tags:
+- attack.t1547.003
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \CurrentControlSet\Services\W32Time\TimeProviders\\
+    TargetObject|endswith: \DllName
+  filter:
+    Details:
+    - '%SystemRoot%\System32\vmictimeprovider.dll'
+    - '%SystemRoot%\System32\w32time.dll'
+    - C:\Windows\System32\vmictimeprovider.dll
+    - C:\Windows\System32\w32time.dll
+  condition: selection and not filter
+level: high

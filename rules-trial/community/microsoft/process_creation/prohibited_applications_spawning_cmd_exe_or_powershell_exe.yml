@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Prohibited Applications Spawning cmd.exe or powershell.exe
+id: fc36d683-385a-4ec2-842d-2982dbed97a4
+status: test
+description: Hunts for commonly utilized Microsoft programs (Word, Excel, Publisher, etc) and other programs known to malicious launch powershell or cmd, such as Internet Explorer, Chrome and Firefox.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Cyborg%20Security%20HUNTER/Hunting%20Queries/Prohibited%20Applications%20Spawning%20cmd.exe%20or%20powershell.exe.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.t1102
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])winword\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])EXCEL\.EXE(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])OUTLOOK\.EXE(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])POWERPNT\.EXE(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])visio\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mspub\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Acrobat\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Acrord32\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])chrome\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])iexplore\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])opera\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])firefox\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])mshta\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])zoom\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])utilman\.exe(?:$|[^0-9a-z])
+  selection_2:
+    Image|re|i:
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

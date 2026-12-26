@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable Registry Tool
+id: cd2cf33c-9201-11eb-a10a-acde48001122
+status: test
+description: The following analytic detects modifications to the Windows registry aimed at disabling the Registry Editor (regedit). It leverages data from the Endpoint.Registry data model, specifically monitoring changes to the registry path "*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\DisableRegistryTools" with a value of "0x00000001". This activity is significant because malware, such as RATs or trojans, often disable registry tools to prevent the removal of their entries, aiding in persistence and defense evasion. If confirmed malicious, this could hinder incident response efforts and allow the attacker to maintain control over the compromised system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disable_registry_tool.yml
+- https://any.run/report/ea4ea08407d4ee72e009103a3b77e5a09412b722fdef67315ea63f22011152af/a866d7b1-c236-4f26-a391-5ae32213dfc4#registry
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L174
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-03-31
+license: Apache-2.0
+tags:
+- attack.t1112
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+    Details|exists: true
+  selection_2:
+  - TargetObject|endswith: \SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\DisableRegistryTools
+  - TargetObject|contains: \SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\DisableRegistryTools\\
+  condition: selection and selection_2
+level: high

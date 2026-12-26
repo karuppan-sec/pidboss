@@ -1,0 +1,36 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Ngrok Reverse Proxy on Network (ASIM DNS Solution)
+id: 50b0dfb7-2c94-4eaf-a332-a5936d78c263
+status: test
+description: This detection identifies the top four Ngrok domains from DNS resolution. Ngrok reverse proxy can bypass network defense. While not inherently harmful, it has been used for malicious activities recently.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/DNS%20Essentials/Analytic%20Rules/NgrokReverseProxyOnNetwork.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+- attack.t1572
+- attack.t1090
+- attack.t1102
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    QueryName|re|i: (?:^|[^0-9a-z])(?:ngrok|korgn|lennut\.com)(?:$|[^0-9a-z])
+  filter:
+    QueryName: null
+  filter_website:
+    QueryName|re|i: ^(?:(?:www|docs|dashboard|blog|status|cdn|assets)\.)?ngrok\.com\.?$
+  condition: selection and not filter and not filter_website
+level: medium
+changed:
+  why: The entry 'tunnel.com' fits any name that ends so, for example www.my-tunnel.com. ngrok's website, which only shows pages, matches too.
+  was: ad5cb118bca7b728
+tests:
+  match:
+  - QueryName: tunnel.us.ngrok.com
+  - QueryName: abc.ngrok.io
+  ignore:
+  - QueryName: www.my-tunnel.com
+  - QueryName: ngrok.com

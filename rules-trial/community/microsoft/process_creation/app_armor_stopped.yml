@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: app-armor-stopped
+id: a188fa21-dd3a-4cf9-910b-1384711f7dce
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Sysrv botnet evolution.
+  Sysrv is a Go-based botnet that targets both Windows and Linux servers, and steals resources to mine cryptocurrency.
+  The following query finds instances of the attacker attempting to stop the AppArmor network security service on devices running Linux.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Sysrv-botnet/app-armor-stopped.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|contains: /bin/bash /tmp/
+    CommandLine|re|i: (?:^|[^0-9a-z])service apparmor stop(?:$|[^0-9a-z])
+  condition: selection
+level: medium

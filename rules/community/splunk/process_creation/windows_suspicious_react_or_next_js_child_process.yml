@@ -1,0 +1,141 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious React or Next.js Child Process
+id: baa80bc8-7c9c-4395-b458-b69feb92830a
+status: test
+description: |-
+  This analytic detects Windows processes such as cmd.exe, PowerShell, and common Windows LOLBINs being spawned by React or Next.js application servers.
+  In the context of CVE-2025-55182 / React2Shell / CVE-2025-66478 for Next.js, successful exploitation can lead to arbitrary JavaScript execution on the server, which in turn is used to invoke Node's child_process APIs (for example child_process.execSync) to run OS-level commands.
+  This detection focuses on suspicious child processes where a Next/React server process spawns an uncommon process.
+  Such activity might be a strong indicator of exploitation of the aforementioned vulnerability.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_react_or_next_js_child_process.yml
+- https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
+- https://nextjs.org/blog/CVE-2025-66478
+- https://nvd.nist.gov/vuln/detail/CVE-2025-55182
+- https://gist.github.com/maple3142/48bc9393f45e068cf8c90ab865c0f5f3
+- https://www.wiz.io/blog/critical-vulnerability-in-react-cve-2025-55182
+author: Nasreddine Bencherchali, Splunk
+date: 2025-12-08
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1059.003
+- attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \node.exe
+    ParentCommandLine|contains:
+    - --experimental-https
+    - --experimental-next-config-strip-types
+    - \node_modules\next
+    - next dev
+    - next start
+    - next" start
+    - node_modules\.bin\\\..\next
+    - react-scripts start
+    - start-server.js
+  selection_2:
+    Image|endswith: \bash.exe
+  selection_3:
+    Image|endswith: \bitsadmin.exe
+  selection_4:
+    Image|endswith: \calc.exe
+  selection_5:
+    Image|endswith: \CalculatorApp.exe
+  selection_6:
+    Image|endswith: \certutil.exe
+  selection_7:
+    Image|endswith: \cscript.exe
+  selection_8:
+    Image|endswith: \curl.exe
+  selection_9:
+    Image|endswith: \ftp.exe
+  selection_10:
+    Image|endswith: \ipconfig.exe
+  selection_11:
+    Image|endswith: \mshta.exe
+  selection_12:
+    Image|endswith: \netstat.exe
+  selection_13:
+    Image|endswith: \OpenConsole.exe
+  selection_14:
+    Image|endswith: \powershell.exe
+  selection_15:
+    Image|endswith: \pwsh.exe
+  selection_16:
+    Image|endswith: \regsvr32.exe
+  selection_17:
+    Image|endswith: \rundll32.exe
+  selection_18:
+    Image|endswith: \sh.exe
+  selection_19:
+    Image|endswith: \tftp.exe
+  selection_20:
+    Image|endswith: \wget.exe
+  selection_21:
+    Image|endswith: \win32calc.exe
+  selection_22:
+    Image|endswith: \wmic.exe
+  selection_23:
+    Image|endswith: \wscript.exe
+  selection_24:
+    Image|endswith: \wsl.exe
+  selection_25:
+    Image|endswith: \wt.exe
+  selection_26:
+    Image|endswith: \cmd.exe
+  filter:
+    CommandLine|contains: '/d /s /c '
+  selection_27:
+    Image|endswith: \cmd.exe
+    CommandLine|contains: '/d /s /c '
+  filter_2:
+    CommandLine|contains: git config --local --get remote.origin.url
+  filter_3:
+    CommandLine|contains|all:
+    - 'netstat -ano | findstr /C:'
+    - ' | findstr LISTENING'
+  filter_4:
+    ParentCommandLine|contains: --experimental-https
+    CommandLine|contains: \mkcert\\
+  filter_5:
+    CommandLine|contains:
+    - ' -CAROOT'
+    - ' -install '
+  filter_6:
+    Image|endswith: \cmd.exe
+    CommandLine|re|i:
+    - /d /s /c "(?:npm|pnpm|yarn|yarnpkg)(?:\.cmd)? (?:config get registry|--version|-v)"\s*$
+    - /d /s /c "(?:npm|pnpm|yarn|yarnpkg)(?:\.cmd)?\s+\^?"?(?:install|add)\^?"?(?:\s+\^?"?(?:--?[\w-]+|typescript|@types/(?:react|react-dom|node)|eslint|eslint-config-next)(?:@[\w.-]+)?\^?"?)+"\s*$
+    - /c\s+["']?(?:[a-z]:\\[^"'&|:]*\\)?(?:code|code-insiders|cursor|windsurf|webstorm(?:64)?|idea(?:64)?|sublime_text|notepad\+\+)(?:\.cmd|\.exe)?["']?\s[^&|]*$
+  condition: selection and not filter_6 and (selection_2 or selection_3 or selection_4 or selection_5 or selection_6 or selection_7 or selection_8 or selection_9 or selection_10 or selection_11 or selection_12 or selection_13 or selection_14 or selection_15 or selection_16 or selection_17 or selection_18 or selection_19 or selection_20 or selection_21 or selection_22 or selection_23 or selection_24 or selection_25 or (selection_26 and not filter) or (selection_27 and not (filter_2 or filter_3 or (filter_4 and filter_5))))
+level: high
+changed:
+  why: The development server of Next.js runs npm and opens the editor by itself.
+  was: 57275ed03f26c522
+tests:
+  match:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: C:\Windows\system32\cmd.exe /d /s /c "whoami"
+    ParentImage: C:\Program Files\nodejs\node.exe
+    ParentCommandLine: '"C:\Program Files\nodejs\node.exe" D:\src\shop\node_modules\next\dist\server\lib\start-server.js'
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell -enc AAAA
+    ParentImage: C:\Program Files\nodejs\node.exe
+    ParentCommandLine: node "D:\src\shop\node_modules\next\dist\bin\next" start
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: C:\Windows\system32\cmd.exe /d /s /c "powershell -ep bypass -f C:\Users\Public\code x"
+    ParentImage: C:\Program Files\nodejs\node.exe
+    ParentCommandLine: '"C:\Program Files\nodejs\node.exe" D:\app\node_modules\next\dist\server\lib\start-server.js'
+  ignore:
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: cmd.exe /C code -g D:\src\shop\app\page.tsx:12:3
+    ParentImage: C:\Program Files\nodejs\node.exe
+    ParentCommandLine: '"C:\Program Files\nodejs\node.exe" D:\src\shop\node_modules\next\dist\server\lib\start-server.js'
+  - Image: C:\Windows\System32\cmd.exe
+    CommandLine: C:\Windows\system32\cmd.exe /d /s /c "npm ^"install^" ^"--save-exact^" ^"--save-dev^" ^"typescript^" ^"@types/react^""
+    ParentImage: C:\Program Files\nodejs\node.exe
+    ParentCommandLine: '"C:\Program Files\nodejs\node.exe" D:\app\node_modules\next\dist\server\lib\start-server.js'

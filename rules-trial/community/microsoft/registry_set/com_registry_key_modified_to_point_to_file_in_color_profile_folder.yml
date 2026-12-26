@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: COM Registry Key Modified to Point to File in Color Profile Folder
+id: ed8c9153-6f7a-4602-97b4-48c336b299e1
+status: test
+description: |-
+  This query looks for changes to COM registry keys to point to files in C:\Windows\System32\spool\drivers\color\.
+    This can be used to enable COM hijacking for persistence.
+    Ref: https://www.microsoft.com/security/blog/2022/07/27/untangling-knotweed-european-private-sector-offensive-actor-using-0-day-exploits/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/COMRegistryKeyModifiedtoPointtoFileinColorDrivers.yaml
+author: Microsoft Security Research
+license: MIT
+tags:
+- attack.persistence
+- attack.t1574
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: HKLM\SOFTWARE\Classes\CLSID
+    Details|re|i: (?:^|[^0-9a-z])System32\\spool\\drivers\\color(?:$|[^0-9a-z])
+  selection_2:
+    TargetObject|contains:
+    - '{ddc05a5a-351a-4e06-8eaf-54ec1bc2dcea}'
+    - '{1f486a52-3cb1-48fd-8f50-b8dc300d9f9d}'
+    - '{4590f811-1d3a-11d0-891f-00aa004b2e24}'
+    - '{4de225bf-cf59-4cfc-85f7-68b90f185355}'
+    - '{F56F6FDD-AA9D-4618-A949-C1B91AF43B1A}'
+  condition: selection and selection_2
+level: medium

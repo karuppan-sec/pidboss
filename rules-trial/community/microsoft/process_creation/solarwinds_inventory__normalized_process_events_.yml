@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: SolarWinds Inventory (Normalized Process Events)
+id: c3f1606e-48eb-464e-a60c-d53af5a5796e
+status: test
+description: Beyond your internal software management systems, it is possible you may not have visibility into your entire footprint of SolarWinds installations.  This is intended to help use process execution information to discovery any systems that have SolarWinds processes
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/ASimProcess/imProcess_SolarWindsInventory.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1072
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i: (?:^|[^0-9a-z])solarwinds(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell ScheduleTask
+id: ddf82fcb-e9ee-40e3-8712-a50b5bf323fc
+status: test
+description: The following analytic detects potential malicious activities involving PowerShell's task scheduling cmdlets. It leverages PowerShell Script Block Logging (EventCode 4104) to identify unusual or suspicious use of cmdlets like 'New-ScheduledTask' and 'Set-ScheduledTask'. This activity is significant as attackers often use these cmdlets for persistence and remote execution of malicious code. If confirmed malicious, this could allow attackers to maintain access, deliver additional payloads, or execute ransomware, leading to data theft or other severe impacts. Immediate investigation and mitigation are crucial to prevent further compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_scheduletask.yml
+- https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/?view=windowsserver2022-ps
+- https://thedfirreport.com/2023/06/12/a-truly-graceful-wipe-out/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1053.005/T1053.005.yaml#L78
+author: Michael Haag, Splunk
+date: 2023-06-12
+license: Apache-2.0
+tags:
+- attack.t1053.005
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - New-ScheduledTask
+    - New-ScheduledTaskAction
+    - New-ScheduledTaskSettingsSet
+    - New-ScheduledTaskTrigger
+    - Register-ClusteredScheduledTask
+    - Register-ScheduledTask
+    - Set-ClusteredScheduledTask
+    - Set-ScheduledTask
+    - Start-ScheduledTask
+    - Enable-ScheduledTask
+  condition: selection
+level: medium

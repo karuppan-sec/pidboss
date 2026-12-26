@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SqlWriter SQLDumper DLL Sideload
+id: 2ed89ba9-c6c7-46aa-9f08-a2a1c2955aa3
+status: test
+description: The following analytic detects the abuse of SqlWriter and SQLDumper executables to sideload the vcruntime140.dll library. It leverages Sysmon EventCode 7 logs, focusing on instances where SQLDumper.exe or SQLWriter.exe load vcruntime140.dll, excluding legitimate loads from the System32 directory. This activity is significant as it indicates potential DLL sideloading, a technique used by adversaries to execute malicious code within trusted processes. If confirmed malicious, this could allow attackers to execute arbitrary code, maintain persistence, and evade detection by blending with legitimate processes.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_sqlwriter_sqldumper_dll_sideload.yml
+- https://www.mandiant.com/resources/blog/apt29-wineloader-german-political-parties
+- https://www.zscaler.com/blogs/security-research/european-diplomats-targeted-spikedwine-wineloader
+author: Michael Haag, Teoderick Contreras, Splunk
+date: 2024-04-04
+license: Apache-2.0
+tags:
+- attack.t1574.001
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith:
+    - \SQLDumper.exe
+    - \SQLWriter.exe
+    ImageLoaded|endswith: \vcruntime140.dll
+  filter:
+    ImageLoaded|startswith:
+    - C:\Windows\System32\
+    - C:\Windows\SysWOW64\
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  condition: selection and not filter
+level: high
+changed:
+  why: A 32-bit SQLDumper.exe loads the library from SysWOW64, and programs can bring a copy below Program Files.
+  was: e5193590fc5a175e
+tests:
+  match:
+  - Image: C:\Users\Public\SqlWriter.exe
+    ImageLoaded: C:\Users\Public\vcruntime140.dll
+  ignore:
+  - Image: C:\Program Files (x86)\Microsoft SQL Server\160\Shared\SQLDumper.exe
+    ImageLoaded: C:\Windows\SysWOW64\vcruntime140.dll

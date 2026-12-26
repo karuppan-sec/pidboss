@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: python-based-attacks-on-macos
+id: 5a227ae6-1f40-499a-a4cc-6f6a0cc4d286
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Python abuse on macOS
+  The Python programming language comes bundled with macOS. In threat intelligence gathered from macOS endpoints, we have observed numerous attacks run with EmPyre, a Python-based post-exploitation framework similar to PowerShell Empire for Windows.
+  The following query checks for Microsoft Office documents that run Python scripts.
+  Reference - https://www.powershellempire.com/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/python-based-attacks-on-macos.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    AncestorImages|contains:
+    - \Microsoft Word|
+    - \Microsoft Excel|
+    Image|endswith: \Python
+    CommandLine|re|i: '[A-Za-z0-9]{50}'
+  condition: selection
+level: medium

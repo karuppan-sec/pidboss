@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Process accessed LSASS from unbacked memory
+id: a1b305af-363b-4b70-a3be-ca54ad3a088c
+status: test
+description: Identifies processes accessing LSASS from unmapped or unbacked memory regions. This physics-based behavior strongly indicates process hollowing or shellcode injection credential dumping, bypassing standard hooks without relying on file-backed binaries.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/WindowsEvent/LsassAccessFromUnbackedMemory.yaml
+author: Younes Al Taleb
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1003.001
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    '|re|i|all':
+    - (?:^|[^0-9a-z])lsass\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UNKNOWN(?:$|[^0-9a-z])
+    TargetImage|endswith: \lsass.exe
+    CallTrace|re|i: (?:^|[^0-9a-z])UNKNOWN(?:$|[^0-9a-z])
+    GrantedAccess:
+    - '0x1010'
+    - '0x1410'
+    - '0x1fffff'
+    - '0x10'
+    - '0x143a'
+  condition: selection
+level: medium

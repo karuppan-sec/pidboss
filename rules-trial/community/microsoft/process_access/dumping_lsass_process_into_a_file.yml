@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dumping LSASS Process Into a File
+id: a7b9df32-1367-402d-b385-882daf6e3020
+status: test
+description: |-
+  Adversaries may attempt to access credential material stored in the process memory of the Local Security Authority Subsystem Service (LSASS).
+  After a user logs on, the system generates and stores a variety of credential materials in LSASS process memory.
+  These credential materials can be harvested by an administrative user or system and used to conduct lateral movement using alternate authentication materials.
+  As well as in-memory techniques, the LSASS process memory can be dumped from the target host and analyzed on a local system.
+  Ref: https://attack.mitre.org/techniques/T1003/001/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/DumpingLSASSProcessIntoaFile.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.credential-access
+- attack.t1003.001
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    GrantedAccess: '0x1FFFFF'
+    TargetImage: C:\Windows\System32\lsass.exe
+    CallTrace|re|i:
+    - (?:^|[^0-9a-z])dbghelp\.dll(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])dbgcore\.dll(?:$|[^0-9a-z])
+  condition: selection
+level: high

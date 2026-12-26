@@ -1,0 +1,15 @@
+[Unit]
+Description=PIDboss server and web portal
+After=network-online.target
+
+[Service]
+# Tailscale's address appears some time after boot, so keep trying.
+ExecStart=%h/edr-server/edr-server --data %h/edr-server/data --agents ADDRESS:8420 --portal ADDRESS:8421 --rules %h/edr-server/collection
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target

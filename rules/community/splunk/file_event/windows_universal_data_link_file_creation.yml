@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Universal Data Link File Creation
+id: aac9ade1-dc8b-4f15-9586-4665d01b8645
+status: test
+description: |-
+  Detects the creation of Universal Data Link (UDL) files.
+  This could indicate a phishing technique that exploits UDL files, which are typically used in Windows for database connections.
+  Attackers might leverage UDL files to bypass email filters and capture user credentials by tricking victims into testing a connection to a malicious server.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_universal_data_link_file_creation.yml
+- https://trustedsec.com/blog/oops-i-udld-it-again
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1204.002
+- attack.t1566.001
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: .udl
+  selection_place:
+    TargetFilename|contains:
+    - \Downloads\
+    - \Desktop\
+    - \Temp\
+    - \INetCache\
+    - \Content.Outlook\
+  condition: selection and selection_place
+level: medium
+changed:
+  why: '''.udl'' is also the interface language of UniFFI; fetching such a library writes .udl files.'
+  was: df862c2a9395f2e3
+tests:
+  match:
+  - TargetFilename: C:\Users\anna\AppData\Local\Microsoft\Windows\INetCache\Content.Outlook\AB12\invoice.udl
+  - TargetFilename: C:\Users\anna\Downloads\invoice.udl
+  ignore:
+  - TargetFilename: C:\Users\anna\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\uniffi_macros-0.28.0\src\test.udl

@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Invoke-PowerShellTcpOneLine Usage (Normalized Process Events)
+id: a2b58512-1298-4a25-a4c7-88ddfed78b0d
+status: test
+description: Invoke-PowerShellTcpOneLine is a PowerShell script to create a simple and small reverse shell. It can be abused by attackers to exfiltrate data. This query looks for command line activity similar to Invoke-PowerShellTcpOneLine.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/ASimProcess/imProcess_Invoke-PowerShellTcpOneLine.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.exfiltration
+- attack.t1011
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])PowerShell_ISE\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i: \$client = New-Object System\.Net\.Sockets\.TCPClient(?:$|[^0-9a-z])
+  condition: selection
+level: medium

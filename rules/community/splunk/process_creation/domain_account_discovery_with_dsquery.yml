@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Domain Account Discovery with Dsquery
+id: b1a8ce04-04c2-11ec-bea7-acde48001122
+status: test
+description: The following analytic identifies the execution of `dsquery.exe` with command-line arguments used to discover domain users. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant as it indicates potential reconnaissance efforts by adversaries to map out domain users, which is a common precursor to further attacks. If confirmed malicious, this behavior could allow attackers to gain insights into user accounts, facilitating subsequent actions like privilege escalation or lateral movement within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/domain_account_discovery_with_dsquery.yml
+- https://jpcertcc.github.io/ToolAnalysisResultSheet/details/dsquery.htm
+- https://attack.mitre.org/techniques/T1087/002/
+author: Teoderick Contreras, Mauricio Velazco, Splunk
+date: 2021-08-25
+license: Apache-2.0
+tags:
+- attack.t1087.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \dsquery.exe
+    CommandLine|contains: user
+  condition: selection
+level: medium

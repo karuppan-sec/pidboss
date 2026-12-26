@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Default Group Policy Object Modified with GPME
+id: eaf688b3-bb8f-454d-b105-920a862cd8cb
+status: test
+description: The following analytic detects modifications to default Group Policy Objects (GPOs) using the Group Policy Management Editor (GPME). It leverages the Endpoint data model to identify processes where `mmc.exe` executes `gpme.msc` with specific GUIDs related to default GPOs. This activity is significant because default GPOs, such as the `Default Domain Controllers Policy` and `Default Domain Policy`, are critical for enforcing security policies across the domain. If malicious, such modifications could allow an attacker to gain further access, establish persistence, or deploy malware across numerous hosts, severely compromising the network's security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_default_group_policy_object_modified_with_gpme.yml
+- https://attack.mitre.org/techniques/T1484/
+- https://attack.mitre.org/techniques/T1484/001
+- https://www.trustedsec.com/blog/weaponizing-group-policy-objects-access/
+- https://adsecurity.org/?p=2716
+- https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/dn265969(v=ws.11)
+author: Mauricio Velazco, Splunk
+date: 2023-04-24
+license: Apache-2.0
+tags:
+- attack.t1484.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \mmc.exe
+    CommandLine|contains: gpme.msc
+  selection_2:
+    CommandLine|contains:
+    - 31B2F340-016D-11D2-945F-00C04FB984F9
+    - 6AC1786C-016F-11D2-945F-00C04fB984F9
+  condition: selection and selection_2
+level: high

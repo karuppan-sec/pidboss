@@ -1,0 +1,49 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows DNS Query Request by Telegram Bot API
+id: 86f66f44-94d9-412d-a71d-5d8ed0fef72e
+status: test
+description: The following analytic detects the execution of a DNS query by a process to the associated Telegram API domain, which could indicate access via a Telegram bot commonly used by malware for command and control (C2) communications. By monitoring DNS queries related to Telegram's infrastructure, the detection identifies potential attempts to establish covert communication channels between a compromised system and external malicious actors. This behavior is often observed in cyberattacks where Telegram bots are used to receive commands or exfiltrate data, making it a key indicator of suspicious or malicious activity within a network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/network/windows_dns_query_request_by_telegram_bot_api.yml
+- https://www.splunk.com/en_us/blog/security/threat-advisory-telegram-crypto-botnet-strt-ta01.html
+author: Teoderick Contreras, Splunk
+date: 2021-08-03
+license: Apache-2.0
+tags:
+- attack.t1071.004
+- attack.t1102.002
+logsource:
+  product: windows
+  category: dns_query
+detection:
+  selection:
+    QueryName: api.telegram.org
+  filter:
+    Image|endswith: \telegram.exe
+  filter_browser:
+    Image|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|Users\\[^\\]+\\AppData\\Local(?:\\Programs)?)\\(?:Google\\Chrome|Microsoft\\Edge(?:WebView)?|Mozilla Firefox|BraveSoftware\\Brave-Browser|Vivaldi|Opera(?: GX)?)\\(?:[^\\]+\\){0,2}(?:chrome|msedge|msedgewebview2|firefox|brave|vivaldi|opera)\.exe$'
+  filter_installed:
+    Image|startswith:
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  selection_script:
+    Image|endswith:
+    - \pwsh.exe
+    - \python.exe
+    - \pythonw.exe
+  condition: selection and not filter and not filter_browser and (selection_script or not filter_installed)
+level: medium
+changed:
+  why: Every program but telegram.exe counts. Guides for bots have the user open api.telegram.org/bot.../getUpdates in the browser, and home server programs send their messages this way.
+  was: 11c71bcbfc39fb20
+tests:
+  match:
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    QueryName: api.telegram.org
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    QueryName: api.telegram.org
+  - QueryName: api.telegram.org
+    Image: C:\Program Files\PowerShell\7\pwsh.exe
+  ignore:
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    QueryName: api.telegram.org

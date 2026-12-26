@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Injection Remote Thread
+id: 8a618ade-ca8f-4d04-b972-2d526ba59924
+status: test
+description: The following analytic detects suspicious remote thread execution in processes such as Taskmgr.exe, calc.exe, and notepad.exe, which may indicate process injection by malware like Qakbot. This detection leverages Sysmon EventCode 8 to identify remote thread creation in specific target processes. This activity is significant as it often signifies an attempt by malware to inject malicious code into legitimate processes, potentially leading to unauthorized code execution. If confirmed malicious, this could allow attackers to execute arbitrary code, escalate privileges, or maintain persistence on the compromised host.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_injection_remote_thread.yml
+- https://twitter.com/pr0xylife/status/1585612370441031680?s=46&t=Dc3CJi4AnM-8rNoacLbScg
+- https://thedfirreport.com/2023/06/12/a-truly-graceful-wipe-out/
+author: Teoderick Contreras, Splunk
+date: 2022-10-28
+license: Apache-2.0
+tags:
+- attack.t1055.002
+logsource:
+  product: windows
+  category: create_remote_thread
+detection:
+  selection:
+    TargetImage|endswith:
+    - \calc.exe
+    - \CalculatorApp.exe
+    - \cmd.exe
+    - \dxdiag.exe
+    - \explorer.exe
+    - \mobsync.exe
+    - \msra.exe
+    - \notepad.exe
+    - \OneDriveSetup.exe
+    - \ping.exe
+    - \powershell.exe
+    - \rdpclip.exe
+    - \Taskmgr.exe
+    - \wermgr.exe
+    - \win32calc.exe
+    - \xwizard.exe
+  condition: selection
+level: high

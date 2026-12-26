@@ -1,0 +1,20 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Hurricane Panda activity
+id: c8a459ae-cb3e-46c0-82b1-670649dd3e7a
+status: test
+description: |-
+  Original Sigma Rule: https://github.com/SigmaHQ/sigma/blob/master/deprecated/windows/proc_creation_win_apt_hurricane_panda.yml
+  Questions via Twitter: @janvonkirchheim.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Hurricane%20Panda%20activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - CommandLine|endswith: ' localgroup administrators admin /add'
+  - CommandLine|re|i: \\Win64\.exe(?:$|[^0-9a-z])
+  condition: selection
+level: medium

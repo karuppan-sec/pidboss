@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Decoy User Account Authentication Attempt
+id: a4dbc292-87eb-11ec-a8a3-0242ac120002
+status: test
+description: "The query detects authentication attempts from a decoy user account. \nA decoy user account is explicitly created and monitored to alert the SOC, indicating a malicious activity when the account is in use."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/DecoyUserAccountAuthenticationAttempt.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.lateral-movement
+- attack.t1021
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID:
+    - 4624
+    - 4625
+    TargetUserName:
+    - DecoyUser1
+    - DecoyUser2
+  condition: selection
+level: medium

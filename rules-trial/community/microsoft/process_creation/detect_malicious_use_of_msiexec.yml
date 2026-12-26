@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: detect-malicious-use-of-msiexec
+id: 7a5597de-7e99-470d-944f-acb163b9cb14
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Msiexec abuse.
+  Msiexec.exe is a Windows component that installs files with the .msi extension. These kinds of files are Windows installer packages, and are used by a wide array of legitimate software. However, malicious actors can re-purpose msiexec.exe for living-off-the-land attacks, where they use legitimate system binaries on the compromised device to perform attacks.
+  The following query detects activity associated with misuse of msiexec.exe, particularly alongside mimikatz, a common credential dumper and privilege escalation tool.
+  Reference - https://www.varonis.com/blog/what-is-mimikatz/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/detect-malicious-use-of-msiexec-msiexec.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.privilege-escalation
+- attack.credential-access
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \msiexec.exe
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])http(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])return(?:$|[^0-9a-z])
+  condition: selection
+level: medium

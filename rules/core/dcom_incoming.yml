@@ -1,0 +1,18 @@
+id: dcom-incoming
+title: Desktop program accepted a remote connection (DCOM control)
+level: high
+tags: [attack.lateral-movement, attack.t1021.003]
+logsource: {category: network_connection, product: windows}
+detection:
+  program:
+    Image|endswith: ['\explorer.exe', '\mmc.exe', '\excel.exe', '\winword.exe', '\outlook.exe', '\powerpnt.exe']
+    Initiated: 'false'
+    Protocol: 'tcp'
+  filter_same_machine:
+    SourceIp|cidr: ['127.0.0.0/8', '::1/128']
+  condition: program and not filter_same_machine
+tests:
+  match:
+    - {Image: 'C:\Windows\explorer.exe', Initiated: false, Protocol: tcp, SourceIp: 10.0.2.16}
+  ignore:
+    - {Image: 'C:\Windows\explorer.exe', Initiated: true, Protocol: tcp, SourceIp: 10.0.2.16}

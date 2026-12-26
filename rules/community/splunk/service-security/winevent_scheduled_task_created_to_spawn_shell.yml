@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: WinEvent Scheduled Task Created to Spawn Shell
+id: 203ef0ea-9bd8-11eb-8201-acde48001122
+status: test
+description: The following analytic detects the creation of scheduled tasks designed to execute commands using native Windows shells like PowerShell, Cmd, Wscript, or Cscript. It leverages Windows Security EventCode 4698 to identify when such tasks are registered. This activity is significant as it may indicate an attempt to establish persistence or execute malicious commands on a system. If confirmed malicious, this could allow an attacker to maintain access, execute arbitrary code, or escalate privileges, posing a severe threat to the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/winevent_scheduled_task_created_to_spawn_shell.yml
+- https://research.checkpoint.com/2021/irans-apt34-returns-with-an-updated-arsenal/
+- https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/event.aspx?eventID=4698
+- https://redcanary.com/threat-detection-report/techniques/scheduled-task-job/
+- https://docs.microsoft.com/en-us/windows/win32/taskschd/time-trigger-example--scripting-?redirectedfrom=MSDN
+author: Michael Haag, Splunk
+date: 2021-04-08
+license: Apache-2.0
+tags:
+- attack.t1053.005
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4698
+    TaskContent|re|i: (?:^|[\\/>"'\s;&|=(])(?:powershell|pwsh|wscript|cscript|cmd|sh|ksh|zsh|bash|scrcons)\.exe
+  condition: selection
+level: high
+changed:
+  why: The names are searched without a boundary, so any program ending in 'sh.exe' counts as a shell.
+  was: 2ee27603285d5f93
+tests:
+  match:
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>powershell.exe</Command></Exec></Actions></Task>
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>"C:\Program Files\Git\bin\sh.exe"</Command></Exec></Actions></Task>
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>a.exe</Command><Arguments>/c &quot;cmd.exe /c x&quot;</Arguments></Command></Exec></Actions></Task>
+  ignore:
+  - EventID: 4698
+    TaskContent: <Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\Program Files\Vendor\Refresh.exe</Command></Exec></Actions></Task>

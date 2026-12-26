@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: MacOceanLotusBackdoor
+id: 02b7dd9d-397a-4726-9761-1130b663f8cf
+status: test
+description: |-
+  Backdoor processes associated with OceanLotus Mac Malware Backdoor.
+  References:.
+  Https://blog.trendmicro.com/trendlabs-security-intelligence/new-macos-backdoor-linked-to-oceanlotus-found/.
+  OS platforms: Macintosh.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/MacOceanLotusBackdoor.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \screenassistantd
+    - \spellagentd
+  condition: selection
+level: medium

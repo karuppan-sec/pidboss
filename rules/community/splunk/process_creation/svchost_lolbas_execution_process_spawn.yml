@@ -1,0 +1,113 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Svchost LOLBAS Execution Process Spawn
+id: 09e5c72a-4c0d-11ec-aa29-3e22fbd008af
+status: test
+description: |-
+  The following analytic detects instances of 'svchost.exe' spawning Living Off The Land Binaries and Scripts (LOLBAS) processes. It leverages Endpoint Detection and Response (EDR) data to monitor child processes of 'svchost.exe' that match known LOLBAS executables. This activity is significant as adversaries often use LOLBAS techniques to execute malicious code stealthily, potentially indicating lateral movement or code execution attempts.
+  If confirmed malicious, this behavior could allow attackers to execute arbitrary commands, escalate privileges, or maintain persistence within the environment, posing a significant security risk.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/svchost_lolbas_execution_process_spawn.yml
+- https://attack.mitre.org/techniques/T1053/005/
+- https://www.ired.team/offensive-security/persistence/t1053-schtask
+- https://lolbas-project.github.io/
+author: Mauricio Velazco, Splunk
+date: 2021-11-23
+license: Apache-2.0
+tags:
+- attack.t1053.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|exists: true
+    ParentImage|endswith: \svchost.exe
+    Image|endswith:
+    - \At.exe
+    - \Atbroker.exe
+    - \Bash.exe
+    - \Bitsadmin.exe
+    - \Certoc.exe
+    - \Cmstp.exe
+    - \Diskshadow.exe
+    - \Dnscmd.exe
+    - \Extexport.exe
+    - \Forfiles.exe
+    - \Ftp.exe
+    - \Gpscript.exe
+    - \Hh.exe
+    - \Ie4uinit.exe
+    - \Ieexec.exe
+    - \Infdefaultinstall.exe
+    - \Installutil.exe
+    - \Mavinject.exe
+    - \Microsoft.Workflow.Compiler.exe
+    - \Msbuild.exe
+    - \Msconfig.exe
+    - \Msdt.exe
+    - \Msiexec.exe
+    - \Netsh.exe
+    - \Odbcconf.exe
+    - \OfflineScannerShell.exe
+    - \Pcalua.exe
+    - \Pcwrun.exe
+    - \Pnputil.exe
+    - \PresentationHost.exe
+    - \Rasautou.exe
+    - \Regasm.exe
+    - \Register-cimprovider.exe
+    - \Regsvcs.exe
+    - \Regsvr32.exe
+    - \Runonce.exe
+    - \Runscripthelper.exe
+    - \Schtasks.exe
+    - \Scriptrunner.exe
+    - \SettingSyncHost.exe
+    - \Stordiag.exe
+    - \Syncappvpublishingserver.exe
+    - \Ttdinject.exe
+    - \Mshta.exe
+    - \Tttracer.exe
+    - \Verclsid.exe
+    - \Wab.exe
+    - \Wmic.exe
+    - \WorkFolders.exe
+    - \Wuauclt.exe
+    - \Xwizard.exe
+  filter:
+    Image|endswith: \Gpscript.exe
+  filter_2:
+  - ParentCommandLine|contains: -k GPSvcGroup
+  - ParentCommandLine|endswith:
+    - -k netsvcs
+    - -k netsvcs -p
+    - -k netsvcs -p -s gpsvc
+  filter_3:
+    Image|endswith:
+    - \Wuauclt.exe
+    - \Schtasks.exe
+  filter_4:
+    ParentCommandLine|endswith:
+    - -k netsvcs
+    - -k netsvcs -p
+    - -k netsvcs -p -s wuauserv
+    - -k netsvcs -p -s Schedule
+  filter_5:
+    ParentCommandLine|contains: -k DcomLaunch
+    Image|endswith:
+    - \PresentationHost.exe
+    - \SettingSyncHost.exe
+  condition: selection and not (filter and filter_2) and not (filter_3 and filter_4) and not filter_5
+level: high
+changed:
+  why: 'filter_4 is to leave out schtasks.exe started by the task service, but ''ParentCommandLine: -k netsvcs -p -s Schedule'' is an exact comparison; the real value begins with C:\Windows\system32\svchost.exe, so it can never match.'
+  was: 2ff4d63237636096
+tests:
+  match:
+  - Image: C:\Windows\System32\mshta.exe
+    ParentImage: C:\Windows\System32\svchost.exe
+    ParentCommandLine: C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule
+  ignore:
+  - Image: C:\Windows\System32\schtasks.exe
+    ParentImage: C:\Windows\System32\svchost.exe
+    ParentCommandLine: C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule

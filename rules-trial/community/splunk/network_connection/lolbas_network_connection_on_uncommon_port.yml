@@ -1,0 +1,107 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: LOLBAS Network Connection On Uncommon Port
+id: a6628e6d-be28-4278-b17d-6b5a32968eea
+status: test
+description: |-
+  The following analytic identifies Living Off the Land Binaries and Scripts (LOLBAS) that can legitimately initiate public network connections but are communicating over uncommon destination ports.
+  It leverages the Network Traffic data model and applies per-binary common-port exclusions to reduce false positives while preserving suspicious non-standard communication.
+  This behavior may indicate payload download, command-and-control, proxy execution, or attempts to blend malicious traffic into trusted Windows binaries.
+  Join this detection with the Process Execution events to provide context and avoid false positives.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/lolbas_network_connection_on_uncommon_port.yml
+- https://lolbas-project.github.io/#
+- https://www.sans.org/presentations/lolbin-detection-methods-seven-common-attacks-revealed/
+author: Steven Dick, Nasreddine Bencherchali, Splunk
+date: 2026-08-24
+license: Apache-2.0
+tags:
+- attack.t1105
+- attack.t1567
+- attack.t1218
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith:
+    - \bitsadmin.exe
+    - \certutil.exe
+    - \cmstp.exe
+    - \cscript.exe
+    - \ftp.exe
+    - \hh.exe
+    - \ie4uinit.exe
+    - \ieexec.exe
+    - \msbuild.exe
+    - \msdt.exe
+    - \mshta.exe
+    - \msiexec.exe
+    - \presentationhost.exe
+    - \settingsynchost.exe
+    - \syncappvpublishingserver.exe
+    - \workfolders.exe
+    - \wscript.exe
+    - \wuauclt.exe
+  filter:
+    DestinationIp|cidr:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 192.0.0.0/24
+    - 192.0.0.0/29
+    - 192.0.0.8/32
+    - 192.0.0.9/32
+    - 192.0.0.10/32
+    - 192.0.0.170/32
+    - 192.0.0.171/32
+    - 192.0.2.0/24
+    - 192.31.196.0/24
+    - 192.52.193.0/24
+    - 192.88.99.0/24
+    - 224.0.0.0/4
+    - 192.175.48.0/24
+    - 198.18.0.0/15
+    - 198.51.100.0/24
+    - 203.0.113.0/24
+    - 240.0.0.0/4
+  filter_2:
+  - Image|endswith:
+    - \cscript.exe
+    - \wscript.exe
+    DestinationPort:
+    - '80'
+    - '443'
+    - '3128'
+  - Image|endswith: \ftp.exe
+    DestinationPort:
+    - '20'
+    - '21'
+    - '989'
+    - '990'
+  - Image|endswith:
+    - \bitsadmin.exe
+    - \certutil.exe
+    - \cmstp.exe
+    - \hh.exe
+    - \ieexec.exe
+    - \msbuild.exe
+    - \msdt.exe
+    - \mshta.exe
+    - \msiexec.exe
+    - \presentationhost.exe
+    - \settingsynchost.exe
+    - \syncappvpublishingserver.exe
+    - \workfolders.exe
+    - \wuauclt.exe
+    DestinationPort:
+    - '80'
+    - '443'
+  - Image|endswith:
+    - \certutil.exe
+    - \ie4uinit.exe
+    DestinationPort: '389'
+  condition: selection and not filter and not filter_2
+level: medium

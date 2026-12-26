@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Strix - AI penetration testing agent on a host (3)
+id: 533042e3-ce3e-5e0f-ac10-88facbc7ac39-3
+status: test
+description: 'Identifies hosts running the Strix agent: strix commands with a target or scan mode, installs of the strix-agent package, its Docker sandbox and caido-cli proxy, its strix_runs result folders and its telemetry endpoint.'
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/MultipleDataSources/StrixAgentOnHost.yaml
+author: Anton Guzhevskiy
+license: MIT
+tags:
+- attack.resource-development
+- attack.reconnaissance
+- attack.t1588.002
+- attack.t1595.002
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationHostname|re|i: (?:^|[^0-9a-z])strix\.gateway\.scarf\.sh(?:$|[^0-9a-z])
+  condition: selection
+level: medium

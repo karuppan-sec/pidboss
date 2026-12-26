@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows EFI Volume Mount Attempt Via Mountvol
+id: 6ee1d152-56c7-40e8-8db0-edb0074a6bb2
+status: test
+description: |-
+  Detects attempts to mount the EFI volume.
+  The EFI system partition (ESP) is a special partition on a data storage device (usually a hard disk drive or solid-state drive) that computers adhering to the UEFI (Unified Extensible Firmware Interface) specification use to store data necessary for the system to boot, such as bootloaders, device drivers, and system utilities.
+  This is used with attacks such as PKFail to modify the system on boot.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_efi_volume_mount_attempt_via_mountvol.yml
+- https://www.binarly.io/blog/pkfail-untrusted-platform-keys-undermine-secure-boot-on-uefi-ecosystem
+author: Raven Tait, Splunk
+date: 2021-12-08
+license: Apache-2.0
+tags:
+- attack.t1204.002
+- attack.t1542
+- attack.t1688
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: \s[-/]s(?:\s|$)
+  selection_2:
+  - Image|endswith: \mountvol.exe
+  - OriginalFileName: MOUNTVOL.EXE
+  condition: selection and selection_2
+level: medium
+changed:
+  why: '''-S'' ignores case and matches inside a folder name such as photo-share; removing a mount point then looks like mounting the EFI partition.'
+  was: 76661d1784cfda98
+tests:
+  match:
+  - Image: C:\Windows\System32\mountvol.exe
+    CommandLine: 'mountvol B: /S'
+  ignore:
+  - Image: C:\Windows\System32\mountvol.exe
+    CommandLine: mountvol D:\mnt\photo-share /D

@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Boot or Logon Autostart Execution In Startup Folder
+id: 99d157cb-923f-4a00-aee9-1f385412146f
+status: test
+description: The following analytic detects the creation of files in the Windows %startup% folder, a common persistence technique. It leverages the Endpoint.Filesystem data model to identify file creation events in this specific directory. This activity is significant because adversaries often use the startup folder to ensure their malicious code executes automatically upon system boot or user logon. If confirmed malicious, this could allow attackers to maintain persistence on the host, potentially leading to further system compromise and unauthorized access to sensitive information.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_boot_or_logon_autostart_execution_in_startup_folder.yml
+- https://attack.mitre.org/techniques/T1204/002/
+- https://www.fortinet.com/blog/threat-research/chaos-ransomware-variant-sides-with-russia
+author: Teoderick Contreras, Splunk
+date: 2023-01-16
+license: Apache-2.0
+tags:
+- attack.t1547.001
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains: \Microsoft\Windows\Start Menu\Programs\Startup\\
+  condition: selection
+level: medium

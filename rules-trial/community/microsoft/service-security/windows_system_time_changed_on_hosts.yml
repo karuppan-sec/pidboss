@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Time changed on hosts
+id: 9fd6f61d-2cc3-48de-acf5-7194e78d6ea1
+status: test
+description: Identifies when the system time was changed on a Windows host which can indicate potential timestomping activities.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/WindowsSystemTimeChange.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1070
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4616
+  filter:
+    ProcessName|re|i:
+    - :\\Windows\\System32\\svchost\.exe(?:$|[^0-9a-z])
+    - :\\Program Files\\VMware\\VMware Tools\\vmtoolsd\.exe(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

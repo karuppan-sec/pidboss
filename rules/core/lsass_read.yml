@@ -1,0 +1,39 @@
+id: lsass-read
+title: Process opened LSASS with memory-read access
+level: high
+tags: [attack.credential-access, attack.t1003.001]
+logsource: {category: process_access, product: windows}
+detection:
+  lsass:
+    TargetImage|endswith: '\lsass.exe'
+    # Second-to-last hex digit odd: the 0x10 bit, PROCESS_VM_READ, is set.
+    GrantedAccess|re|i: '^0x[0-9a-f]*[13579bdf][0-9a-f]$'
+  filter_windows:
+    SourceImage:
+      - 'C:\Windows\System32\csrss.exe'
+      - 'C:\Windows\System32\wininit.exe'
+      - 'C:\Windows\System32\lsass.exe'
+      - 'C:\Windows\System32\wbem\WmiPrvSE.exe'
+      - 'C:\Windows\System32\msiexec.exe'
+      - 'C:\Windows\SysWOW64\msiexec.exe'
+      - 'C:\Windows\System32\MRT.exe'
+  # Antivirus, updaters and other installed software do this all day. The gap
+  # this leaves is a dumping tool placed in Program Files, which other rules
+  # watch for by its call trace, its command line and the dump file it writes.
+  filter_installed:
+    SourceImage|startswith: ['C:\Program Files\', 'C:\Program Files (x86)\']
+  filter_defender:
+    SourceImage|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+    SourceImage|endswith: '\MsMpEng.exe'
+  condition: lsass and not 1 of filter_*
+tests:
+  match:
+    # Dumping through a Windows program must still alert.
+    - {SourceImage: 'C:\Windows\System32\rundll32.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1010'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Temp\csrss.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+  ignore:
+    - {SourceImage: 'C:\Program Files (x86)\Dropbox\Update\DropboxUpdate.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1418'}
+    - {SourceImage: 'C:\Windows\System32\Taskmgr.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1000'}
+    - {SourceImage: 'C:\Windows\System32\csrss.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}

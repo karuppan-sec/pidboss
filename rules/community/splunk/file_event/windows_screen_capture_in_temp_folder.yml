@@ -1,0 +1,53 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Screen Capture in TEMP folder
+id: 00524d1f-a032-46f5-9108-e7d9f01bfb3c
+status: test
+description: The following analytic detects the creation of screen capture files by the Braodo stealer malware. This stealer is known to capture screenshots of the victim's desktop as part of its data theft activities. The detection focuses on identifying unusual screen capture activity, especially when images are saved in directories often used by malware, such as temporary or hidden folders. Monitoring for these files helps to quickly identify malicious screen capture attempts, allowing security teams to respond and mitigate potential information exposure before sensitive data is compromised.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_screen_capture_in_temp_folder.yml
+- https://x.com/suyog41/status/1825869470323056748
+- https://g0njxa.medium.com/from-vietnam-to-united-states-malware-fraud-and-dropshipping-98b7a7b2c36d
+author: Teoderick Contreras, Splunk
+date: 2024-10-18
+license: Apache-2.0
+tags:
+- attack.t1113
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith:
+    - \screenshot.png
+    - \screenshot.jpg
+    - \screenshot.bmp
+    TargetFilename|contains: \temp\\
+  selection_writer:
+  - Image|contains:
+    - \Users\Public\
+    - \Temp\
+    - \Downloads\
+    - \AppData\Roaming\
+    - :\ProgramData\
+  - Image|endswith:
+    - \powershell.exe
+    - \wscript.exe
+    - \mshta.exe
+  selection_direct:
+    TargetFilename|re|i: \\temp\\(?:\d{1,3}\\)?screenshot\.(?:png|jpg|bmp)$
+  condition: selection_direct or (selection and selection_writer)
+level: medium
+changed:
+  why: Browser tests and chat programs save a screenshot.png below Temp too. It now has to lie in Temp itself or come from a suspicious program, and no longer counts as high.
+  was: 8abbd0a70731bd0b
+tests:
+  match:
+  - Image: C:\Python311\python.exe
+    TargetFilename: C:\Users\anna\AppData\Local\Temp\2\screenshot.png
+  - Image: C:\Users\Public\Document\python.exe
+    TargetFilename: C:\Users\anna\AppData\Local\Temp\DE_1\Screenshot.png
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    TargetFilename: C:\Users\anna\AppData\Local\Temp\screenshot.png
+  ignore:
+  - Image: C:\Program Files\Python313\python.exe
+    TargetFilename: C:\Users\anna\AppData\Local\Temp\pytest-of-anna\pytest-12\test_login0\screenshot.png

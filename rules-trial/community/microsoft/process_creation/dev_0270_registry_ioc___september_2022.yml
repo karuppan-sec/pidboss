@@ -1,0 +1,49 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Dev-0270 Registry IOC - September 2022
+id: 2566e99f-ad0f-472a-b9ac-d3899c9283e6
+status: test
+description: The query below identifies modification of registry by Dev-0270 actor to disable security feature as well as to add ransom notes
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Dev%200270%20Detection%20and%20Hunting/Analytic%20Rules/Dev-0270RegistryIOCSep2022.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.impact
+- attack.t1486
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])reg(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKLM\\SOFTWARE\\Policies\\
+    - /v(?:$|[^0-9a-z])
+    - /t(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])REG_DWORD(?:$|[^0-9a-z])
+    - /d(?:$|[^0-9a-z])
+    - /f(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])DisableRealtimeMonitoring(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseTPMKey(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseTPMKeyPIN(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])UseAdvancedStartup(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])EnableBDEWithNoTPM(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RecoveryKeyMessageSource(?:$|[^0-9a-z])
+  selection_3:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])reg(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])HKLM\\SOFTWARE\\Policies\\
+    - /v(?:$|[^0-9a-z])
+    - /t(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])REG_DWORD(?:$|[^0-9a-z])
+    - /d(?:$|[^0-9a-z])
+    - /f(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RecoveryKeyMessage(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Your drives are Encrypted!
+    CommandLine|contains: '@'
+  condition: (selection and selection_2) or selection_3
+level: high

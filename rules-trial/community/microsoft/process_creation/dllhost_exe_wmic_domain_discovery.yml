@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: DLLHost.exe WMIC domain discovery
+id: dc612ff9-88ac-4968-97c1-6789cd48c5d8
+status: test
+description: Identify dllhost.exe using WMIC to discover additional hosts and associated domain.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Ransomware/DEV-0270/DLLHost.exe%20WMIC%20domain%20discovery.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.reconnaissance
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \dllhost.exe
+    ParentCommandLine: dllhost.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])wmic computersystem get domain(?:$|[^0-9a-z])
+  condition: selection
+level: medium

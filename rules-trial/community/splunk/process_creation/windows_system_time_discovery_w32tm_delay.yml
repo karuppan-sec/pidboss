@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System Time Discovery W32tm Delay
+id: b2cc69e7-11ba-42dc-a269-59c069a48870
+status: test
+description: The following analytic identifies the use of the w32tm.exe utility with the /stripchart function, which is indicative of DCRat malware delaying its payload execution. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on specific command-line arguments used by w32tm.exe. This activity is significant as it may indicate an attempt to evade detection by delaying malicious actions such as C2 communication and beaconing. If confirmed malicious, this behavior could allow an attacker to maintain persistence and execute further malicious activities undetected.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_system_time_discovery_w32tm_delay.yml
+- https://cert.gov.ua/article/405538
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.dcrat
+- https://www.mandiant.com/resources/analyzing-dark-crystal-rat-backdoor
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1124/T1124.yaml#L42
+author: Teoderick Contreras, Splunk
+date: 2022-07-27
+license: Apache-2.0
+tags:
+- attack.t1124
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \w32tm.exe
+    CommandLine|contains|all:
+    - ' /stripchart '
+    - ' /computer:localhost '
+    - ' /period:'
+    - ' /dataonly '
+    - ' /samples:'
+  condition: selection
+level: medium

@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: locate-surfbuyer-downloader-decoding-activity
+id: 1f60df62-6551-48f6-8e65-64f61ff43def
+status: test
+description: |-
+  This query was originally published in the threat analytics report, OSX/SurfBuyer adware campaign.
+  It will return results if a shell script has furtively attempted to decode and save a file to a /tmp folder.
+  If discovered on your system, this kind of activity might be associated with SurfBuyer, which is adware that installs a browser extension to take control of several major web browsers, including Safari, Google Chrome, and Firefox.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/locate-surfbuyer-downloader-decoding-activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:^|[^0-9a-z])base64(?:$|[^0-9a-z])
+    CommandLine|contains: /tmp/e_
+  condition: selection
+level: medium

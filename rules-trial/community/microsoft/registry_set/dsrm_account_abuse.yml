@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: DSRM Account Abuse
+id: 979c42dd-533e-4ede-b18b-31a84ba8b3d6
+status: test
+description: |-
+  This query detects an abuse of the DSRM account in order to maintain persistence and access to the organization's Active Directory.
+  Ref: https://adsecurity.org/?p=1785
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/SecurityEvent/DSRMAccountAbuse.yaml
+author: Vasileios Paschalidis
+license: MIT
+tags:
+- attack.persistence
+- attack.t1098
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|re|i: (?:^|[^0-9a-z])HKLM\\System\\CurrentControlSet\\Control\\Lsa\\DsrmAdminLogonBehavior(?:$|[^0-9a-z])
+    Details: DWORD (0x00000002)
+  condition: selection
+level: high

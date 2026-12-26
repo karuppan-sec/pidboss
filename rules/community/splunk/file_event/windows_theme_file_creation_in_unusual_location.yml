@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Theme File Creation in Unusual Location
+id: a11f5f36-2c32-4323-8cb0-0fec84b3188d
+status: test
+description: Detects theme files being created in unusual locations. These files, used to customize desktop appearances, have been used for remote code execution and NTLM coercion attacks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_theme_file_creation_in_unusual_location.yml
+- https://www.darkreading.com/vulnerabilities-threats/recurring-windows-flaw-could-expose-user-credentials
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1187
+- attack.t1557.001
+- attack.t1021.002
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+    - \Desktop\\
+    - \Documents\\
+    - \Downloads\\
+    - \Temp\\
+    TargetFilename|endswith: .theme
+  filter_icons:
+    TargetFilename|endswith:
+    - \index.theme
+    - \cursor.theme
+  filter_drupal:
+    TargetFilename|re|i: \\(?:core\\(?:themes|profiles|modules|tests)|themes\\(?:contrib|custom))\\.*\.theme$
+  condition: selection and not filter_icons and not filter_drupal
+level: medium
+changed:
+  why: Programs made with GTK or Qt bring icon themes with a file named index.theme.
+  was: 05bbc170d21d7ba1
+tests:
+  match:
+  - TargetFilename: C:\Users\anna\Downloads\aero.theme
+  ignore:
+  - TargetFilename: C:\Users\anna\AppData\Local\Temp\_MEI12345\share\icons\hicolor\index.theme
+  - TargetFilename: C:\Users\anna\Downloads\drupal-11.1.0\core\themes\claro\claro.theme

@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: detect-doublepulsar-execution
+id: 10a17179-d143-476d-80cd-c5a6cca66d59
+status: test
+description: |-
+  This query was originally published in the threat analytics report, Motivated miners.
+  Doublepulsar is a backdoor developed by the National Security Agency (NSA). First disclosed in 2017, it is now used by many malicious actors. Software patches are available.
+  The following query detects possible DoublePulsar execution events.
+  See Detect web server exploitation by DoublePulsar for a query that detects behaviors associated with campaigns that use DoublePulsar.
+  References:
+  https://www.microsoft.com/wdsi/threats/malware-encyclopedia-description?Name=Trojan:Win32/DoublePulsar&threatId=-2147239036
+  https://www.scmagazine.com/home/security-news/cybercrime/doublepulsar-malware-spreading-rapidly-in-the-wild-following-shadow-brokers-dump/
+  https://support.microsoft.com/help/4013389/title
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/detect-doublepulsar-execution.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Hashes|contains: be855cd1bfc1e1446a3390c693f29e2a3007c04e
+  selection_2:
+    CommandLine|contains|all:
+    - targetport
+    - targetip
+  selection_3:
+    CommandLine|contains:
+    - payload
+    - verifybackdoor
+  condition: selection or (selection_2 and selection_3)
+level: medium

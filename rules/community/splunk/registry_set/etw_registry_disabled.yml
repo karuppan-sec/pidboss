@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: ETW Registry Disabled
+id: 8ed523ac-276b-11ec-ac39-acde48001122
+status: test
+description: |-
+  Detects a write of zero to the ETWEnabled DWORD at the root of the .NET Framework registry key. It covers the native and redirected 32-bit registry paths.
+  This setting can suppress common language runtime ETW events from newly started .NET Framework processes using the affected registry view.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/etw_registry_disabled.yml
+- https://gist.github.com/Cyb3rWard0g/a4a115fd3ab518a0e593525a379adee3
+- https://blog.xpnsec.com/hiding-your-dotnet-complus-etwenabled/
+- https://learn.microsoft.com/en-us/dotnet/framework/performance/controlling-logging
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1685/T1685.yaml#L1547-L1566
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-10-07
+license: Apache-2.0
+tags:
+- attack.t1127
+- attack.t1685
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+  selection_2:
+  - TargetObject|endswith:
+    - \SOFTWARE\Microsoft\.NETFramework\ETWEnabled
+    - \SOFTWARE\WOW6432Node\Microsoft\.NETFramework\ETWEnabled
+  - TargetObject|contains:
+    - \SOFTWARE\Microsoft\.NETFramework\ETWEnabled\\
+    - \SOFTWARE\WOW6432Node\Microsoft\.NETFramework\ETWEnabled\\
+  condition: selection and selection_2
+level: high

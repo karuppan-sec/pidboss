@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows WinSCP Configuration Security Access
+id: 90013cc4-585b-4437-a95f-099933974f3e
+status: test
+description: |-
+  This analytic detects unauthorized access to the WinSCP security configuration folder by processes other than WinSCP itself.
+  WinSCP stores sensitive SSH and FTP session credentials, including passwords and private key references, under the user profile path Martin Prikryl\WinSCP 2\Configuration\Security. Information-stealing malware such as Phantom Stealer targets this directory to harvest stored credentials for exfiltration.
+  The detection uses Windows Security Event 4663 (Object Access) to identify any non-WinSCP process reading or accessing files within this path, which is abnormal during routine system operation.
+  Analysts should investigate the accessing process, its parent, and any associated network activity to determine whether a credential theft attempt is underway.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_winscp_configuration_security_access.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.phantom_stealer
+- https://www.proofpoint.com/us/blog/threat-insight/not-safe-work-tracking-and-investigating-stealerium-and-phantom-infostealers
+author: Teoderick Contreras, Splunk
+date: 2026-06-24
+license: Apache-2.0
+tags:
+- attack.t1552.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4663
+    ObjectName|contains: \Martin Prikryl\WinSCP 2\Configuration\Security
+  filter:
+    ProcessName|endswith:
+    - :\Program Files (x86)\WinSCP\WinSCP.exe
+    - :\Program Files\WinSCP\WinSCP.exe
+    - \AppData\Local\Programs\WinSCP\WinSCP.exe
+  condition: selection and not filter
+level: medium
+changed:
+  why: WinSCP itself counted when it was installed for one user only.
+  was: a05d71d080e55f51
+tests:
+  match:
+  - EventID: 4663
+    ObjectName: \REGISTRY\USER\S-1-5-21-1-2-3-1001\SOFTWARE\Martin Prikryl\WinSCP 2\Configuration\Security
+    ProcessName: C:\Users\anna\AppData\Local\Temp\steal.exe
+  ignore:
+  - EventID: 4663
+    ObjectName: \REGISTRY\USER\S-1-5-21-1-2-3-1001\SOFTWARE\Martin Prikryl\WinSCP 2\Configuration\Security
+    ProcessName: C:\Users\anna\AppData\Local\Programs\WinSCP\WinSCP.exe

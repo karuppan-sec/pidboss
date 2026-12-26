@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PE file dropped in Color Profile Folder
+id: f68a5046-b7eb-4f69-9519-1e99708bb9e0
+status: test
+description: |-
+  This query looks for writes of PE files to C:\Windows\System32\spool\drivers\color\.
+    This is a common directory used by malware, as well as some legitimate programs, and writes of PE files to the folder should be monitored.
+    Ref: https://www.microsoft.com/security/blog/2022/07/27/untangling-knotweed-european-private-sector-offensive-actor-using-0-day-exploits/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/DeviceFileEvents/PEfiledroppedinColorDriversFolder.yaml
+author: Pete Bryan
+license: MIT
+tags:
+- attack.execution
+- attack.t1203
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: (?:^|[^0-9a-z])C:\\Windows\\System32\\spool\\drivers\\color\\
+    TargetFilename|endswith:
+    - .exe
+    - .dll
+  condition: selection
+level: medium

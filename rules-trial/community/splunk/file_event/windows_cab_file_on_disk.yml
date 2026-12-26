@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows CAB File on Disk
+id: 622f08d0-69ef-42c2-8139-66088bc25acd
+status: test
+description: |-
+  The following analytic detects .cab files being written to disk.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on events where the file name is '*.cab' and the action is 'write'.
+  This activity can be significant as .cab files can be used to deliver malicious payloads, including embedded .url files that execute harmful code.
+  If confirmed malicious, this behavior could lead to unauthorized code execution and potential system compromise.
+  Analysts should review the file path and associated artifacts for further investigation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cab_file_on_disk.yml
+- https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2023-10-25-IOCs-from-DarkGate-activity.txt
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2023-11-16
+license: Apache-2.0
+tags:
+- attack.t1566.001
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: .cab
+  filter:
+  - TargetFilename|contains:
+    - \AppData\Local\Microsoft\\
+    - \Windows Kits\10\ADK\Installers\\
+  - TargetFilename|startswith:
+    - C:\Program Files (x86)\\
+    - C:\Program Files\\
+    - C:\ProgramData\Microsoft\\
+    - C:\ProgramData\Package Cache\\
+    - C:\Windows\appcompat\\
+    - C:\Windows\Logs\CBS\\
+    - C:\Windows\servicing\\
+    - C:\Windows\SoftwareDistribution\\
+    - C:\Windows\System32\\
+    - C:\Windows\SystemApps\\
+    - C:\Windows\SysWOW64\\
+    - C:\Windows\WinSxS\\
+  condition: selection and not filter
+level: medium

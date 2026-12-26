@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell Encoded Command Execution
+id: d2d3bbc2-6e57-4043-ab24-988a6a6c88db
+status: test
+description: Looks for valid variations of the -EncodedCommand parameter. Commonly used to encode or obfuscate commands, and not all occurrences are malicious.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Cyborg%20Security%20HUNTER/Hunting%20Queries/Powershell%20Encoded%20Command%20Execution.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.execution
+- attack.t1027
+- attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: powershell.exe
+    CommandLine|re|i: -[Ee^]{1,2}[NnCcOoDdEeMmAaPpHh^`]+\s+"?[a-zA-Z0-9+/=]{6,}
+  condition: selection
+level: medium

@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows AppCertDLL Modification Via Registry
+id: 547d98dd-6d6e-4aa4-be91-a1a119f48df3
+status: test
+description: |-
+  This analytic detects attempts to modify AppCertDLL registry entries.
+  Values under this registry entry are used to specify DLLs loaded by the Windows Session Manager.
+  Such modifications can be abused by attackers to load malicious code early in the system startup process, enabling persistent malware execution with high privileges.
+  If confirmed malicious, this behavior may lead to system compromise, persistence, and the evasion of security controls.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_appcertdll_modification_via_registry.yml
+- https://www.hexacorn.com/blog/2013/01/19/beyond-good-ol-run-key-part-3/
+author: Nasreddine Bencherchali, Splunk
+date: 2026-07-27
+license: Apache-2.0
+tags:
+- attack.t1546.009
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Control\Session Manager\AppCertDLLs\\
+    Details|exists|all:
+    - true
+    - true
+  condition: selection
+level: medium

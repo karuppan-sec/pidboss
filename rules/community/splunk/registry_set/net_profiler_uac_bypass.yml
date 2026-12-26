@@ -1,0 +1,41 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: NET Profiler UAC bypass
+id: 0252ca80-e30d-11eb-8aa3-acde48001122
+status: test
+description: The following analytic detects modifications to the registry aimed at bypassing the User Account Control (UAC) feature in Windows. It identifies changes to the .NET COR_PROFILER_PATH registry key, which can be exploited to load a malicious DLL via mmc.exe. This detection leverages data from the Endpoint.Registry datamodel, focusing on specific registry paths and values. Monitoring this activity is crucial as it can indicate an attempt to escalate privileges or persist within the environment. If confirmed malicious, this could allow an attacker to execute arbitrary code with elevated privileges, compromising system integrity.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/net_profiler_uac_bypass.yml
+- https://offsec.almond.consulting/UAC-bypass-dotnet.html
+author: Teoderick Contreras, Splunk
+date: 2021-07-08
+license: Apache-2.0
+tags:
+- attack.t1548.002
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details|endswith: .dll
+  selection_2:
+  - TargetObject|endswith: \Environment\COR_PROFILER_PATH
+  - TargetObject|contains: \Environment\COR_PROFILER_PATH\\
+  filter_installed:
+    TargetObject|startswith: HKLM\
+    Details|startswith:
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+  condition: selection and selection_2 and not filter_installed
+level: high
+changed:
+  why: Agents such as Datadog or New Relic set COR_PROFILER_PATH for the whole PC during installation. The attack uses the user's own environment.
+  was: ec338b75b285a682
+tests:
+  match:
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Environment\COR_PROFILER_PATH
+    Details: C:\Users\anna\AppData\Local\Temp\p.dll
+  - TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment\COR_PROFILER_PATH
+    Details: C:\Users\Public\p.dll
+  ignore:
+  - TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment\COR_PROFILER_PATH
+    Details: C:\Program Files\Datadog\.NET Tracer\win-x64\Datadog.Trace.ClrProfiler.Native.dll

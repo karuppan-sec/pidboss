@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Logon Script Event Trigger Execution
+id: 4c38c264-1f74-11ec-b5fa-acde48001122
+status: test
+description: The following analytic detects the modification of the UserInitMprLogonScript registry entry, which is often used by attackers to establish persistence and gain privilege escalation upon system boot. It leverages data from the Endpoint.Registry data model, focusing on changes to the specified registry path. This activity is significant because it is a common technique used by APT groups and malware to ensure their payloads execute automatically when the system starts. If confirmed malicious, this could allow attackers to maintain persistent access and potentially escalate their privileges on the compromised host.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/logon_script_event_trigger_execution.yml
+- https://attack.mitre.org/techniques/T1037/001/
+author: Teoderick Contreras, Splunk
+date: 2021-09-28
+license: Apache-2.0
+tags:
+- attack.t1037.001
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+  - TargetObject|endswith: \Environment\UserInitMprLogonScript
+  - TargetObject|contains: \Environment\UserInitMprLogonScript\\
+  condition: selection
+level: high

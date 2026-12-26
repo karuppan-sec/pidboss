@@ -1,0 +1,50 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Permission Modification using Takeown App
+id: fa7ca5c6-c9d8-11eb-bce9-acde48001122
+status: test
+description: The following analytic detects the modification of file or directory permissions using the takeown.exe Windows application. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that include process GUID, process name, and command-line details. This activity is significant because it is a common technique used by ransomware to take ownership of files or folders for encryption or deletion. If confirmed malicious, this could lead to unauthorized access, data encryption, or data destruction, severely impacting the integrity and availability of critical data.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/permission_modification_using_takeown_app.yml
+- https://research.nccgroup.com/2020/06/23/wastedlocker-a-new-ransomware-variant-developed-by-the-evil-corp-group/
+author: Teoderick Contreras, Splunk
+date: 2021-06-10
+license: Apache-2.0
+tags:
+- attack.t1222
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \takeown.exe
+    CommandLine|contains: /f
+  selection_2:
+  - CommandLine|contains:
+    - :\Windows
+    - '%windir%'
+    - '%systemroot%'
+    - \System32
+    - :\Program Files
+    - '%programfiles%'
+    - :\ProgramData\Microsoft
+  - CommandLine|re|i: /f\s+["']?c:\\*\*?["']?(?:\s|$)
+  - CurrentDirectory|contains: :\Windows
+    CommandLine|re|i: /f\s+["']?[^\s"':\\/%]+["']?(?:\s|$)
+  - CommandLine|re|i: /f\s+["']?(?:sethc|utilman|osk|magnify|narrator|displayswitch|atbroker)\.exe["']?(?:\s|$)
+  condition: selection and selection_2
+level: medium
+changed:
+  why: takeown always needs /f, so every use fires, e.g. the common 'Take ownership' menu entry on files from an old PC.
+  was: 3c2f79086fcd3ca7
+tests:
+  match:
+  - Image: C:\Windows\System32\takeown.exe
+    CommandLine: takeown.exe /f C:\Windows\System32\taskmgr.exe
+  - Image: C:\Windows\System32\takeown.exe
+    CommandLine: takeown /a /r /d y /f "%windir%\System32"
+  - Image: C:\Windows\System32\takeown.exe
+    CommandLine: takeown /f utilman.exe /a
+    CurrentDirectory: C:\Windows\System32
+  ignore:
+  - Image: C:\Windows\System32\takeown.exe
+    CommandLine: takeown /f "D:\OldPC\Documents" /r /d y

@@ -1,0 +1,40 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell Remote Thread To Known Windows Process
+id: ec102cb2-a0f5-11eb-9b38-acde48001122
+status: test
+description: |-
+  The following analytic detects suspicious PowerShell processes attempting to inject code into critical Windows processes using CreateRemoteThread.
+  It leverages Sysmon EventCode 8 to identify instances where PowerShell spawns threads in processes like svchost.exe, csrss.exe, and others.
+  This activity is significant as it is commonly used by malware such as TrickBot and offensive tools like Cobalt Strike to execute malicious payloads, establish reverse shells, or download additional malware.
+  If confirmed malicious, this behavior could lead to unauthorized code execution, privilege escalation, and persistent access within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_remote_thread_to_known_windows_process.yml
+- https://thedfirreport.com/2021/01/11/trickbot-still-alive-and-well/
+author: Teoderick Contreras, Splunk
+date: 2021-04-26
+license: Apache-2.0
+tags:
+- attack.t1055
+logsource:
+  product: windows
+  category: create_remote_thread
+detection:
+  selection:
+    SourceImage|endswith:
+    - \powershell_ise.exe
+    - \powershell.exe
+    - \pwsh.exe
+    TargetImage|endswith:
+    - \csrss.exe
+    - \explorer.exe
+    - \gpupdate.exe
+    - \services.exe
+    - \smss.exe
+    - \spoolsv.exe
+    - \svchost.exe
+    - \taskhost.exe
+    - \userinit.exe
+    - \wininit.exe
+    - \winlogon.exe
+  condition: selection
+level: high

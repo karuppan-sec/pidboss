@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Monitoring tool - ISLOnline - Create Process
+id: dbcc7dcc-fa1e-46fa-84ee-06701c7094b8
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_ISLOnline_createproc.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Company|re|i:
+    - (?:^|[^0-9a-z])Xlab(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ISL Online(?:$|[^0-9a-z])
+    Product|re|i:
+    - (?:^|[^0-9a-z])ISL Light(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])launch(?:$|[^0-9a-z])
+  condition: selection
+level: medium

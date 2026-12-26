@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: UMWorkerProcess Creating Webshell
+id: 60d15bd4-1fad-4a70-bc3b-094dc1c5e554
+status: test
+description: This query detects unusual file content created by UMWorkerProcess, indicating exploitation of CVE-2021-26858 to generate a web shell. More related queries can be found on the Microsoft Security Response Center blog.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Web%20Shells%20Threat%20Protection/Hunting%20Queries/umworkerprocess-creating-webshell.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.persistence
+- attack.initial-access
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \UMWorkerProcess.exe
+  filter:
+    TargetFilename|endswith:
+    - \CacheCleanup.bin
+    - \cleanup.bin
+  filter_2:
+    TargetFilename|endswith: .txt
+  filter_3:
+    TargetFilename|endswith: .LOG
+  filter_4:
+    TargetFilename|endswith: .cfg
+  condition: selection and not filter and not filter_2 and not filter_3 and not filter_4
+level: medium

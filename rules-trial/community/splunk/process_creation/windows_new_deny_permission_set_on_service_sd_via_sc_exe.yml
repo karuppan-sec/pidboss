@@ -1,0 +1,56 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows New Deny Permission Set On Service SD Via Sc.EXE
+id: d0f6a5e5-dbfd-46e1-8bd5-2e2905947c33
+status: test
+description: |-
+  The following analytic detects changes in a service security descriptor where a new deny ace has been added.
+  It leverages data from Endpoint Detection and Response (EDR) agents, specifically searching for any process execution involving the "sc.exe" binary with the "sdset" flag targeting any service and adding a dedicated deny ace to specific groups.
+  If confirmed malicious, this could allow an attacker to escalate their privileges, blind defenses and more.
+  Investigate appropariate services and groups to determine if the behavior is malicious.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_new_deny_permission_set_on_service_sd_via_sc_exe.yml
+- https://www.sans.org/blog/red-team-tactics-hiding-windows-services/
+- https://news.sophos.com/wp-content/uploads/2020/06/glupteba_final-1.pdf
+- https://attack.mitre.org/techniques/T1564/
+author: Nasreddine Bencherchali, Michael Haag, Splunk
+date: 2024-12-06
+license: Apache-2.0
+tags:
+- attack.t1564
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - 'sdset '
+    - (D;
+  selection_2:
+    CommandLine|contains:
+    - ;IU
+    - ;S-1-5-4
+    - ;SU
+    - ;S-1-5-6
+    - ;BA
+    - ;S-1-5-32-544
+    - ;SY
+    - ;S-1-5-18
+    - ;WD
+    - ;S-1-1-0
+    - ;AU
+    - ;S-1-5-11
+    - ;LS
+    - ;S-1-5-19
+  selection_3:
+  - Image|endswith: \sc.exe
+  - OriginalFileName: sc.exe
+  filter:
+    CommandLine|contains:
+    - macmnsvc
+    - masvc
+    - McAfeeFramework
+    - mfefire
+    - mfemms
+    - mfevtp
+  condition: selection and selection_2 and selection_3 and not filter
+level: medium

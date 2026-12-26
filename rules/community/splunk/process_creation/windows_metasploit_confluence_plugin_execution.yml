@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Metasploit Confluence Plugin Execution
+id: 3a3d1f35-5985-4827-b2ad-965467303c59
+status: test
+description: |-
+  Detects the malicious java plugin execution used by metasploit for Atlassian Confluence exploitation.
+  This usually leads to the download of meterpreter giving the actor full control over the Confluence server.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_metasploit_confluence_plugin_execution.yml
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1608
+- attack.t1505.003
+- attack.t1190
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \Atlassian\Confluence\jre\bin\java.exe
+    CommandLine|contains|all:
+    - '-classpath '
+    - \AppData\Local\Temp\~spawn
+    - .Payload
+  condition: selection
+level: high

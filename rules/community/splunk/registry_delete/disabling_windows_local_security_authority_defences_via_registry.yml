@@ -1,0 +1,44 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disabling Windows Local Security Authority Defences via Registry
+id: 45cd08f8-a2c9-4f4e-baab-e1a0c624b0ab
+status: test
+description: The following analytic identifies the deletion of registry keys that disable Local Security Authority (LSA) protection and Microsoft Defender Device Guard. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on registry actions and paths associated with LSA and Device Guard settings. This activity is significant because disabling these defenses can leave a system vulnerable to various attacks, including credential theft and unauthorized code execution. If confirmed malicious, this action could allow attackers to bypass critical security mechanisms, leading to potential system compromise and persistent access.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disabling_windows_local_security_authority_defences_via_registry.yml
+- https://docs.microsoft.com/en-us/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection
+- https://docs.microsoft.com/en-us/windows/security/identity-protection/credential-guard/credential-guard-manage
+author: Dean Luxton,Teoderick Contreras Splunk
+date: 2022-09-08
+license: Apache-2.0
+tags:
+- attack.t1556
+logsource:
+  product: windows
+  category: registry_delete
+detection:
+  selection:
+  - TargetObject|endswith:
+    - \Lsa\LsaCfgFlags
+    - \Lsa\RunAsPPL
+  - TargetObject|contains:
+    - \Lsa\LsaCfgFlags\\
+    - \Lsa\RunAsPPL\\
+    - \SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\\
+  filter_policy:
+    Image:
+    - C:\Windows\System32\svchost.exe
+    - C:\Windows\System32\mmc.exe
+  condition: selection and not filter_policy
+level: high
+changed:
+  why: When a Group Policy changes, Windows (svchost.exe) first deletes the values of the old policy, also those below DeviceGuard.
+  was: 694083413956d2f3
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\EnableVirtualizationBasedSecurity
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RunAsPPL
+  ignore:
+  - Image: C:\Windows\System32\svchost.exe
+    TargetObject: HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\HVCIMATRequired

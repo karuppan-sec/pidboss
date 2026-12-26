@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows PowerShell WMI Win32 ScheduledJob
+id: 47c69803-2c09-408b-b40a-063c064cbb16
+status: test
+description: The following analytic detects the use of the Win32_ScheduledJob WMI class via PowerShell script block logging. This class, which manages scheduled tasks, is disabled by default due to security concerns and must be explicitly enabled through registry modifications. The detection leverages PowerShell event code 4104 and script block text analysis. Monitoring this activity is crucial as it may indicate malicious intent, especially if the class was enabled by an attacker. If confirmed malicious, this could allow attackers to persist in the environment by creating scheduled tasks.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_wmi_win32_scheduledjob.yml
+- https://securityonline.info/wmiexec-regout-get-outputdata-response-from-registry/
+- https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-scheduledjob
+author: Michael Haag, Splunk
+date: 2023-03-27
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: win32_scheduledjob
+  condition: selection
+level: high

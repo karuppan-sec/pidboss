@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious Child Process of Consent.EXE
+id: 8194b5d4-41ae-4ce7-adfb-92d375e341d2
+status: test
+description: |-
+  The following analytic detects unexpected child processes spawned by consent.exe, the Windows UAC consent dialog binary.
+  Consent.exe is responsible solely for rendering the UAC elevation prompt and should not spawn child processes under normal operating conditions; child process creation from this parent is a known indicator of UAC bypass and privilege escalation techniques.
+  The detection identifies any executable launched as a child of consent.exe, excluding the expected WerFault.exe error reporting process, which may legitimately appear in crash scenarios.
+  This behavior is associated with UAC bypass exploits and has been observed in multiple post-exploitation frameworks as a means of obtaining elevated privileges without triggering a visible UAC prompt.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_child_process_of_consent_exe.yml
+- https://securelist.com/cve-2024-30051/112618/
+author: Raven Tait, Splunk
+date: 2026-07-30
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1548.002
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \consent.exe
+    Image|endswith: .exe
+  filter:
+    Image|endswith: \WerFault.exe
+  condition: selection and not filter
+level: medium

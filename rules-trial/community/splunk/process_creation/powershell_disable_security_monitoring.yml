@@ -1,0 +1,76 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell Disable Security Monitoring
+id: c148a894-dd93-11eb-bf2a-acde48001122
+status: test
+description: |-
+  The following analytic identifies attempts to disable Windows Defender
+  real-time behavior monitoring via PowerShell commands. It detects the use of specific
+  `Set-MpPreference` parameters that disable various security features. This activity
+  is significant as it is commonly used by malware such as RATs, bots, or Trojans
+  to evade detection by disabling antivirus protections. If confirmed malicious, this
+  action could allow an attacker to operate undetected, leading to potential data
+  exfiltration, further system compromise, or persistent access within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_disable_security_monitoring.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1562.001/T1562.001.md#atomic-test-15---tamper-with-windows-defender-atp-powershell
+- https://docs.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2022-ps
+- https://github.com/redcanaryco/atomic-red-team/blob/61080b19460f2c6431c31689d58063c5f6c1f8fb/atomics/T1562.001/T1562.001.yaml#L328
+author: Michael Haag, Nasreddine Bencherchali, Splunk
+date: 2021-07-05
+license: Apache-2.0
+tags:
+- attack.t1685
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: Set-MpPreference
+  selection_2:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  selection_3:
+    CommandLine|contains:
+    - DisableArchiveScanning
+    - DisableBehaviorMonitoring
+    - DisableBlockAtFirstSeen
+    - DisableCatchupFullScan
+    - DisableCatchupQuickScan
+    - DisableIOAVProtection
+    - DisableRealtimeMonitoring
+    - DisableRemovableDriveScanning
+    - DisableRestorePoint
+    - DisableScanningMappedNetworkDrivesForFullScan
+    - DisableScanningNetworkFiles
+    - DisableScriptScanning
+    - drdsc
+    - 'dsnf '
+    - 'drtm '
+    - 'dioavp '
+    - 'dscrptsc '
+    - 'dbaf '
+    - 'darchsc '
+    - 'dcfsc '
+    - 'dbm '
+  selection_4:
+    CommandLine|contains:
+    - ' $true'
+    - ' 1'
+  selection_5:
+    CommandLine|contains|all:
+    - PUAProtection
+    - disable
+  selection_6:
+    CommandLine|contains: CloudBlockLevel
+  selection_7:
+    CommandLine|contains:
+    - ' $false'
+    - ' 0'
+  condition: selection and selection_2 and ((selection_3 and selection_4) or selection_5 or (selection_6 and selection_7))
+level: high

@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Disable Restricted Admin
+id: cee573a0-7587-48e6-ae99-10e8c657e89a
+status: test
+description: The following analytic detects modifications to the Windows registry entry "DisableRestrictedAdmin," which controls the Restricted Admin mode behavior. This detection leverages registry activity logs from endpoint data sources like Sysmon or Carbon Black. Monitoring this activity is crucial as changes to this setting can disable a security feature that limits credential exposure during remote connections. If confirmed malicious, an attacker could weaken security controls, increasing the risk of credential theft and unauthorized access to sensitive systems.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_disable_restricted_admin.yml
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-347a
+author: Teoderick Contreras, Splunk
+date: 2024-01-10
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details:
+    - '0x00000000'
+    - DWORD (0x00000000)
+    - QWORD (0x00000000-0x00000000)
+    Details|exists: true
+  selection_2:
+  - TargetObject|endswith: \System\CurrentControlSet\Control\Lsa\DisableRestrictedAdmin
+  - TargetObject|contains: \System\CurrentControlSet\Control\Lsa\DisableRestrictedAdmin\\
+  condition: selection and selection_2
+level: high

@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows TeamCity Payload Execution from Temp Directory
+id: 937c59be-0975-4097-ae45-f07c894f9ff4
+status: test
+description: |-
+  Detects the bundled TeamCity java executing a payload out of the temp directory.
+  This activity can be associated with a malicious plugin installed by metasploit for remote code execution.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_teamcity_payload_execution_from_temp_directory.yml
+- https://thehackernews.com/2024/03/critical-jetbrains-teamcity-on-premises.html
+- https://github.com/sfewer-r7/metasploit-framework/blob/CVE-2024-27198/modules/exploits/multi/http/jetbrains_teamcity_rce_cve_2024_27198.rb
+- https://www.rapid7.com/blog/post/2024/03/04/etr-cve-2024-27198-and-cve-2024-27199-jetbrains-teamcity-multiple-authentication-bypass-vulnerabilities-fixed/
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1505.003
+- attack.t1059
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - '-classpath '
+    - :\Windows\TEMP\~spawn
+    - '.tmp.dir '
+    - .Payload
+    - TeamCity
+  condition: selection
+level: high

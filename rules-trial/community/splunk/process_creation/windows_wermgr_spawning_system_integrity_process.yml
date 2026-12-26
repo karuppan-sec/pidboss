@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Wermgr Spawning System Integrity Process
+id: d39634c8-7ce7-4503-a5da-73ca3c758fb9
+status: test
+description: |-
+  The following analytic detects WerMgr.exe (Windows Error Reporting) spawning a child process running at SYSTEM integrity level.
+  WerMgr.exe normally runs at the integrity level of the reporting user or as a background SYSTEM-owned service that does not launch interactive children.
+  In the ShieldBreak exploit, WerMgr.exe is manually triggered via the QueueReporting scheduled task and loads an attacker-planted phantom DLL (phoneinfo.dll), which then spawns an elevated shell.
+  If confirmed malicious, this activity indicates successful local privilege escalation to SYSTEM.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_wermgr_spawning_system_integrity_process.yml
+- https://www.cyderes.com/howler-cell/rogueplanet-windows-zero-day
+- https://www.threatlocker.com/blog/nightmareeclipse-releases-new-poc-shieldbreak-exploits-same-weakness-as-rogueplanet
+- https://isc.sans.edu/diary/22536
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-08-17
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1134.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \WerMgr.exe
+  selection_2:
+  - IntegrityLevel: System
+  - User|endswith:
+    - $
+    - \System
+  condition: selection and selection_2
+level: high

@@ -1,0 +1,128 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows RMM Tool Execution
+id: 4afbd373-b769-4f82-8375-41e0153e46f9
+status: test
+description: |-
+  Detects process creation events of various remote access tools.
+  Remote management tools, when used for legitimate purposes, can help IT professionals and system administrators remotely access and manage computer systems.
+  However, threat actors may exploit these tools for malicious purposes.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_rmm_tool_execution.yml
+- https://nizlo.com/guides/nizlo-rmm-security-indicators
+- https://github.com/LivingInSyn/RMML/tree/main/RMMs
+- https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-320a
+- https://www.synacktiv.com/en/publications/legitimate-rats-a-comprehensive-forensic-analysis-of-the-usual-suspects
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1219
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Company|startswith:
+    - AmidaWare
+    - Ammyy LLC
+    - AnyDesk Software
+    - ATERA Networks
+    - bomgar
+    - FleetDeck
+    - GoTo, Inc
+    - IDrive Inc
+    - LogMeIn, Inc
+    - MMSOFT Design
+    - N-able
+    - NetSupport Ltd
+    - NinjaRMM
+    - Remote Utilities
+    - SimpleHelp
+    - Servably
+    - ScreenConnect
+    - Splashtop
+    - TeamViewer Germany
+    - ZOHO Corporation
+  - Company: Cloud 84 Holdings, LLC
+  - Description|startswith:
+    - Advanced Monitoring Agent
+    - AnyDesk
+    - Ammyy Admin
+    - AteraAgent
+    - BeyondTrust Remote Support
+    - FleetDeck
+    - GoToAssist
+    - GoToMyPC
+    - Kaseya Live Connect
+    - N-able
+    - NetSupport Client Application
+    - NinjaRMM
+    - Pulseway
+    - RemotePC
+    - Remote Utilities
+    - ScreenConnect
+    - SimpleHelp Remote
+    - Splashtop
+    - Tactical RMM Agentz
+    - Take Control Agent
+    - Zoho Assist
+  - Product|startswith:
+    - Advanced Monitoring Agent
+    - AnyDesk
+    - Ammyy Admin
+    - AteraAgent
+    - BeyondTrust Remote Support
+    - FleetDeck
+    - GoToAssist
+    - GoToMyPC
+    - Kaseya Live Connect
+    - NetSupport Remote Control
+    - NetSupport Manager
+    - NinjaRMM
+    - Pulseway
+    - Remote Access
+    - Remote Support
+    - Remote Utilities
+    - RemotePC
+    - Syncro
+    - ScreenConnect
+    - Splashtop
+    - Tactical RMM Agent
+    - Take Control Agent
+    - TeamViewer
+    - Zoho Assist
+  - Image|contains:
+    - AgentPackage
+    - AnyDesk.exe
+    - AteraAgent.exe
+    - BASupSrvc
+    - fleetdeck
+    - level.exe
+    - MeshAgent
+    - MspPlatform\PME\Installers
+    - NableCommand
+    - N-able Technologies
+    - NinjaRMM
+    - nxexec.exe
+    - nxserv
+    - nxplayer
+    - PCMonitor
+    - Pulseway
+    - remcmdstub.exe
+    - rustdesk.exe
+    - ScreenConnect
+    - Splashtop
+    - SRAgent.exe
+    - tacticalrmm.exe
+    - TakeControlTechConsole
+    - tailscale
+    - TeamViewer
+    - ZA_Connect
+    - ZMAgent
+    - ZohoMeeting
+  - Image|endswith:
+    - \Nizlo.Agent.exe
+    - \Nizlo.Agent.Updater.exe
+    - \Nizlo.RemoteBridge.exe
+  condition: selection
+level: medium

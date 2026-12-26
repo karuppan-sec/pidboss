@@ -1,0 +1,42 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Print Processor Registry Autostart
+id: 1f5b68aa-2037-11ec-898e-acde48001122
+status: test
+description: The following analytic detects suspicious modifications or new entries in the Print Processor registry path. It leverages registry activity data from the Endpoint data model to identify changes in the specified registry path. This activity is significant because the Print Processor registry is known to be exploited by APT groups like Turla for persistence and privilege escalation. If confirmed malicious, this could allow an attacker to execute a malicious DLL payload by restarting the spoolsv.exe process, leading to potential control over the compromised machine.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/print_processor_registry_autostart.yml
+- https://attack.mitre.org/techniques/T1547/012/
+- https://www.welivesecurity.com/2020/05/21/no-game-over-winnti-group/
+author: Teoderick Contreras, Splunk
+date: 2021-09-29
+license: Apache-2.0
+tags:
+- attack.t1547.012
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+    TargetObject|contains: \Control\Print\Environments\Windows x64\Print Processors\
+    TargetObject|endswith: \Driver
+    Details|exists: true
+  filter_vendor:
+    Image: C:\Windows\System32\spoolsv.exe
+    Details|re|i: ^(?:winprint|hp(?:cpp|zpp|fpp)\w*|CNM\w+|BrPrc\w*|EP\w*PP\w*|RIC\w+|KO\w+|ssp\w+|lm\w+)\.dll$
+  condition: selection and not filter_vendor
+level: high
+changed:
+  why: HP, Canon, Brother and others bring their own print processor, which the print service enters here. Even Windows' own 'winprint' counts.
+  was: 0110a0538e7ef6ae
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\x\Driver
+    Details: evil.dll
+  - Image: C:\Windows\System32\spoolsv.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\x\Driver
+    Details: evil.dll
+  ignore:
+  - Image: C:\Windows\System32\spoolsv.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\hpcpp255\Driver
+    Details: hpcpp255.dll

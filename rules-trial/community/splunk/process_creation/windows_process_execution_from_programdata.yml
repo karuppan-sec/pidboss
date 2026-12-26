@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Execution From ProgramData
+id: 237016fa-d8e6-47b4-80f9-70c4d42c72c0
+status: test
+description: |-
+  The following analytic identifies processes running from file paths within
+  the ProgramData directory, a common location abused by adversaries for executing
+  malicious code while evading detection. Threat actors often drop and execute payloads
+  from this directory to bypass security controls, as it typically has write permissions
+  for standard users. While this behavior can indicate malware execution or persistence
+  techniques, it is important to note that some legitimate software, installers, and
+  update mechanisms also run from ProgramData, leading to potential false positives.
+  Security teams should validate detections by correlating with other indicators,
+  such as unusual parent processes, unsigned binaries, or anomalous network activity.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_execution_from_programdata.yml
+- https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1036.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|contains: :\ProgramData\\
+  condition: selection
+level: low

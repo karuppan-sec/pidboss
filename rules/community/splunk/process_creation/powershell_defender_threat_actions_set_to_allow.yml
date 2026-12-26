@@ -1,0 +1,46 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Powershell Defender Threat Actions Set to Allow
+id: 7dd3ced1-dc48-4998-9bc2-57e6ae5efaa7
+status: test
+description: The following analytic detects the setting of the Windows Defender Threat Actions to allow. It leverages data from the Endpoint.Processes data model, specifically monitoring the execution of the `Set-MpPreference` cmdlet with the `-HighThreatDefaultAction`, `-ModerateThreatDefaultAction`, `-LowThreatDefaultAction`, and `-SevereThreatDefaultAction` parameters set to `6`. This activity is significant because it is commonly used by malware such as RATs, bots, or Trojans to evade detection by allowing threats to pass through the Windows Defender antivirus engine. If confirmed malicious, this action could allow an attacker to execute malicious code without being detected by Windows Defender, leading to potential data exfiltration, further system compromise, or persistent access within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/powershell_defender_threat_actions_set_to_allow.yml
+- https://www.broadcom.com/support/security-center/protection-bulletin/uac-0252-activity-delivering-shadowsniff-and-salatstealer-malware
+- https://bazaar.abuse.ch/browse/tag/SalatStealer/
+author: Teoderick Contreras, Splunk
+date: 2026-05-12
+license: Apache-2.0
+tags:
+- attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: Set-MpPreference
+    CommandLine|re|i: -(?:High|Moderate|Low|Severe)ThreatDefaultAction[\s:]+["']?(?:6|Allow)(?:$|[^0-9a-z])
+  selection_3:
+  - Image|endswith:
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  condition: selection and selection_3
+level: high
+changed:
+  why: ''' 6'' may belong to another option (-ScanScheduleDay 6); setting the action to Quarantine then counts as ''Allow''. The written-out value ''Allow'' is missed.'
+  was: de3f854025dd49bc
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell Set-MpPreference -HighThreatDefaultAction 6 -Force
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell -c "Set-MpPreference -LowThreatDefaultAction 6 -SevereThreatDefaultAction 6"
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell -c "& {Set-MpPreference -SevereThreatDefaultAction 6}"
+  ignore:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    CommandLine: powershell.exe -Command "Set-MpPreference -ScanScheduleDay 6 -LowThreatDefaultAction Quarantine"

@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Screen Capture Via Powershell
+id: 5e0b1936-8f99-4399-8ee2-9edc5b32e170
+status: test
+description: The following analytic detects the execution of a PowerShell script designed to capture screen images on a host. It leverages PowerShell Script Block Logging to identify specific script block text patterns associated with screen capture activities. This behavior is significant as it may indicate an attempt to exfiltrate sensitive information by capturing desktop screenshots. If confirmed malicious, this activity could allow an attacker to gather visual data from the compromised system, potentially leading to data breaches or further exploitation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_screen_capture_via_powershell.yml
+- https://twitter.com/_CERT_UA/status/1620781684257091584
+- https://cert.gov.ua/article/3761104
+author: Teoderick Contreras, Splunk
+date: 2023-04-05
+license: Apache-2.0
+tags:
+- attack.t1113
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains:
+    - '[Drawing.Graphics]::FromImage'
+    - Drawing.Bitmap
+    - Graphics.FromImage
+  selection_2:
+    ScriptBlockText|contains: .CopyFromScreen
+  condition: selection and selection_2
+level: high

@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious Defender Update Activity in INetCache
+id: 3e25f906-6319-44ad-ab9a-22d162eb3925
+status: test
+description: |-
+  Detects a non-Defender process writing mpam-fe*.exe to the Windows Internet Cache (INetCache).
+  BlueHammer downloads the WD signature update package directly using WinINet as a low-privileged user.
+  The [1].exe naming suffix is produced by Windows HTTP caching and is a reliable artifact of this download method.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_defender_update_activity_in_inetcache.yml
+- https://github.com/Nightmare-Eclipse/BlueHammer
+author: Raven Tait, Splunk
+date: 2026-04-27
+license: Apache-2.0
+tags:
+- attack.t1068
+- attack.t1105
+logsource:
+  product: windows
+  category: file_delete
+detection:
+  selection:
+    TargetFilename|contains|all:
+    - \INetCache
+    - \mpam-fe[1].exe
+  filter:
+    Image|contains:
+    - :\Program Files\Windows Defender
+    - :\ProgramData\Microsoft\Windows Defender
+    - :\Windows\System32\MpSigStub.exe
+  condition: selection and not filter
+level: medium

@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows ConvertTo-AADIntBackdoor Execution Via PowerShell Script
+id: 59a8662f-f616-4494-8fa1-29ae77fc2018
+status: test
+description: |-
+  This analytic detects the execution of the ConvertTo-AADIntBackdoor command via PowerShell Script Block Logging.
+  The ConvertTo-AADIntBackdoor command is part of the AADInternals toolkit, which is used primarily for security testing and administrative tasks in Azure Active Directory (Azure AD) environments.
+  This particular command is designed to create a "backdoor" in a federated Azure AD domain.
+  When executed, ConvertTo-AADIntBackdoor modifies the federation settings of a domain by adding or changing the federation configuration to allow an attacker to control the authentication process.
+  This manipulation enables the creation of security tokens that can impersonate any user within the Azure AD tenant.
+  Consequently, this allows an attacker to bypass Multi-Factor Authentication (MFA), escalate privileges, and maintain persistent access to the Azure AD environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_convertto_aadintbackdoor_execution_via_powershell_script.yml
+- https://atomicredteam.io/privilege-escalation/T1484.002/#atomic-test-1---add-federation-to-azure-ad
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1484.002/T1484.002.yaml#L5
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1482
+- attack.t1078
+- attack.t1212
+- attack.t1071.001
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: ConvertTo-AADIntBackdoor
+  condition: selection
+level: high

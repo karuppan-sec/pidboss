@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SharePoint Spinstall0 Webshell File Creation
+id: 7a0dda67-4cc7-4113-b3bd-b3f1489a98bf
+status: test
+description: This detection identifies the creation or modification of the "spinstall0.aspx" webshell file in Microsoft SharePoint directories. This file is a known indicator of compromise associated with the exploitation of CVE-2025-53770 (ToolShell vulnerability). Attackers exploit the vulnerability to drop webshells that provide persistent access to compromised SharePoint servers, allowing them to execute arbitrary commands, access sensitive data, and move laterally within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_sharepoint_spinstall0_webshell_file_creation.yml
+- https://research.eye.security/sharepoint-under-siege/
+- https://www.cisa.gov/news-events/alerts/2025/07/20/microsoft-releases-guidance-exploitation-sharepoint-vulnerability-cve-2025-53770
+- https://msrc.microsoft.com/blog/2025/07/customer-guidance-for-sharepoint-vulnerability-cve-2025-53770/
+author: Michael Haag, Splunk
+date: 2025-07-21
+license: Apache-2.0
+tags:
+- attack.t1190
+- attack.t1505.003
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith: \spinstall0.aspx
+    TargetFilename|contains:
+    - \microsoft shared\Web Server Extensions\16\TEMPLATE\LAYOUTS
+    - \microsoft shared\Web Server Extensions\15\TEMPLATE\LAYOUTS
+  condition: selection
+level: high

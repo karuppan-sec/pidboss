@@ -1,0 +1,57 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Possible Lateral Movement PowerShell Spawn
+id: cb909b3e-512b-11ec-aa31-3e22fbd008af
+status: test
+description: |-
+  The following analytic detects the spawning of a PowerShell process as a child or grandchild of commonly abused processes like services.exe, wmiprvse.exe, svchost.exe, wsmprovhost.exe, and mmc.exe.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process and parent process names, as well as command-line executions.
+  This activity is significant as it could indicates lateral movement or remote code execution attempts by adversaries.
+  If confirmed malicious, this behavior could allow attackers to execute code remotely, escalate privileges, or persist within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/possible_lateral_movement_powershell_spawn.yml
+- https://attack.mitre.org/techniques/T1021/003/
+- https://attack.mitre.org/techniques/T1021/006/
+- https://attack.mitre.org/techniques/T1047/
+- https://attack.mitre.org/techniques/T1053/005/
+- https://attack.mitre.org/techniques/T1543/003/
+author: Mauricio Velazco, Michael Haag, Splunk
+date: 2021-11-29
+license: Apache-2.0
+tags:
+- attack.t1021.003
+- attack.t1021.006
+- attack.t1047
+- attack.t1053.005
+- attack.t1059.001
+- attack.t1218.014
+- attack.t1543.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \mmc.exe
+  selection_2:
+    ParentImage|endswith: \services.exe
+  selection_3:
+    ParentImage|endswith: \wmiprvse.exe
+  selection_4:
+    ParentImage|endswith: \wsmprovhost.exe
+  selection_5:
+    ParentImage|endswith: \svchost.exe
+  filter:
+    ParentCommandLine|contains:
+    - -k netsvcs
+    - -s Schedule
+  selection_6:
+  - Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+  - Image|endswith: \cmd.exe
+    CommandLine|contains:
+    - powershell
+    - pwsh
+  filter_2:
+    CommandLine|contains: C:\Windows\CCM\\
+  condition: (selection or selection_2 or selection_3 or selection_4 or (selection_5 and not filter)) and selection_6 and not filter_2
+level: medium

@@ -1,0 +1,34 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Process executed from binary hidden in Base64 encoded file (2)
+id: d6190dde-8fd2-456a-ac5b-0a32400b0464-2
+status: test
+description: "Encoding malicious software is a technique used to obfuscate files from detection. \nThe first CommandLine component is looking for Python decoding base64. \nThe second CommandLine component is looking for Bash/sh command line base64 decoding.\nThe third one is looking for Ruby decoding base64."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Analytic%20Rules/execute_base64_decodedpayload.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.defense-evasion
+- attack.t1059
+- attack.t1027
+- attack.t1140
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - .decode('base64')
+    - base64 --decode
+    - .decode64(
+  selection_2:
+  - .decode('base64')
+  selection_3:
+    '|re|i': (?:^|[^0-9a-z])base64 --decode(?:$|[^0-9a-z])
+  selection_4:
+  - .decode64(
+  filter:
+    CommandLine: null
+  condition: selection and (selection_2 or selection_3 or selection_4) and not filter
+level: medium

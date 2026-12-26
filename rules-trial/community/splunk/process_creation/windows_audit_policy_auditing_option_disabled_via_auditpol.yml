@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Audit Policy Auditing Option Disabled via Auditpol
+id: 663a7a50-b752-4c84-975b-8325ca3f6f9e
+status: test
+description: The following analytic identifies the execution of `auditpol.exe` with the "/set", "/option" and "/value:disable" command-line arguments used to disable specific auditing options of the audit policy. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity can be significant as it indicates potential defense evasion by adversaries or Red Teams, aiming to limit data that can be leveraged for detections and audits. If confirmed malicious, this behavior could allow attackers to bypass defenses, and plan further attacks, potentially leading to full machine compromise or lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_audit_policy_auditing_option_disabled_via_auditpol.yml
+- https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-gpac/262a2bed-93d4-4c04-abec-cf06e9ec72fd
+- https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/auditpol-set
+author: Nasreddine Bencherchali, Splunk
+date: 2025-02-19
+license: Apache-2.0
+tags:
+- attack.t1685.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains|all:
+    - /set
+    - '/option:'
+    - /value:disable
+  selection_2:
+    CommandLine|contains:
+    - FullPrivilegeAuditing
+    - AuditBaseObjects
+    - AuditBaseDirectories
+  selection_3:
+  - Image|endswith: \auditpol.exe
+  - OriginalFileName: AUDITPOL.EXE
+  condition: selection and selection_2 and selection_3
+level: high

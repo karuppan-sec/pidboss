@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Proxy VBScript Execution via CurrentVersion Registry Key
+id: 3ac1e703-3ed0-45e1-ae1d-0fa60baf99fb
+status: test
+description: Identifies VBScript proxy execution through a registry key in \Microsoft\Windows\CurrentVersion.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Cyborg%20Security%20HUNTER/Hunting%20Queries/Proxy%20VBScript%20Execution%20via%20CurrentVersion%20Registry%20Key.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.execution
+- attack.t1059.005
+- attack.t1218.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|re|i:
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])rundll32\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])AppData(?:$|[^0-9a-z])
+    CommandLine|contains: \Microsoft\Windows\CurrentVersion
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Execute(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])CreateObject(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RegRead(?:$|[^0-9a-z])
+  - CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])vbscript(?:$|[^0-9a-z])
+    - \\\.\.\\mshtml(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RunHTMLApplication(?:$|[^0-9a-z])
+  condition: selection
+level: medium

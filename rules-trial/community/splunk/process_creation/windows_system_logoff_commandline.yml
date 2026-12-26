@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows System LogOff Commandline
+id: 74a8133f-93e7-4b71-9bd3-13a66124fd57
+status: test
+description: The following analytic detects the execution of the Windows command line to log off a host machine. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on processes involving `shutdown.exe` with specific parameters. This activity is significant as it is often associated with Advanced Persistent Threats (APTs) and Remote Access Trojans (RATs) like dcrat, which use this technique to disrupt operations, aid in system destruction, or inhibit recovery. If confirmed malicious, this could lead to system downtime, data loss, or hindered incident response efforts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_system_logoff_commandline.yml
+- https://attack.mitre.org/techniques/T1529/
+- https://www.mandiant.com/resources/analyzing-dark-crystal-rat-backdoor
+author: Teoderick Contreras, Splunk
+date: 2022-07-27
+license: Apache-2.0
+tags:
+- attack.t1529
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: shutdown
+  selection_2:
+    CommandLine|contains:
+    - ' /l'
+    - ' -l'
+  selection_3:
+    CommandLine|contains:
+    - ' /t'
+    - ' -t'
+    - ' /f'
+    - ' -f'
+  selection_4:
+  - Image|endswith: \shutdown.exe
+  - OriginalFileName: shutdown.exe
+  condition: selection and selection_2 and selection_3 and selection_4
+level: medium

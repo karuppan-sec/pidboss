@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Scheduled Task Creation or Update using ATSVC Named Pipe
+id: 7aad876a-a6fe-4c11-879e-8b29d35ff739
+status: test
+description: "This query detects a scheduled task, created/updated remotely, using the ATSVC name pipe. \n Threat actors are using scheduled tasks for establishing persistence and moving laterally through the network."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Endpoint%20Threat%20Protection%20Essentials/Hunting%20Queries/RemoteScheduledTaskCreationUpdateUsingATSVCNamedPipe.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.persistence
+- attack.t1053.002
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 5145
+    ShareName: \\\\\*\IPC$
+    RelativeTargetName: atsvc
+  condition: selection
+level: medium

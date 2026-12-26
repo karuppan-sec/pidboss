@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Clear Unallocated Sector Using Cipher App
+id: cd80a6ac-c9d9-11eb-8839-acde48001122
+status: test
+description: The following analytic detects the execution of `cipher.exe` with the `/w` flag to clear unallocated sectors on a disk. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, command-line arguments, and parent processes. This activity is significant because it is a technique used by ransomware to prevent forensic recovery of deleted files. If confirmed malicious, this action could hinder incident response efforts by making it impossible to recover critical data, thereby complicating the investigation and remediation process.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/clear_unallocated_sector_using_cipher_app.yml
+- https://unit42.paloaltonetworks.com/vatet-pyxie-defray777/3/
+- https://www.sophos.com/en-us/medialibrary/PDFs/technical-papers/sophoslabs-ransomware-behavior-report.pdf
+author: Teoderick Contreras, Splunk
+date: 2021-06-10
+license: Apache-2.0
+tags:
+- attack.t1070.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \cipher.exe
+    CommandLine|contains: '/w:'
+  condition: selection
+level: medium
+changed:
+  why: Administrators use this command too, so it no longer counts as high.
+  was: bca1567e4535c78a
+tests:
+  match:
+  - Image: C:\Windows\System32\cipher.exe
+    CommandLine: cipher.exe /w:C:\
+  ignore:
+  - Image: C:\Windows\System32\cipher.exe
+    CommandLine: cipher.exe /e D:\Private

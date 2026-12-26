@@ -1,0 +1,22 @@
+id: boot-protection-off
+title: Windows started with driver protection turned off
+# Medium: normal on driver developers' machines.
+level: medium
+tags: [attack.defense-impairment, attack.t1553.006]
+logsource: {service: security, product: windows}
+detection:
+  boot:
+    EventID: 4826
+  # %%1842 means yes.
+  unsigned_allowed:
+    TestSigning: '%%1842'
+  no_checks:
+    DisableIntegrityChecks: '%%1842'
+  debugger:
+    KernelDebug: '%%1842'
+  condition: boot and (unsigned_allowed or no_checks or debugger)
+tests:
+  match:
+    - {EventID: 4826, TestSigning: '%%1842', DisableIntegrityChecks: '%%1843', KernelDebug: '%%1843'}
+  ignore:
+    - {EventID: 4826, TestSigning: '%%1843', DisableIntegrityChecks: '%%1843', KernelDebug: '%%1843'}

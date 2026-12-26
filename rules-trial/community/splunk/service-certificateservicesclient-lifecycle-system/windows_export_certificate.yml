@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Export Certificate
+id: d8ddfa9b-b724-4df9-9dbe-f34cc0936714
+status: test
+description: The following analytic detects the export of a certificate from the Windows Certificate Store. It leverages the Certificates Lifecycle log channel, specifically event ID 1007, to identify this activity. Monitoring certificate exports is crucial as certificates can be used for authentication to VPNs or private resources. If malicious actors export certificates, they could potentially gain unauthorized access to sensitive systems or data, leading to significant security breaches.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_export_certificate.yml
+- https://atomicredteam.io/defense-evasion/T1553.004/#atomic-test-4---install-root-ca-on-windows
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1649/T1649.yaml#L5
+author: Michael Haag, Splunk
+date: 2023-02-03
+license: Apache-2.0
+tags:
+- attack.t1552.004
+- attack.t1649
+logsource:
+  product: windows
+  service: certificateservicesclient-lifecycle-system
+detection:
+  selection:
+    EventID: 1007
+  condition: selection
+level: medium

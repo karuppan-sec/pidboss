@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Email access via active sync (2)
+id: 2f561e20-d97b-4b13-b02d-18b34af6e87c-2
+status: test
+description: |-
+  This query detects attempts to add attacker devices as allowed IDs for active sync using the Set-CASMailbox command.
+  This technique was seen in relation to Solorigate attack but the results can indicate potential malicious activity used in different attacks.
+  - Note that this query can be changed to use the KQL "has_all" operator, which hasn't yet been documented officially, but will be soon.
+    In short, "has_all" will only match when the referenced field has all strings in the list.
+  - Refer to Set-CASMailbox syntax: https://docs.microsoft.com/powershell/module/exchange/set-casmailbox?view=exchange-ps
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Detections/MultipleDataSources/EmailAccessviaActiveSync.yaml
+author: Microsoft Security Research
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.t1068
+- attack.t1078
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    '|re|i|all':
+    - (?:^|[^0-9a-z])Set-CASMailbox(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ActiveSyncAllowedDeviceIDs(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])Set-CASMailbox(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])ActiveSyncAllowedDeviceIDs(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])add(?:$|[^0-9a-z])
+  condition: selection
+level: medium

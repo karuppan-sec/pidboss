@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote System Discovery with Dsquery
+id: 9fb562f4-42f8-4139-8e11-a82edf7ed718
+status: test
+description: The following analytic detects the execution of `dsquery.exe` with the `computer` argument, which is used to discover remote systems within a domain. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. Remote system discovery is significant as it indicates potential reconnaissance activities by adversaries or Red Teams to map out network resources and Active Directory structures. If confirmed malicious, this activity could lead to further exploitation, lateral movement, and unauthorized access to critical systems within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/remote_system_discovery_with_dsquery.yml
+- https://attack.mitre.org/techniques/T1018/
+- https://docs.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-r2-and-2012/cc732952(v=ws.11)
+author: Mauricio Velazco, Splunk
+date: 2021-09-01
+license: Apache-2.0
+tags:
+- attack.t1018
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \dsquery.exe
+    CommandLine|contains: computer
+  condition: selection
+level: medium

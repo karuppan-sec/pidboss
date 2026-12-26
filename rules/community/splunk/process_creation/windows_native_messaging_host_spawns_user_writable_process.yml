@@ -1,0 +1,61 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Native Messaging Host Spawns User Writable Process
+id: 8a42c414-eea0-419c-85b4-23ed03bb260d
+status: test
+description: |-
+  The following analytic detects a process located in a user-writable directory (C:\Users, C:\ProgramData or C:\PerfLogs) that is spawned by cmd.exe acting as a Chromium native messaging host launcher.
+  This activity is significant because attackers register a malicious native messaging host so that a browser extension can run batch scripts and binaries such as a bundled Python interpreter on demand, giving them a stealthy command and control and persistence channel.
+  If confirmed malicious, this could allow an attacker to execute arbitrary commands, perform discovery and run further payloads under the context of the logged-in user. Known legitimate native hosts are excluded.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_native_messaging_host_spawns_user_writable_process.yml
+- https://attack.mitre.org/techniques/T1176/001/
+- https://attack.mitre.org/techniques/T1059/003/
+- https://specterops.io/blog/2026/08/13/chromium-extension-c2-persistence/
+- https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-11-16
+license: Apache-2.0
+tags:
+- attack.t1176.001
+- attack.t1059.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \cmd.exe
+    ParentCommandLine|contains|all:
+    - chrome-extension://
+    - \pipe\chrome.nativeMessaging
+    Image|contains:
+    - :\PerfLogs\\
+    - :\ProgramData\\
+    - :\Users\\
+  filter:
+    CommandLine|contains: chrome-extension://
+  filter_2:
+    CommandLine|contains: \pipe\chrome.nativeMessaging
+  filter_3:
+    Image|endswith: \claude.exe
+    CommandLine|contains: --chrome-native-host
+  filter_4:
+    Image|endswith: \IPS3.exe
+    CommandLine|contains: ' nativemessaging'
+  filter_5:
+    Image|re|i: ^[a-z]:\\Users\\[^\\]+\\AppData\\Local\\(?:Programs\\Python\\Python\d+(?:-\d+)?|Python\\[^\\]+)\\pythonw?\.exe$
+  condition: selection and not filter and not filter_2 and not filter_3 and not filter_4 and not filter_5
+level: high
+changed:
+  why: Browser helpers written in Python start through a .bat, and the Python of a single user lies under C:\Users.
+  was: 54b75c8eb8b49020
+tests:
+  match:
+  - Image: C:\Users\anna\AppData\Local\ext\py\python.exe
+    CommandLine: python.exe a.py
+    ParentImage: C:\Windows\System32\cmd.exe
+    ParentCommandLine: cmd.exe /d /c "C:\Users\anna\a.bat" chrome-extension://abcdefghijklmnopabcdefghijklmnop/ --parent-window=0 < \\.\pipe\chrome.nativeMessaging.in.1 > \\.\pipe\chrome.nativeMessaging.out.1
+  ignore:
+  - Image: C:\Users\anna\AppData\Local\Programs\Python\Python312\python.exe
+    CommandLine: python.exe -u open_with.py
+    ParentImage: C:\Windows\System32\cmd.exe
+    ParentCommandLine: C:\Windows\system32\cmd.exe /d /c "C:\Users\anna\AppData\Local\open_with\open_with.bat" chrome-extension://cogjlncmljjnjpbgppagklanlcbchlno/ --parent-window=0 < \\.\pipe\chrome.nativeMessaging.in.1a2b > \\.\pipe\chrome.nativeMessaging.out.1a2b

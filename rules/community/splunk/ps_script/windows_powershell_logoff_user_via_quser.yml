@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Powershell Logoff User via Quser
+id: 6d70780d-4cfe-4820-bafd-1b43941986b5
+status: test
+description: |-
+  The following analytic detects the process of logging off a user through the use of the quser and logoff commands.
+  By monitoring for these commands, the analytic identifies actions where a user session is forcibly terminated, which could be part of an administrative task or a potentially unauthorized access attempt.
+  This detection helps identify potential misuse or malicious activity where a user's access is revoked without proper authorization, providing insight into potential security incidents involving account management or session manipulation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_powershell_logoff_user_via_quser.yml
+- https://devblogs.microsoft.com/scripting/automating-quser-through-powershell/
+author: Teoderick Contreras, Splunk
+date: 2024-12-13
+license: Apache-2.0
+tags:
+- attack.t1059.001
+- attack.t1531
+logsource:
+  product: windows
+  category: ps_script
+detection:
+  selection:
+    ScriptBlockText|contains: quser*logoff
+  condition: selection
+level: medium

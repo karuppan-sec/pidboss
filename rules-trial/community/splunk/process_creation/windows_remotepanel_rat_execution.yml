@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows RemotePanel RAT Execution
+id: 57aa9faa-c71c-4b2f-9f57-d7b4dc0336ac
+status: test
+description: |-
+  The following analytic detects the execution of the RemotePanel RAT, identified by its unique command-line arguments "--loveputin" and "--donbass" in process execution telemetry.
+  It leverages Endpoint Detection and Response (EDR) data mapped to the Endpoint.Processes datamodel, searching for processes whose command line contains either of these distinctive parameters.
+  RemotePanel is a remote access toolkit, reported alongside the BoundSiphon browser-theft payload, that gives attackers persistent access to compromised hosts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_remotepanel_rat_execution.yml
+- https://blackpointcyber.com/blog/remotepanel-and-boundsiphon-a-dual-payload-toolkit-for-persistent-access-and-browser-theft/
+author: Teoderick Contreras, Splunk
+date: 2026-12-11
+license: Apache-2.0
+tags:
+- attack.t1204.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|endswith:
+    - --donbass
+    - --loveputin
+  condition: selection
+level: high

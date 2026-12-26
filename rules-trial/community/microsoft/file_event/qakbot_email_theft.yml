@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Qakbot email theft
+id: 20b3ece3-7d4a-4952-914b-88623ccf6c09
+status: test
+description: |-
+  Use this query to find email stealing activities ran by Qakbot that will use "ping.exe -t 127.0.0.1" to obfuscate subsequent actions.
+  Email theft that occurs might be exfiltrated to operators and indicates that the malware completed a large portion of its automated activity without interruption.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Qakbot/Qakbot%20email%20theft.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.collection
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \ping.exe
+    TargetFilename|endswith: .eml
+  condition: selection
+level: medium

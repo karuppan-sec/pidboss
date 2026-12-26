@@ -1,0 +1,50 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chromium Browser with Custom User Data Directory
+id: 4f546cf4-15aa-4368-80f7-940e92bc551e
+status: test
+description: The following analytic detects instances where the Chromium-based browser (e.g., Google Chrome, Microsoft Edge) is launched with the --user-data-dir command-line argument. While this flag is legitimate and used for multi-profile support or automation, it is frequently leveraged by malware and adversaries to run Chrome in an isolated environment for stealth operations, credential harvesting, phishing delivery, or evasion of user session artifacts.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chromium_browser_with_custom_user_data_directory.yml
+- https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md
+author: Teoderick Contreras, Splunk
+date: 2025-05-28
+license: Apache-2.0
+tags:
+- attack.t1497
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \Chrome.exe
+    - \Brave.exe
+    - \Opera.exe
+    - \Vivaldi.exe
+    - \msedge.exe
+    CommandLine|contains: --user-data-dir
+  selection_2:
+    CommandLine|re|i: --disable-(?:gpu|3d-apis)(?:[\s"'=]|$)
+  filter:
+    CommandLine|contains:
+    - --type=
+    - \karma-
+    - \playwright_
+    - \puppeteer_dev_
+    - \lighthouse.
+    - \scoped_dir
+    - --print-to-pdf
+  condition: selection and selection_2 and not filter
+level: medium
+changed:
+  why: --user-data-dir with --disable-gpu is how test runners (Karma, Selenium and others) start Chrome. '--disable-gpu' also matches --disable-gpu-compositing, -sandbox and -shader-disk-cache of Chrome's own child processes.
+  was: ed95956119e5725d
+tests:
+  match:
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    CommandLine: chrome.exe --user-data-dir="C:\Users\Public\p" --disable-gpu --headless http://x
+  ignore:
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    CommandLine: '"C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\anna\AppData\Local\Temp\karma-48213371 --enable-automation --no-default-browser-check --headless --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9222 http://localhost:9876/?id=48213371'
+  - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+    CommandLine: chrome.exe --headless --disable-gpu --user-data-dir=C:\Users\anna\AppData\Local\Temp\pdf1 --print-to-pdf=D:\out\x.pdf file:///D:/out/x.html

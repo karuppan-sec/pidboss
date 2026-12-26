@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Service Creation on Remote Endpoint
+id: e0eea4fa-4274-11ec-882b-3e22fbd008af
+status: test
+description: The following analytic identifies the creation of a Windows Service on a remote endpoint using `sc.exe`. It detects this activity by analyzing process execution logs from Endpoint Detection and Response (EDR) agents, focusing on command-line arguments that include remote paths and service creation commands. This behavior is significant because adversaries often exploit the Service Control Manager for lateral movement and remote code execution. If confirmed malicious, this activity could allow attackers to execute arbitrary code on remote systems, potentially leading to further compromise and persistence within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_service_creation_on_remote_endpoint.yml
+- https://docs.microsoft.com/en-us/windows/win32/services/service-control-manager
+- https://docs.microsoft.com/en-us/windows/win32/services/controlling-a-service-using-sc
+- https://attack.mitre.org/techniques/T1543/003/
+author: Mauricio Velazco, Splunk
+date: 2021-11-11
+license: Apache-2.0
+tags:
+- attack.t1543.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: binpath
+    CommandLine|re|i: (?:^|[\\\s"'])sc(?:\.exe)?["']?\s+["']?\\\\[^\\\s"']+["']?\s+create\s
+  selection_2:
+  - Image|endswith: \sc.exe
+  - OriginalFileName: sc.exe
+  condition: selection and selection_2
+level: high
+changed:
+  why: Two backslashes anywhere mean 'remote'. A local 'sc create' whose path was escaped twice by a script (C:\\Program Files\\...) or a \\?\ path fires.
+  was: 3cd171d7b53e79f6
+tests:
+  match:
+  - Image: C:\Windows\System32\sc.exe
+    CommandLine: '"C:\Windows\System32\sc.exe" \\10.0.0.5  create evil binPath= C:\x.exe start= auto'
+  ignore:
+  - Image: C:\Windows\System32\sc.exe
+    CommandLine: sc.exe create MyAppHelper binPath= "C:\\Program Files\\MyApp\\helper.exe" start= auto

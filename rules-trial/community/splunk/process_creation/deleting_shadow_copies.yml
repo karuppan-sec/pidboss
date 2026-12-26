@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Deleting Shadow Copies
+id: b89919ed-ee5f-492c-b139-95dbb162039e
+status: test
+description: The following analytic detects the deletion of shadow copies using the vssadmin.exe or wmic.exe utilities. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line arguments. This activity is significant because deleting shadow copies is a common tactic used by attackers to prevent recovery and hide their tracks. If confirmed malicious, this action could hinder incident response efforts and allow attackers to maintain persistence and cover their activities, making it crucial for security teams to investigate promptly.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/deleting_shadow_copies.yml
+- https://blogs.vmware.com/security/2022/10/lockbit-3-0-also-known-as-lockbit-black.html
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1490/T1490.yaml#L5
+author: David Dorsey, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \vssadmin.exe
+    - \wmic.exe
+    CommandLine|contains|all:
+    - delete
+    - shadow
+  condition: selection
+level: high

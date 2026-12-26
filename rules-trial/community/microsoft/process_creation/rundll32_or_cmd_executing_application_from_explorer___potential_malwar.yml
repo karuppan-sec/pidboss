@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Rundll32 or cmd Executing Application from Explorer - Potential Malware Execution Chain
+id: 3bc6e8ef-9e08-4626-89e9-fda87866cc82
+status: test
+description: Identifies when rundll32 or cmd.exe is utilized to launch a malicious DLL or executable from explorer.exe. Indicative of a cmd window or LNK file executing a program or malware due to a user clicking on a file.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Cyborg%20Security%20HUNTER/Hunting%20Queries/Rundll32%20or%20cmd%20Executing%20Application%20from%20Explorer%20-%20Potential%20Malware%20Execution%20Chain.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1204.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|re|i: (?:^|[^0-9a-z])explorer\.exe(?:$|[^0-9a-z])
+    Image|re|i:
+    - (?:^|[^0-9a-z])wscript\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])rundll32\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])explorer\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+  selection_2:
+  - CommandLine|re|i:
+    - (?:^|[^0-9a-z])explorer(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])rundll32(?:$|[^0-9a-z])
+    CommandLine|contains:
+    - .dll,
+    - '.dll '
+  - CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    - \/[Cc] +[Ss][Tt][Aa][Rr][Tt].*\.exe
+  condition: selection and selection_2
+level: medium

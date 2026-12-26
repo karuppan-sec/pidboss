@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: User Added to Default Privileged Windows Security Groups
+id: b6365ad5-0ccd-4426-97bc-b9484eb9579f
+status: test
+description: This package is designed to capture the activity surrounding the execution of command line arguments that add a user to default privileged Windows Security Groups (local and domain).
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Intel471/Hunting%20Queries/user-added-to-default-privileged-windows-security-groups.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.initial-access
+- attack.persistence
+- attack.privilege-escalation
+- attack.t1078.003
+- attack.t1136.002
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i|all:
+    - (?:^|[^0-9a-z])net(?:$|[^0-9a-z])
+    - /add(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])group(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])localgroup(?:$|[^0-9a-z])
+  selection_3:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Administrators(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Domain Admins(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])DnsAdmins(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Enterprise Admins(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Hyper-V Administrators(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Schema Admins(?:$|[^0-9a-z])
+  condition: selection and selection_2 and selection_3
+level: medium

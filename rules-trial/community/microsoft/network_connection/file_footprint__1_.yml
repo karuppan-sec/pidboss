@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: File footprint (1)
+id: 1f80f1cf-97e1-4fb8-ad5a-e573fac7b9e3
+status: test
+description: |-
+  Query #1 - Find the machines on which this file was seen.
+  TODO - set file hash to be a SHA1 hash of your choice...
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/General%20queries/File%20footprint%20(1).yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith: \FILENAME GOES HERE
+  filter:
+    DestinationIp: null
+  filter_2:
+    DestinationHostname: null
+  condition: selection and (not filter or not filter_2)
+level: medium

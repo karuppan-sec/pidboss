@@ -1,0 +1,52 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Potato Privilege Escalation Tool Execution
+id: cfde2a20-3737-4760-8498-16e1e6d1672d
+status: test
+description: |-
+  Detects execution of known Potato-family privilege escalation tools based on original file name, process name, or binary path.
+  A tool class that has been a dominant post-compromise privilege escalation method for over a decade and remains actively used by ransomware operators, red teams, and nation-state actors alike.
+  The Potato family exploits Windows token impersonation and privilege abuse to escalate from a service account, IIS worker process, or other restricted context to SYSTEM.
+  The core abuse chain across most variants involves tricking a SYSTEM-level process into authenticating to an attacker-controlled endpoint, capturing that authentication, and impersonating the resulting SYSTEM token to spawn an elevated process.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_potato_privilege_escalation_tool_execution.yml
+- https://hideandsec.sh/books/windows-sNL/page/in-the-potato-family-i-want-them-all
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1068
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - OriginalFileName|contains:
+    - CertPotato
+    - CoercedPotato
+    - GenericPotato
+    - GhostPotato
+    - GodPotato
+    - HotPotato
+    - JuicyPotato
+    - LocalPotato
+    - LonelyPotato
+    - RoguePotato
+    - RottenPotato
+    - SharpPotato
+    - SweetPotato
+  - Image|contains:
+    - CertPotato
+    - CoercedPotato
+    - GenericPotato
+    - GhostPotato
+    - GodPotato
+    - HotPotato
+    - JuicyPotato
+    - LocalPotato
+    - LonelyPotato
+    - RoguePotato
+    - RottenPotato
+    - SharpPotato
+    - SweetPotato
+  condition: selection
+level: high

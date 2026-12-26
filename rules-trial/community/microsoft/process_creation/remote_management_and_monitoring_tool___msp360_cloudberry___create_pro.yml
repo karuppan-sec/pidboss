@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote Management and Monitoring tool - MSP360_CloudBerry - Create Process
+id: 2ed71614-0c21-4a41-962a-386234d5d000
+status: test
+description: |-
+  Remote Monitoring and Management (RMM) programs are IT to manage remote endpoints. Attackers have begun to abuse these programs to persist or provide C2 channels.
+  https://github.com/jischell-msft/RemoteManagementMonitoringTools
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/RemoteManagementMonitoring/rmm_MSP360_CloudBerry_createproc.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Company|re|i:
+    - (?:^|[^0-9a-z])CloudBerry(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])MSP360(?:$|[^0-9a-z])
+    Product|re|i:
+    - (?:^|[^0-9a-z])RMM(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Remote(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Connect(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Cloud\.Ra(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])RM Service(?:$|[^0-9a-z])
+  condition: selection
+level: medium

@@ -1,0 +1,53 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry ProxyServer
+id: 12bdaa0b-3c59-4489-aae1-bff6d67746ef
+status: test
+description: The following analytic detects modifications to the Windows registry key for setting up a proxy server. It leverages data from the Endpoint.Registry datamodel, focusing on changes to the "Internet Settings\\ProxyServer" registry path. This activity is significant as it can indicate malware or adversaries configuring a proxy to facilitate unauthorized communication with Command and Control (C2) servers. If confirmed malicious, this could allow attackers to establish persistent, covert channels for data exfiltration or further exploitation of the compromised host.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_proxyserver.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.darkgate
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L1047
+author: Teoderick Contreras, Splunk
+date: 2023-12-06
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details|exists: true
+  selection_2:
+  - TargetObject|endswith: \Internet Settings\ProxyServer
+  - TargetObject|contains: \Internet Settings\ProxyServer\\
+  filter_installed:
+    Image|startswith:
+    - C:\Program Files\
+    - C:\Program Files (x86)\
+    - C:\Windows\ImmersiveControlPanel\
+  filter_fiddler:
+    Image|contains:
+    - \AppData\Local\Programs\Fiddler
+    - \AppData\Local\Programs\Clash for Windows\
+  filter_empty:
+    Details: (Empty)
+  selection_script:
+    Image|endswith: \pwsh.exe
+  condition: selection and selection_2 and (selection_script or not filter_installed) and not filter_fiddler and not filter_empty
+level: medium
+changed:
+  why: Any write to 'Internet Settings\ProxyServer' counts, also 127.0.0.1 of a local tool and an empty value when the proxy is switched off.
+  was: a66d5d6316bdf9aa
+tests:
+  match:
+  - Image: C:\Users\anna\AppData\Local\Temp\upd.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyServer
+    Details: 203.0.113.9:8080
+  ignore:
+  - Image: C:\Program Files\Clash Verge\clash-verge.exe
+    TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyServer
+    Details: 127.0.0.1:7897
+  - TargetObject: HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyServer
+    Image: C:\Users\anna\AppData\Local\Programs\Clash for Windows\Clash for Windows.exe
+    Details: 127.0.0.1:7890

@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: printnightmare-cve-2021-1675 usage detection
+id: ec1934d5-c591-4ff4-9968-079dba04d28e
+status: test
+description: |-
+  First query digs in print spooler drivers folder for any file creations,
+  MANY OF THE FILES THAT SHOULD COME UP HERE MAY BE LEGIT. Unsigned files
+  or ones that don't have any relations to printers that you are using are
+  suspicious.
+  Second query that can be used for finding client machines that
+  could be operating print servers or file servers is also included here.
+  As additional mitigation for the exploit you might want to block the
+  incoming traffic to the SMB or EPMAP Ports (445) if you need to keep the
+  spooler service running to print from clients.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/printnightmare-cve-2021-1675%20usage%20detection.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.privilege-escalation
+- attack.lateral-movement
+- attack.exploit
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|startswith: C:\WINDOWS\SYSTEM32\SPOOL\drivers
+  condition: selection
+level: medium

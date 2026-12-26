@@ -1,0 +1,17 @@
+id: split-command-script
+title: PowerShell script hides command names by splitting them
+level: high
+tags: [attack.stealth, attack.t1027.010, attack.execution, attack.t1059.001]
+logsource: {category: ps_script, product: windows}
+detection:
+  # &('ne'+'w-'+'item') or .("i"+"ex")
+  selection:
+    ScriptBlockText|re: '(?:^|[\s;{(=|])[&.]\s*\(\s*[''"][^''"]{1,12}[''"]\s*\+\s*[''"]'
+  condition: selection
+tests:
+  match:
+    - {ScriptBlockText: "$a=1;&('ne'+'w-'+'item') $env:temp"}
+    - {ScriptBlockText: '.("i"+"ex") $x'}
+  ignore:
+    - {ScriptBlockText: "$name = ('a' + 'b'); & $tool"}
+    - {ScriptBlockText: "& (Join-Path $dir 'run.ps1')"}

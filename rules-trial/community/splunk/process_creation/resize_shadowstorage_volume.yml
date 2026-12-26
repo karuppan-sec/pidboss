@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Resize ShadowStorage volume
+id: bc760ca6-8336-11eb-bcbb-acde48001122
+status: test
+description: The following analytic identifies the resizing of shadow storage volumes, a technique used by ransomware like CLOP to prevent the recreation of shadow volumes. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on command-line executions involving "vssadmin.exe" with parameters related to resizing shadow storage. This activity is significant as it indicates an attempt to hinder recovery efforts by manipulating shadow copies. If confirmed malicious, this could lead to successful ransomware deployment, making data recovery difficult and increasing the potential for data loss.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/resize_shadowstorage_volume.yml
+- https://www.mandiant.com/resources/fin11-email-campaigns-precursor-for-ransomware-data-theft
+- https://blog.virustotal.com/2020/11/keep-your-friends-close-keep-ransomware.html
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1490/T1490.md
+- https://redcanary.com/blog/blackbyte-ransomware/
+- https://docs.microsoft.com/en-us/windows-server/administration/windows-commands/vssadmin-resize-shadowstorage
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1490/T1490.yaml#L152
+author: Teoderick Contreras
+date: 2021-03-19
+license: Apache-2.0
+tags:
+- attack.t1490
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+    - \wmic.exe
+    Image|endswith: \vssadmin.exe
+    CommandLine|contains|all:
+    - resize
+    - shadowstorage
+    - /maxsize
+  condition: selection
+level: high

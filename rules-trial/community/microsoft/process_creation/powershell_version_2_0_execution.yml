@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: powershell-version-2.0-execution
+id: 76e64c0d-b640-4724-8096-4c4cda0ec6e0
+status: test
+description: Find the execution of PowerShell Version 2.0, eather to discover legacy scripts using version 2 or to find attackers trying to hide from script logging and AMSI.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/powershell-version-2.0-execution.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \powershell.exe
+    - \powershell_ise.exe
+    CommandLine|re|i:
+    - -v 2(?:$|[^0-9a-z])
+    - -v 2\.0(?:$|[^0-9a-z])
+    - -version 2(?:$|[^0-9a-z])
+    - -version 2\.0(?:$|[^0-9a-z])
+  condition: selection
+level: medium

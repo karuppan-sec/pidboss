@@ -1,0 +1,62 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Potential Cloudflared Tunnel Execution
+id: 2e29b58e-0f5a-42fc-b435-0fdce8862831
+status: test
+description: |-
+  This analytic detects Cloudflare Tunnel client execution by its process name or original executable name, including renamed copies, and by command lines that create token-authenticated or Quick Tunnels.
+  Threat actors have used cloudflared for covert command-and-control and persistent remote access, including renamed binaries and tunnels that expose local services through Cloudflare's edge.
+  The command-line signatures focus on token-backed `tunnel run`, Quick Tunnel commands that publish a loopback service with `--url`, and config-backed `tunnel --config ... run` commands.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_potential_cloudflared_tunnel_execution.yml
+- https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/
+- https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/
+- https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/monitor-tunnels/metrics/
+- https://developers.cloudflare.com/tunnel/reference/run-parameters/
+- https://github.com/cloudflare/cloudflared
+- https://web-assets.esetstatic.com/wls/en/papers/white-papers/cyberespionage-gamaredon-way.pdf
+- https://www-bleepingcomputer-com.cdn.ampproject.org/c/s/www.bleepingcomputer.com/news/security/hackers-increasingly-abuse-cloudflare-tunnels-for-stealthy-connections/amp/
+- https://www.guidepointsecurity.com/blog/tunnel-vision-cloudflared-abused-in-the-wild/
+- https://www.reconinfosec.com/articles/emergence-of-akira-ransomware-group/
+- https://www.veracode.com/blog/a-deep-dive-into-powerat-a-newly-discovered-stealer-rat-combo-polluting-pypi/
+author: Raven Tait, Nasreddine Bencherchali, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1572
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \cloudflared.exe
+  selection_2:
+    OriginalFileName: cloudflared.exe
+  selection_3:
+    CommandLine|contains: tunnel
+  selection_4:
+    CommandLine|contains:
+    - --token
+    - --url
+    - --config
+  selection_5:
+  - Image|endswith: \cloudflared.exe
+  - OriginalFileName: cloudflared.exe
+  - CommandLine|re|i|all:
+    - (?i)^\s*(?:"[^"]+\.exe"|[^\s]+\.exe)(?:\s|$)
+    - (?i)\btunnel(\s|$)
+    - (?i)\srun(\s|$)
+    - (?i)\s--token(-file)?([=\s]|$)
+    - (?i)\btunnel\b.*\brun\s+--token(-file)?([=\s]|$)
+  - CommandLine|re|i|all:
+    - (?i)^\s*(?:"[^"]+\.exe"|[^\s]+\.exe)(?:\s|$)
+    - (?i)\btunnel(\s|$)
+    - (?i)--url(?:=|\s+)(?:"?)(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[:/\s"]|$)
+    - (?i)\btunnel\b.*--url(?:=|\s+)(?:"?)(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[:/\s"]|$)
+  - CommandLine|re|i|all:
+    - (?i)^\s*(?:"[^"]+\.exe"|[^\s]+\.exe)(?:\s|$)
+    - (?i)\btunnel(\s|$)
+    - (?i)\srun(\s|$)
+    - (?i)\s--config([=\s]|$)
+    - (?i)\btunnel\b.*--config(?:=|\s+)(?:"[^"]+"|[^\s]+).*\brun(?:\s|$)
+  condition: (selection or selection_2 or (selection_3 and selection_4)) and selection_5
+level: medium

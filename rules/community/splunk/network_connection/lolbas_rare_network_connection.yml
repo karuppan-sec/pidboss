@@ -1,0 +1,110 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: LOLBAS Rare Network Connection
+id: d09b66cc-269b-4675-81b5-a3dabe4f5ac2
+status: test
+description: |-
+  The following analytic identifies public network connections initiated by Living Off the Land Binaries and Scripts (LOLBAS) that rarely require direct outbound network access.
+  It leverages the Network Traffic data model and focuses on native Windows binaries where any public destination should be investigated and explicitly approved.
+  This activity may indicate proxy execution, process injection, payload download, command-and-control, or other abuse of trusted binaries to evade security controls.
+  Keep in mind that some of these binaries, such as Netsh.exe, Gpscript.exe, Wmic.exe, etc., will occasionally communicate with public network resources to perform their intended function.
+  Exclude said processes from the detection if they are too noisy for your environment.
+  Join this detection with the Process Execution events to provide context and avoid false positives.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/lolbas_rare_network_connection.yml
+- https://lolbas-project.github.io/#
+- https://www.sans.org/presentations/lolbin-detection-methods-seven-common-attacks-revealed/
+author: Steven Dick, Nasreddine Bencherchali, Splunk
+date: 2026-08-24
+license: Apache-2.0
+tags:
+- attack.t1105
+- attack.t1567
+- attack.t1218
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith:
+    - \at.exe
+    - \atbroker.exe
+    - \certoc.exe
+    - \diskshadow.exe
+    - \dnscmd.exe
+    - \extexport.exe
+    - \forfiles.exe
+    - \gpscript.exe
+    - \infdefaultinstall.exe
+    - \installutil.exe
+    - \makecab.exe
+    - \mavinject.exe
+    - \microsoft.workflow.compiler.exe
+    - \msconfig.exe
+    - \netsh.exe
+    - \notepad.exe
+    - \odbcconf.exe
+    - \offlinescannershell.exe
+    - \pcalua.exe
+    - \pcwrun.exe
+    - \pnputil.exe
+    - \rasautou.exe
+    - \regasm.exe
+    - \register-cimprovider.exe
+    - \regsvcs.exe
+    - \regsvr32.exe
+    - \runonce.exe
+    - \runscripthelper.exe
+    - \schtasks.exe
+    - \scriptrunner.exe
+    - \stordiag.exe
+    - \ttdinject.exe
+    - \tttracer.exe
+    - \verclsid.exe
+    - \wab.exe
+    - \wmic.exe
+    - \xwizard.exe
+  filter:
+    DestinationIp|cidr:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 192.0.0.0/24
+    - 192.0.0.0/29
+    - 192.0.0.8/32
+    - 192.0.0.9/32
+    - 192.0.0.10/32
+    - 192.0.0.170/32
+    - 192.0.0.171/32
+    - 192.0.2.0/24
+    - 192.31.196.0/24
+    - 192.52.193.0/24
+    - 192.88.99.0/24
+    - 224.0.0.0/4
+    - 192.175.48.0/24
+    - 198.18.0.0/15
+    - 198.51.100.0/24
+    - 203.0.113.0/24
+    - 240.0.0.0/4
+  filter_notepad:
+    Image|startswith: C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_
+  filter_private6:
+    DestinationIp|cidr:
+    - ::1/128
+    - fe80::/10
+    - fc00::/7
+    - ff00::/8
+  condition: selection and not filter and not filter_notepad and not filter_private6
+level: medium
+changed:
+  why: '''\notepad.exe'' also matches the Store version of Notepad, which contacts Microsoft for sign-in and AI functions. The private address list has no IPv6, so ::1 and fe80:: count as public.'
+  was: bc14688482298857
+tests:
+  match:
+  - Image: C:\Windows\System32\notepad.exe
+    DestinationIp: 52.168.117.170
+  ignore:
+  - Image: C:\Program Files\WindowsApps\Microsoft.WindowsNotepad_11.2508.38.0_x64__8wekyb3d8bbwe\Notepad\Notepad.exe
+    DestinationIp: 52.168.117.170

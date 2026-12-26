@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: MosaicLoader
+id: 625dce50-2fec-4f49-be92-ad4cab98b313
+status: test
+description: This hunting query looks Malware Hides Itself Among Windows Defender Exclusions to Evade Detection
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Exploits/MosaicLoader.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.command-and-control
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|startswith:
+    - HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths
+    - HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Extensions
+    - HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Processes
+  condition: selection
+level: medium

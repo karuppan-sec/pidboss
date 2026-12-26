@@ -1,0 +1,26 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Exchange PowerShell Snapin Added
+id: 8afd1086-fc9a-4d26-b3ff-5c794c79a59a
+status: test
+description: The Exchange Powershell Snapin was loaded on a host, this allows for a Exchange server management via PowerShell. Whilst this is a legitimate administrative tool it is abused by attackers to performs actions on a compromised Exchange server. Hunt for unusual activity related to this Snapin including it being added on new hosts or by new accounts.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Windows%20Security%20Events/Hunting%20Queries/ExchangePowerShellSnapin.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.collection
+- attack.t1119
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|re|i:
+    - (?:^|[^0-9a-z])cmd\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])powershell\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])PowerShell_ISE\.exe(?:$|[^0-9a-z])
+    CommandLine|re|i: (?:^|[^0-9a-z])Add-PSSnapin Microsoft\.Exchange\.Management\.Powershell\.Snapin(?:$|[^0-9a-z])
+  filter:
+    CommandLine: null
+  condition: selection and not filter
+level: medium

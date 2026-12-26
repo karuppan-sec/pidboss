@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Chromium process Launched with Disable Popup Blocking
+id: 95f8acd6-978e-42d6-99c1-85baacdd2b46
+status: test
+description: The following analytic detects instances where a Windows Chromium-based browser process is launched with the `--disable-popup-blocking` flag. This flag is typically used to bypass the browser’s built-in pop-up protections, allowing automatic execution of pop-ups or redirects without user interaction. While legitimate in some testing or automation scenarios, its presence on endpoints, particularly when combined with other automation or concealment flags, may indicate attempts by malicious actors to execute web-based content stealthily or evade user interaction controls, representing a potential security risk that warrants investigation.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chromium_process_launched_with_disable_popup_blocking.yml
+- https://www.trendmicro.com/en_us/research/26/a/analysis-of-the-evelyn-stealer-campaign.html
+- https://peter.sh/experiments/chromium-command-line-switches/
+author: Teoderick Contreras, Splunk
+date: 2026-02-02
+license: Apache-2.0
+tags:
+- attack.t1497
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \Chrome.exe
+    - \Brave.exe
+    - \Opera.exe
+    - \Vivaldi.exe
+    - \msedge.exe
+    CommandLine|contains: --disable-popup-blocking
+  condition: selection
+level: medium

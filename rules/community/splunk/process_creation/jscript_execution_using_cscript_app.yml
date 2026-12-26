@@ -1,0 +1,51 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Jscript Execution Using Cscript App
+id: 002f1e24-146e-11ec-a470-acde48001122
+status: test
+description: |-
+  The following analytic detects the execution of JScript using the cscript.exe process.
+  It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process and command-line telemetry.
+  This behavior is significant because JScript files are typically executed by wscript.exe, making cscript.exe execution unusual and potentially indicative of malicious activity, such as the FIN7 group's tactics.
+  If confirmed malicious, this activity could allow attackers to execute arbitrary scripts, leading to code execution, data exfiltration, or further system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/jscript_execution_using_cscript_app.yml
+- https://www.mandiant.com/resources/fin7-pursuing-an-enigmatic-and-evasive-global-criminal-operation
+- https://attack.mitre.org/groups/G0046/
+- https://nasbench.medium.com/symantec-endpoint-protection-meets-com-using-symantec-sshelper-as-a-lolbin-40d515a121ce
+author: Teoderick Contreras, Splunk
+date: 2021-09-14
+license: Apache-2.0
+tags:
+- attack.t1059.007
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - ParentImage|endswith: \cscript.exe
+    ParentCommandLine|contains: //e:jscript
+  - Image|endswith: \cscript.exe
+    CommandLine|contains: //e:jscript
+  filter:
+    CommandLine|contains: /Job:AgentHIScript
+  filter_2:
+    ParentCommandLine|contains: /Job:AgentHIScript
+  filter_3:
+  - Image|endswith: \cscript.exe
+    CommandLine|re|i: \.(?:bat|cmd)["']?(?:\s|$)
+  - ParentImage|endswith: \cscript.exe
+    ParentCommandLine|re|i: \.(?:bat|cmd)["']?(?:\s|$)
+  condition: selection and not filter and not filter_2 and not filter_3
+level: medium
+changed:
+  why: Batch files that contain JScript (jrepl.bat and many helpers) call themselves with 'cscript //E:JScript //nologo "%~f0"'.
+  was: a5ee105848229368
+tests:
+  match:
+  - Image: C:\Windows\System32\cscript.exe
+    CommandLine: cscript.exe //e:jscript C:\Users\Public\errors.txt
+    ParentImage: C:\Windows\System32\cmd.exe
+    ParentCommandLine: C:\Windows\System32\cmd.exe
+  ignore:
+  - Image: C:\Windows\System32\cscript.exe
+    CommandLine: cscript //E:JScript //nologo "D:\Tools\jrepl.bat" "foo" "bar"

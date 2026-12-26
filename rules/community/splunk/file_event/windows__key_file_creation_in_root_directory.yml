@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows .Key File Creation in Root Directory
+id: 90e71722-8c0f-43b4-937a-6222325976c2
+status: test
+description: |-
+  Detects the creation of a .key file in the root directory of the system drive.
+  This activity was seen with various ransomware before performing encryption of files.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows__key_file_creation_in_root_directory.yml
+- https://www.cisa.gov/uscert/ncas/alerts/aa22-321a
+author: Raven Tait, Splunk
+date: 2021-09-02
+license: Apache-2.0
+tags:
+- attack.t1486
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|re|i: ^C:\\[^\\]+\.key$
+  condition: selection
+level: medium
+changed:
+  why: The description speaks of the system drive, the rule takes the top folder of any drive. '.key' is also the ending of Apple Keynote presentations.
+  was: 9115c48500707807
+tests:
+  match:
+  - TargetFilename: C:\restore.key
+  ignore:
+  - TargetFilename: E:\Presentation.key

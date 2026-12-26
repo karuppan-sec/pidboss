@@ -1,0 +1,25 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: List all the VScode Extensions which are installed on a user system
+id: 75830932-794e-4a18-b62f-cc2a010080b5
+status: test
+description: |-
+  Detects observed Visual Studio Code (VS Code) extension installation activity on a user's system within the query time range.
+   Note: This query does not return a complete per-user inventory of installed extensions and may miss extensions installed outside the telemetry window or via unsupported installation methods.
+   Ref: https://blog.checkpoint.com/securing-the-cloud/malicious-vscode-extensions-with-more-than-45k-downloads-steal-pii-and-enable-backdoors/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/DeviceProcess/VScodeExtensionofanUser.yaml
+author: Anish Bhowmick
+license: MIT
+tags:
+- attack.persistence
+- attack.t1547.006
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+    - VSIxs
+    - vsce-sign.exe
+  condition: selection
+level: medium

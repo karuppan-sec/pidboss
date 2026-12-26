@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Outlook Macro Security Modified
+id: 47872bb4-9987-4c33-a897-4d2d1ac7d4c2
+status: test
+description: The following analytic detects the modification of the Windows Registry key "Level" under Outlook Security. This allows macros to execute without warning, which could allow malicious scripts to run without notice. This detection leverages data from the Endpoint.Registry datamodel, specifically looking for the registry value name "Level" with a value of "0x00000001". This activity is significant as it is commonly associated with some malware infections, indicating potential malicious intent to harvest email information.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_outlook_macro_security_modified.yml
+- https://lab52.io/blog/analyzing-notdoor-inside-apt28s-expanding-arsenal/
+- https://hackread.com/russian-apt28-notdoor-backdoor-microsoft-outlook/
+author: Raven Tait, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1137
+- attack.t1008
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Outlook\Security
+    TargetObject|endswith: \Level
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  condition: selection
+level: high

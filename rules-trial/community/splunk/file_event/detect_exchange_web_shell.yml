@@ -1,0 +1,32 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect Exchange Web Shell
+id: 8c14eeee-2af1-4a4b-bda8-228da0f4862a
+status: test
+description: The following analytic identifies the creation of suspicious .aspx files in known drop locations for Exchange exploitation, specifically targeting paths associated with HAFNIUM group and vulnerabilities like ProxyShell and ProxyNotShell. It leverages data from the Endpoint datamodel, focusing on process and filesystem events. This activity is significant as it may indicate a web shell deployment, a common method for persistent access and remote code execution. If confirmed malicious, attackers could gain unauthorized access, execute arbitrary commands, and potentially escalate privileges within the Exchange environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/detect_exchange_web_shell.yml
+- https://raw.githubusercontent.com/Azure/Azure-Sentinel/master/Sample%20Data/Feeds/MSTICIoCs-ExchangeServerVulnerabilitiesDisclosedMarch2021.csv
+- https://www.zerodayinitiative.com/blog/2021/8/17/from-pwn2own-2021-a-new-attack-surface-on-microsoft-exchange-proxyshell
+- https://www.youtube.com/watch?v=FC6iHw258RI
+- https://www.huntress.com/blog/rapid-response-microsoft-exchange-servers-still-vulnerable-to-proxyshell-exploit#what-should-you-do
+author: Michael Haag, Shannon Davis, David Dorsey, Splunk
+date: 2021-03-18
+license: Apache-2.0
+tags:
+- attack.t1133
+- attack.t1190
+- attack.t1505.003
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+    - \HttpProxy\owa\auth\\
+    - \inetpub\wwwroot\aspnet_client\\
+    - \HttpProxy\OAB\\
+    TargetFilename|endswith:
+    - .aspx
+    - .ashx
+  condition: selection
+level: high

@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Renamed Python Binary was Executed
+id: 6735153f-2da0-4eba-a428-288898613837
+status: test
+description: |-
+  The following analytic identifies a Python process being executed where it's process name does not match
+  it's original file name attribute. Processes that have been renamed and executed may be an indicator that
+  an adversary is attempting to evade defenses or execute malicious code.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_renamed_python_binary_was_executed.yml
+- https://attack.mitre.org/techniques/T1036/
+- https://attack.mitre.org/techniques/T1036/003/
+- https://attack.mitre.org/techniques/T1059/006/
+- https://www.microsoft.com/en-us/security/blog/2026/02/05/clickfix-variant-crashfix-deploying-python-rat-trojan/
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-09-23
+license: Apache-2.0
+tags:
+- attack.t1036.003
+- attack.t1059.006
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    OriginalFileName|startswith:
+    - py
+    - python
+    - ipyw
+    OriginalFileName|re|i: (?i)^(?:py|pyw|python|pythonw|python32|python64|pythonw32|pythonw64|ipyw32|ipyw64|python3|pythonw3|python3\.\w+|pythonw3\.\w+)\.exe$
+  filter:
+    Image|endswith:
+    - \dwagent.exe
+    - \WinUtils.exe
+  filter_2:
+    Image|re|i: (?i)^(?:py|pyw|pip|pip3|python|pythonw|python32|python64|pythonw32|pythonw64|ipyw32|ipyw64|python3|pythonw3|python3\.\w+|pythonw3\.\w+|pip3\.\w+|idle3\.\w+)\.exe$
+  condition: selection and not filter and not filter_2
+level: medium

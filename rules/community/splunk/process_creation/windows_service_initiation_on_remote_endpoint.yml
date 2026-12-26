@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Service Initiation on Remote Endpoint
+id: 3f519894-4276-11ec-ab02-3e22fbd008af
+status: test
+description: The following analytic detects the execution of `sc.exe` with command-line arguments used to start a Windows Service on a remote endpoint. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names and command-line executions. This activity is significant because adversaries may exploit the Service Control Manager for lateral movement and remote code execution. If confirmed malicious, this could allow attackers to execute arbitrary code on remote systems, potentially leading to further compromise and persistence within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_service_initiation_on_remote_endpoint.yml
+- https://docs.microsoft.com/en-us/windows/win32/services/controlling-a-service-using-sc
+- https://attack.mitre.org/techniques/T1543/003/
+author: Mauricio Velazco, Splunk
+date: 2021-11-11
+license: Apache-2.0
+tags:
+- attack.t1543.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: (?:^|[\\\s"'])sc(?:\.exe)?["']?\s+["']?\\\\[^\\\s"']+["']?\s+start\s
+  selection_2:
+  - Image|endswith: \sc.exe
+  - OriginalFileName: sc.exe
+  condition: selection and selection_2
+level: high
+changed:
+  why: Two backslashes anywhere mean 'remote', and 'start' is found in the option 'start= auto', so creating a local service counts as a remote start.
+  was: 47fd0646e66ba611
+tests:
+  match:
+  - Image: C:\Windows\System32\sc.exe
+    CommandLine: sc \\srv1 start evil
+  ignore:
+  - Image: C:\Windows\System32\sc.exe
+    CommandLine: sc.exe create MyAppHelper binPath= "C:\\Program Files\\MyApp\\helper.exe" start= auto

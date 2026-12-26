@@ -1,0 +1,24 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Utilize ProgIDs
+id: 64fa82dd-fd11-472a-9e94-c221fffa591d
+status: test
+description: The following analytic detects modifications to the Windows Registry specifically targeting Programmatic Identifier associations to bypass User Account Control (UAC) Windows OS feature. ValleyRAT may create or alter registry entries to targeted progIDs like `.pwn` files with malicious processes, allowing it to execute harmful scripts or commands when these files are opened. By monitoring for unusual changes in registry keys linked to ProgIDs, this detection enables security analysts to identify potential threats like ValleyRAT execution attempts. Early detection of these modifications helps mitigate unauthorized execution and prevents further exploitation of the system.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_utilize_progids.yml
+- https://www.proofpoint.com/us/blog/threat-insight/chinese-malware-appears-earnest-across-cybercrime-threat-landscape
+- https://www.fortinet.com/blog/threat-research/valleyrat-campaign-targeting-chinese-speakers
+- https://v3ded.github.io/redteam/utilizing-programmatic-identifiers-progids-for-uac-bypasses
+author: Teoderick Contreras, Splunk
+date: 2024-09-18
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_event
+detection:
+  selection:
+  - TargetObject|endswith: \ms-settings\CurVer\(Default)
+  - TargetObject|contains: \ms-settings\CurVer\(Default)\\
+  condition: selection
+level: medium

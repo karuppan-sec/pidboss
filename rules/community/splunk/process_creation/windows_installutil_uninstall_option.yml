@@ -1,0 +1,64 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows InstallUtil Uninstall Option
+id: cfa7b9ac-43f0-11ec-9b48-acde48001122
+status: test
+description: The following analytic detects the use of the Windows InstallUtil.exe binary with the `/u` (uninstall) switch, which can execute code while bypassing application control. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process names, parent processes, and command-line executions. This activity is significant because it can indicate an attempt to execute malicious code without administrative privileges. If confirmed malicious, an attacker could achieve code execution, potentially leading to further system compromise or persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_installutil_uninstall_option.yml
+- https://evi1cg.me/archives/AppLocker_Bypass_Techniques.html#menu_index_12
+- https://github.com/api0cradle/UltimateAppLockerByPassList/blob/master/md/Installutil.exe.md
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1218.004/T1218.004.md
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1218.004/T1218.004.yaml#L265
+author: Michael Haag, Splunk
+date: 2021-11-12
+license: Apache-2.0
+tags:
+- attack.t1218.004
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: \s[-/](?:u(?:ninstall)?|action=uninstall)(?:\s|$)
+  selection_2:
+  - Image|endswith: \installutil.exe
+  - OriginalFileName: InstallUtil.exe
+  filter:
+    CommandLine|contains: C:\WINDOWS\CCM\\
+  filter_2:
+    ParentImage|endswith: \Microsoft.SharePoint.Migration.ClientInstaller.exe
+  selection_3:
+    CommandLine|contains:
+    - logtoconsole=false
+    - ://
+    - \AppData\
+    - \Temp\
+    - '%temp%'
+    - '%appdata%'
+    - \Downloads\
+    - \Users\Public\
+    - '%public%'
+    - \ProgramData\
+    - '%programdata%'
+    - \PerfLogs\
+    - 'logfile= '
+    - ' \\\\'
+    - ' "\\\\'
+  condition: selection and selection_2 and selection_3 and not filter and not filter_2
+level: high
+changed:
+  why: Developers remove their own service this way, and '/u' was also found in C:/users.
+  was: 526ab544910f4e24
+tests:
+  match:
+  - Image: C:\Windows\Microsoft.NET\Framework\v4.0.30319\InstallUtil.exe
+    CommandLine: InstallUtil.exe /server=http://192.0.2.1/a /U a.exe
+  - Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\InstallUtil.exe
+    CommandLine: InstallUtil.exe /logfile= /LogToConsole=false /U a.dll
+    ParentImage: C:\Windows\System32\cmd.exe
+  - Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\InstallUtil.exe
+    CommandLine: InstallUtil.exe /u C:\Users\Public\a.dll
+    ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+  - Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\InstallUtil.exe
+    CommandLine: InstallUtil.exe C:/users/anna/src/MyService/bin/Debug/MyService.exe

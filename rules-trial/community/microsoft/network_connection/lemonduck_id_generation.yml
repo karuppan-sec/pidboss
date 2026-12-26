@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: LemonDuck-id-generation
+id: fb314e1d-5fa0-4007-b6f3-d14d9a6c0117
+status: test
+description: LemonDuck is an actively updated and robust malware primarily known for its botnet and cryptocurrency mining objectives. First discovered in 2019, LemonDuck has since adopted more sophisticated behavior and escalated its operations in 2021. Today, beyond using resources for its traditional bot and mining activities, LemonDuck steals credentials, removes security controls, spreads via emails, moves laterally, and ultimately drops more tools for human-operated activity.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/LemonDuck/LemonDuck-id-generation.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.lateral-movement
+- attack.command-and-control
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|endswith: (@($env:COMPUTERNAME,$env:USERNAME,(get-wmiobject Win32_ComputerSystemProduct).UUID,(random))-join'\*'))
+  condition: selection
+level: medium

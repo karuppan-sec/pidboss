@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Headless Browser Usage
+id: 869ba261-c272-47d7-affe-5c0aa85c93d6
+status: test
+description: The following analytic detects the usage of headless browsers within an organization. It identifies processes containing the "--headless" and "--disable-gpu" command line arguments, which are indicative of headless browsing. This detection leverages data from the Endpoint.Processes datamodel to identify such processes. Monitoring headless browser usage is significant as these tools can be exploited by adversaries for malicious activities like web scraping, automated testing, and undetected web interactions. If confirmed malicious, this activity could lead to unauthorized data extraction, automated attacks, or other covert operations on web applications.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/headless_browser_usage.yml
+- https://www.trendmicro.com/en_us/research/26/a/analysis-of-the-evelyn-stealer-campaign.html
+- https://cert.gov.ua/article/5702579
+author: Michael Haag, Teoderick Contreras, Splunk
+date: 2023-09-11
+license: Apache-2.0
+tags:
+- attack.t1497
+- attack.t1564.003
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+    - \Chrome.exe
+    - \Brave.exe
+    - \Opera.exe
+    - \Vivaldi.exe
+    - \msedge.exe
+    CommandLine|contains|all:
+    - --headless
+    - --disable-gpu
+  condition: selection
+level: medium

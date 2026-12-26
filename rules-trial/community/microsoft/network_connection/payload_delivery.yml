@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Payload Delivery
+id: 8d2ad279-7111-49d9-af9a-815ecb9ee4a4
+status: test
+description: ZLoader was delivered in a campaign in summer 2021 via malvertising. This campaign was tweeted about by @MsftSecIntel on twitter.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/ZLoader/Payload%20Delivery.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    CommandLine|re|i: (?:^|[^0-9a-z])Invoke-WebRequest(?:$|[^0-9a-z])
+    CommandLine|endswith: -OutFile tim.EXE
+  condition: selection
+level: medium

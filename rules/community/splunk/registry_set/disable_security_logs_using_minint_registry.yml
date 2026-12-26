@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable Security Logs Using MiniNt Registry
+id: 39ebdc68-25b9-11ec-aec7-acde48001122
+status: test
+description: The following analytic detects a suspicious registry modification aimed at disabling security audit logs by adding a specific registry entry. It leverages data from the Endpoint.Registry data model, focusing on changes to the "Control\\MiniNt" registry path. This activity is significant because it can prevent Windows from logging any events to the Security Log, effectively blinding security monitoring efforts. If confirmed malicious, this technique could allow an attacker to operate undetected, making it difficult to trace their actions and compromising the integrity of security audits.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/disable_security_logs_using_minint_registry.yml
+- https://twitter.com/0gtweet/status/1182516740955226112
+author: Teoderick Contreras, Splunk, Steven Dick
+date: 2021-10-05
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Control\MiniNt\\
+    Details|exists: true
+  condition: selection
+level: high

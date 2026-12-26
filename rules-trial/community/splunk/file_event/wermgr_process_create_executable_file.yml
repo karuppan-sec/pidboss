@@ -1,0 +1,23 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Wermgr Process Create Executable File
+id: ab3bcce0-a105-11eb-973c-acde48001122
+status: test
+description: The following analytic detects the wermgr.exe process creating an executable file. It leverages Sysmon EventCode 11 to identify instances where wermgr.exe generates a .exe file. This behavior is unusual because wermgr.exe is typically associated with error reporting, not file creation. Such activity is significant as it may indicate TrickBot malware, which injects code into wermgr.exe to execute malicious actions like downloading additional payloads. If confirmed malicious, this could lead to further malware infections, data exfiltration, or system compromise.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/wermgr_process_create_executable_file.yml
+- https://labs.vipre.com/trickbot-and-its-modules/
+- https://whitehat.eu/incident-response-case-study-featuring-ryuk-and-trickbot-part-2/
+author: Teoderick Contreras, Splunk
+date: 2021-04-26
+license: Apache-2.0
+tags:
+- attack.t1027
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    Image|endswith: \wermgr.exe
+    TargetFilename|endswith: .exe
+  condition: selection
+level: high

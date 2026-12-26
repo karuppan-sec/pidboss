@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Remote WMI Command Attempt
+id: 272df6de-61f1-4784-877c-1fbc3e2d0838
+status: test
+description: The following analytic detects the execution of `wmic.exe` with the `node` switch, indicating an attempt to spawn a local or remote process. This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process creation events and command-line arguments. This activity is significant as it may indicate lateral movement or remote code execution attempts by an attacker. If confirmed malicious, the attacker could gain remote control over the targeted system, execute arbitrary commands, and potentially escalate privileges or persist within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/remote_wmi_command_attempt.yml
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1047/T1047.yaml
+- https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques/
+- https://thedfirreport.com/2023/05/22/icedid-macro-ends-in-nokoyawa-ransomware/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1047/T1047.yaml#L103
+author: Rico Valdez, Michael Haag, Splunk
+date: 2019-10-16
+license: Apache-2.0
+tags:
+- attack.t1047
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i: '\s["'']?[-/]node\s*:'
+  selection_2:
+  - Image|endswith: \wmic.exe
+  - OriginalFileName: wmic.exe
+  condition: selection and selection_2
+level: medium
+changed:
+  why: '''node'' was found anywhere, so every question about node.exe counted as a remote command. Administrators use /node too, so it no longer counts as high.'
+  was: 62577c2f57753dc8
+tests:
+  match:
+  - Image: C:\Windows\System32\wbem\WMIC.exe
+    CommandLine: wmic /user:x /password:y /node:"srv1" process call create "calc"
+  ignore:
+  - Image: C:\Windows\System32\wbem\WMIC.exe
+    CommandLine: wmic process where "name='node.exe'" get ProcessId,CommandLine

@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows KrbRelayUp Service Creation
+id: e40ef542-8241-4419-9af4-6324582ea60a
+status: test
+description: The following analytic detects the creation of a service with the default name "KrbSCM" associated with the KrbRelayUp tool. It leverages Windows System Event Logs, specifically EventCode 7045, to identify this activity. This behavior is significant as KrbRelayUp is a known tool used for privilege escalation attacks. If confirmed malicious, this activity could allow an attacker to escalate privileges, potentially gaining unauthorized access to sensitive systems and data.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_krbrelayup_service_creation.yml
+- https://github.com/Dec0ne/KrbRelayUp
+author: Michael Haag, Splunk
+date: 2022-05-02
+license: Apache-2.0
+tags:
+- attack.t1543.003
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    EventID: 7045
+    ServiceName: KrbSCM
+  condition: selection
+level: high

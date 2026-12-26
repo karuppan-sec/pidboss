@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Sqlservr Spawning Shell
+id: d33aac9f-030c-4830-8701-0c2dd75bb6cb
+status: test
+description: This analytic detects instances where the sqlservr.exe process spawns a command shell (cmd.exe) or PowerShell process. This behavior is often indicative of command execution initiated from within the SQL Server process, potentially due to exploitation of SQL injection vulnerabilities or the use of extended stored procedures like xp_cmdshell.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_sqlservr_spawning_shell.yml
+- https://attack.mitre.org/techniques/T1505/001/
+- https://github.com/MHaggis/notes/tree/master/utilities/SQLSSTT
+author: Michael Haag, Splunk
+date: 2025-02-13
+license: Apache-2.0
+tags:
+- attack.t1505.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: \sqlservr.exe
+  selection_2:
+  - Image|endswith:
+    - \cmd.exe
+    - \pwsh.exe
+    - \powershell.exe
+    - \powershell_ise.exe
+  - OriginalFileName:
+    - Cmd.Exe
+    - pwsh.dll
+    - PowerShell.EXE
+    - powershell_ise.EXE
+  condition: selection and selection_2
+level: low

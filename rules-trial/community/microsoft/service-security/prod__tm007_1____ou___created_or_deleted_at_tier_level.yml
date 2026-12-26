@@ -1,0 +1,33 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: PROD (TM007.1) - OU - Created or Deleted at Tier Level
+id: 4e027b5f-fc4a-4de6-be24-3eb9324e2fc8
+status: test
+description: Creation or Deletion of an OU within the Tier Model
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/Microsoft%20Active%20Directory%20Tier%20Model/Analytic%20Rules/TM007_OUCreatedOrDeletedAtTierLevel.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1222.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID:
+    - 5137
+    - 5141
+    '|re|i':
+    - (?i)OU=Domain Controllers
+    - (?i)OU=Tier 0 Member Servers
+    - (?i)OU=Tier 1 Member Servers
+    - (?i)OU=Tier 2 End-User Accounts
+    - (?i)OU=Tier 2 End-User Devices
+    - (?i)OU=Tier 2 End-User Groups
+    - (?i)OU=Tier Model Administration
+    - (?i)OU=Tier Model Computer Quarantine
+  selection_2:
+    '|re|i': '"ObjectClass">organizationalUnit(?:$|[^0-9a-z])'
+  condition: selection and selection_2
+level: high

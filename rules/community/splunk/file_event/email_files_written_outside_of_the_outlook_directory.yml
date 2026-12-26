@@ -1,0 +1,47 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Email files written outside of the Outlook directory
+id: 8d52cf03-ba25-4101-aa78-07994aed4f74
+status: test
+description: |-
+  The following analytic detects email files (.pst or .ost) being created outside the standard Outlook directories.
+  It leverages the Endpoint.Filesystem data model to identify file creation events and filters for email files not located in "C:\Users\*\My Documents\Outlook Files\*" or "C:\Users\*\AppData\Local\Microsoft\Outlook*".
+  This activity is significant as it may indicate data exfiltration or unauthorized access to email data.
+  If confirmed malicious, an attacker could potentially access sensitive email content, leading to data breaches or further exploitation within the network.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/application/email_files_written_outside_of_the_outlook_directory.yml
+author: Bhavin Patel, Splunk
+date: 2020-04-29
+license: Apache-2.0
+tags:
+- attack.t1114.001
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|endswith:
+    - .pst
+    - .ost
+  filter:
+    TargetFilename|startswith:
+    - C:\Users\\*\My Documents\Outlook Files\\
+    - C:\Users\\*\AppData\Local\Microsoft\Outlook
+  filter_default:
+    TargetFilename|re|i: ^[a-z]:\\Users\\[^\\]+\\(?:OneDrive[^\\]*\\)?Documents\\Outlook Files\\[^\\]+$
+  filter_language:
+    Image|re|i: '^C:\\Program Files(?: \(x86\))?\\Microsoft Office\\(?:root\\)?Office\d+\\OUTLOOK\.EXE$'
+    TargetFilename|re|i: ^[a-z]:\\Users\\[^\\]+\\(?:OneDrive[^\\]*\\)?Documents\\[^\\]*Outlook[^\\]*\\[^\\]+$
+  condition: selection and not filter and not filter_default and not filter_language
+level: medium
+changed:
+  why: The exclusion says 'My Documents\Outlook Files'; the real path is 'Documents\Outlook Files' (or OneDrive\Documents). So Outlook creating its archive in its usual place fires.
+  was: 647eb083edc33f6d
+tests:
+  match:
+  - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    TargetFilename: C:\Users\Public\mail.pst
+  ignore:
+  - Image: C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE
+    TargetFilename: C:\Users\anna\Documents\Outlook Files\archive.pst
+  - TargetFilename: C:\Users\anna\Documents\Outlook-Dateien\archive.pst
+    Image: C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE

@@ -1,0 +1,30 @@
+id: spoofed-parent
+title: Program started under a false parent
+# A program can claim that another process started it, to look harmless in a
+# process tree. Live monitoring also sees who really did. Windows does this
+# itself, through a service host, when a program is run as administrator.
+# Medium until it has been measured on more computers.
+level: medium
+tags: [attack.stealth, attack.privilege-escalation, attack.t1134.004]
+logsource: {category: process_creation, product: windows}
+detection:
+  known:
+    CreatorProcessId|exists: true
+    CreatorImage|exists: true
+  honest:
+    CreatorProcessId|fieldref: ParentProcessId
+  windows:
+    CreatorImage: 'C:\Windows\System32\svchost.exe'
+  defender_update:
+    # Windows Update installs new Microsoft Defender signatures this way.
+    Image: 'C:\Windows\System32\MpSigStub.exe'
+    CreatorImage|startswith: 'C:\Windows\SoftwareDistribution\Download\Install\'
+  condition: known and not (honest or windows or defender_update)
+tests:
+  match:
+    - {CreatorProcessId: 10, CreatorImage: 'C:\Users\a\x.exe', ParentProcessId: 20, ParentImage: 'C:\Windows\explorer.exe'}
+  ignore:
+    - {CreatorProcessId: 10, CreatorImage: 'C:\Users\a\x.exe', ParentProcessId: 10, ParentImage: 'C:\Users\a\x.exe'}
+    - {CreatorProcessId: 10, CreatorImage: 'C:\Windows\System32\svchost.exe', ParentProcessId: 20, ParentImage: 'C:\Windows\explorer.exe'}
+    - {ParentProcessId: 20, ParentImage: 'C:\Windows\explorer.exe'}
+    - {CreatorProcessId: 10, CreatorImage: 'C:\Windows\SoftwareDistribution\Download\Install\AM_Delta_Patch_1.467.152.0.exe', Image: 'C:\Windows\System32\MpSigStub.exe', ParentProcessId: 20, ParentImage: 'C:\Windows\UUS\amd64\wuaucltcore.exe'}

@@ -1,0 +1,37 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Suspicious msbuild path
+id: f5198224-551c-11eb-ae93-0242ac130002
+status: test
+description: The following analytic detects the execution of msbuild.exe from a non-standard path. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on process execution logs that deviate from typical msbuild.exe locations. This activity is significant because msbuild.exe is commonly abused by attackers to execute malicious code, and running it from an unusual path can indicate an attempt to evade detection. If confirmed malicious, this behavior could allow an attacker to execute arbitrary code, potentially leading to system compromise and further malicious activities.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/suspicious_msbuild_path.yml
+- https://lolbas-project.github.io/lolbas/Binaries/Msbuild/
+- https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/T1127.001/T1127.001.md
+author: Michael Haag, Splunk
+date: 2021-01-15
+license: Apache-2.0
+tags:
+- attack.t1036.003
+- attack.t1127.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+  - Image|endswith: \msbuild.exe
+  - OriginalFileName: MSBuild.exe
+  filter:
+    Image|contains: \framework*\v*\\
+  filter_2:
+    Image|re|i: ^[a-z]:\\(?:[^\\]+\\)*(?:MSBuild\\(?:Current|1[2-9]\.0)\\Bin\\(?:amd64\\|arm64\\)?|dotnet\\sdk\\[^\\]+\\)MSBuild\.exe$
+  condition: selection and not filter and not filter_2
+level: high
+changed:
+  why: 'The only good folder is \framework*\v*\ (the old .NET Framework). MSBuild of Visual Studio 2017 to 2022, the Build Tools and installs on D: are all ''suspicious''.'
+  was: 30ac90aeca62c1f9
+tests:
+  match:
+  - Image: C:\Users\Public\msbuild.exe
+    OriginalFileName: MSBuild.exe
+  ignore:
+  - Image: C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\amd64\MSBuild.exe

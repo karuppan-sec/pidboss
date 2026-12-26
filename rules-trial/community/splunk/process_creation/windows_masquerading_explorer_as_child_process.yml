@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Masquerading Explorer As Child Process
+id: 61490da9-52a1-4855-a0c5-28233c88c481
+status: test
+description: |-
+  The following analytic identifies instances where explorer.exe is spawned by unusual parent processes such as cmd.exe, powershell.exe, or regsvr32.exe.
+  This detection leverages data from Endpoint Detection and Response (EDR) agents, focusing on process and parent process relationships.
+  This activity is significant because explorer.exe is typically initiated by userinit.exe, and deviations from this norm can indicate code injection or process masquerading attempts by malware like Qakbot.
+  If confirmed malicious, this behavior could allow attackers to execute arbitrary code, evade detection, and maintain persistence within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_masquerading_explorer_as_child_process.yml
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.qakbot
+author: Teoderick Contreras, Splunk
+date: 2022-10-20
+license: Apache-2.0
+tags:
+- attack.t1574.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \regsvr32.exe
+    Image|endswith: \explorer.exe
+    CommandLine|endswith: \explorer.exe
+  condition: selection
+level: high

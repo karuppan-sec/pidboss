@@ -1,0 +1,29 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect .NET runtime being loaded in JScript for code execution
+id: 9f921513-65f3-48a2-ae7d-326c5901c55e
+status: test
+description: |-
+  This query detects .NET being loaded from wscript or cscript to run .NET code, such as cactustorch and sharpshooter.
+  All based on the DotNetToJScript by James Foreshaw documented here https://github.com/tyranid/DotNetToJScript.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/FalconFriday/Analytic%20Rules/DotNetToJScript.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+- attack.t1204
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    ImageLoaded|endswith:
+    - \mscoree.dll
+    - \mscorlib.dll
+    - \mscorlib.ni.dll
+    Image|endswith:
+    - \wscript.exe
+    - \cscript.exe
+    - \mshta.exe
+  condition: selection
+level: medium

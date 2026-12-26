@@ -1,0 +1,16 @@
+id: service-is-shell
+title: New Windows service runs a shell or script tool
+level: high
+tags: [attack.persistence, attack.privilege-escalation, attack.t1543.003, attack.execution, attack.t1569.002]
+logsource: {service: system, product: windows}
+detection:
+  service:
+    EventID: 7045
+    ImagePath|re|i: '^["'']?([a-z%][^"'']*\\)?(cmd|powershell|pwsh|mshta|regsvr32|wscript|cscript|calc)(\.exe)?["'']?(\s|$)'
+  condition: service
+tests:
+  match:
+    - {EventID: 7045, ServiceName: a, ImagePath: 'cmd.exe'}
+    - {EventID: 7045, ServiceName: a, ImagePath: '%COMSPEC%\cmd.exe /Q /c echo'}
+  ignore:
+    - {EventID: 7045, ServiceName: a, ImagePath: '"C:\Program Files\App\service.exe" --run cmd'}

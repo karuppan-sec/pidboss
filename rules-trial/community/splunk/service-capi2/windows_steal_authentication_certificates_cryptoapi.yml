@@ -1,0 +1,22 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Steal Authentication Certificates CryptoAPI
+id: 905d5692-6d7c-432f-bc7e-a6b4f464d40e
+status: test
+description: The following analytic detects the extraction of authentication certificates using Windows Event Log - CAPI2 (CryptoAPI 2). It leverages EventID 70, which is generated when a certificate's private key is acquired. This detection is significant because it can identify potential misuse of certificates, such as those extracted by tools like Mimikatz or Cobalt Strike. If confirmed malicious, this activity could allow attackers to impersonate users, escalate privileges, or access sensitive information, posing a severe risk to the organization's security.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_steal_authentication_certificates_cryptoapi.yml
+- https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/cc749296(v=ws.10)
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1649/T1649.yaml#L5
+author: Michael Haag, Splunk
+date: 2023-02-09
+license: Apache-2.0
+tags:
+- attack.t1649
+logsource:
+  product: windows
+  service: capi2
+detection:
+  selection:
+    EventID: 70
+  condition: selection
+level: medium

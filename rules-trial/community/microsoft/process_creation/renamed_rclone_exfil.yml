@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Renamed Rclone Exfil
+id: 2b2e8b89-ba54-48f9-a24f-b9ae16a7ef6d
+status: test
+description: Microsoft has observed Bazacall using a renamed version of Rclone for data exfiltration.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Campaigns/Bazacall/Renamed%20Rclone%20Exfil.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.exfiltration
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Product|re|i: (?:^|[^0-9a-z])rclone(?:$|[^0-9a-z])
+  filter:
+    Image|re|i: (?:^|[^0-9a-z])rclone(?:$|[^0-9a-z])
+  condition: selection and not filter
+level: medium

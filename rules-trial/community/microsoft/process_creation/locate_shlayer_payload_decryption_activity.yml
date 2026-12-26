@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: locate-shlayer-payload-decryption-activity
+id: d405146b-47a7-4bcf-b2c5-ccf8a2db9a1d
+status: test
+description: |-
+  This query was originally published in the threat analytics report, OSX/Shlayer sustains adware push.
+  Shlayer is adware that spies on users' search terms, and redirects network traffic to serve the user attacker-controlled search results containing ads.
+  The following query locates activity associated with the Shlayer payload decrypter.
+  Reference - https://www.intego.com/mac-security-blog/osxshlayer-new-mac-malware-comes-out-of-its-shell/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/locate-shlayer-payload-decryption-activity.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \openssl
+    CommandLine|re|i|all:
+    - -base64(?:$|[^0-9a-z])
+    - -out(?:$|[^0-9a-z])
+    - -nosalt(?:$|[^0-9a-z])
+  selection_2:
+    CommandLine|re|i:
+    - -aes256(?:$|[^0-9a-z])
+    - -aes-256(?:$|[^0-9a-z])
+  condition: selection and selection_2
+level: medium

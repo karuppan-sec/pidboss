@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Disable or Modify Windows Defender
+id: 20d52a04-b5d8-402d-88e2-7929d12cbdcd
+status: test
+description: "This detection watches the commandline logs for known commands that are used to disable the Defender AV. This is based on research performed by @olafhartong on a large sample of malware for varying purposes. \nNote that this detection is imperfect and is only meant to serve as basis for building a more resilient detection rule. Make the detection more resilient, currently the order of parameters matters. You don't want that for a production rule. \nSee blogpost (https://medium.com/falconforce/falconfriday-av-manipulation-0xff0e-67ed4387f9ab?source=friends_link&sk=3c7c499797bbb4d74879e102ef3ecf8f) for more resilience considerations. The current approach can easily be bypassed by not using the powershell.exe executable. \nConsider adding more ways to detect this behavior."
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Solutions/FalconFriday/Analytic%20Rules/DisableOrModifyWindowsDefender.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1562.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    CommandLine|re|i:
+    - (?:^|[^0-9a-z])Set-MpPreference -DisableRealtimeMonitoring \$true(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])sc stop WinDefend(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])sc delete WinDefend(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Set-MpPreference -DisableBehaviorMonitoring \$true(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Set-MpPreference -ExclusionProcess(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])Set-MpPreference -ExclusionExtension dll(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])net stop security center(?:$|[^0-9a-z])
+  condition: selection
+level: medium

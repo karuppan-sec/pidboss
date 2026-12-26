@@ -1,0 +1,43 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry Disable RDP
+id: 11ed764f-eb9c-4be7-bdad-2209b9d33ee1
+status: test
+description: This analytic is developed to detect suspicious registry modifications that disable Remote Desktop Protocol (RDP) by altering the "fDenyTSConnections" key. Changing this key's value to 1 prevents remote connections, which can disrupt remote management and access. Such modifications could indicate an attempt to hinder remote administration or isolate the system from remote intervention, potentially signifying malicious activity.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_disable_rdp.yml
+- https://www.bleepingcomputer.com/news/security/new-shrinklocker-ransomware-uses-bitlocker-to-encrypt-your-files/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1112/T1112.yaml#L1138
+author: Teoderick Contreras, Splunk
+date: 2024-07-25
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains: \Control\Terminal Server\fDenyTSConnections
+    Details:
+    - '0x00000001'
+    - DWORD (0x00000001)
+    - QWORD (0x00000000-0x00000001)
+  filter_settings:
+    Image:
+    - C:\Windows\System32\SystemSettingsAdminFlows.exe
+    - C:\Windows\System32\SystemPropertiesRemote.exe
+    - C:\Windows\System32\svchost.exe
+  condition: selection and not filter_settings
+level: medium
+changed:
+  why: The value 1 is Windows' standard and the safe state; the Settings app writes it when the switch is turned off again.
+  was: 59eb82d6bc752d61
+tests:
+  match:
+  - Image: C:\Windows\System32\reg.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\fDenyTSConnections
+    Details: DWORD (0x00000001)
+  ignore:
+  - Image: C:\Windows\System32\SystemSettingsAdminFlows.exe
+    TargetObject: HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\fDenyTSConnections
+    Details: DWORD (0x00000001)

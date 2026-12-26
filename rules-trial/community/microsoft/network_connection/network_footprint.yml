@@ -1,0 +1,21 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Network footprint
+id: aca2c8fd-03e2-4638-b5df-88ef5c4db16f
+status: test
+description: |-
+  Query 1 shows you any network communication happened from endpoints to a specific Remote IP or Remote URL.
+  Ensure to update RemoteIP and RemoteURL variable.
+  For questions @MiladMSFT on Twitter or milad.aslaner@microsoft.com by email.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/General%20queries/Network%20footprint.yaml
+author: Microsoft Sentinel community
+license: MIT
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+  - DestinationIp: IP ADDRESS GOES HERE
+  - DestinationHostname|endswith: DNS ENTRY GOES HERE
+  condition: selection
+level: medium

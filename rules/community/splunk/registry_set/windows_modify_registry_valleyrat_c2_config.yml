@@ -1,0 +1,30 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Modify Registry ValleyRAT C2 Config
+id: ac59298a-8d81-4c02-8c9b-ffdac993891f
+status: test
+description: The following analytic detects modifications to theregistry related to ValleyRAT C2 configuration. Specifically,  it monitors changes in registry keys where ValleyRAT saves the IP address and port information of its command-and-control (C2) server. This activity is a key indicator of ValleyRAT attempting to establish persistent communication with its C2 infrastructure. By identifying these unauthorized registry modifications, security analysts can quickly detect malicious configurations and investigate the associated threats. Early detection of these changes helps prevent further exploitation and limits the malware’s ability to exfiltrate data or control infected systems.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_valleyrat_c2_config.yml
+- https://www.proofpoint.com/us/blog/threat-insight/chinese-malware-appears-earnest-across-cybercrime-threat-landscape
+- https://www.fortinet.com/blog/threat-research/valleyrat-campaign-targeting-chinese-speakers
+author: Teoderick Contreras, Splunk
+date: 2024-09-18
+license: Apache-2.0
+tags:
+- attack.t1112
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    Details: Binary Data
+  selection_2:
+  - TargetObject|endswith: \Console\IpDateInfo
+  - TargetObject|contains: \Console\IpDateInfo\\
+  selection_3:
+    Details|endswith: .exe
+  selection_4:
+  - TargetObject|endswith: \Console\SelfPath
+  - TargetObject|contains: \Console\SelfPath\\
+  condition: (selection and selection_2) or (selection_3 and selection_4)
+level: high

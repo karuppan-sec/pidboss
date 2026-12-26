@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows SpeechRuntime COM Hijacking DLL Load
+id: bd35738c-e93a-4e4f-be24-f6a3680b950a
+status: test
+description: SpeechRuntime is vulnerable to an attack that allows a user to run code on another user's session remotely and stealthily by exploiting a Windows COM class. When this class is invoked, it launches SpeechRuntime.exe in the context of the currently logged-on user. Because this COM class is susceptible to COM Hijacking, the attacker can alter the registry remotely to point to a malicious DLL. By dropping that DLL on the target system (e.g., via SMB) and triggering the COM object, the attacker causes the malicious DLL to load into SpeechRuntime.exe and executing under the user's context. This detection identifies suspicious DLL loads by SpeechRuntime.exe from outside the expected locations.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_speechruntime_com_hijacking_dll_load.yml
+- https://github.com/rtecCyberSec/SpeechRuntimeMove
+author: Raven Tait, Splunk
+date: 2025-08-27
+license: Apache-2.0
+tags:
+- attack.t1021.003
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith: SpeechRuntime.exe
+  filter:
+    ImageLoaded|startswith:
+    - C:\Windows\System32\
+    - C:\Windows\SysWOW64\
+    - C:\Windows\WinSxS\
+    - C:\Windows\Speech_OneCore\
+    - C:\ProgramData\Microsoft\Windows Defender\Platform\
+  condition: selection and not filter
+level: high
+changed:
+  why: Every library outside System32 counts, also Windows' own from WinSxS or Speech_OneCore and Defender's scanner.
+  was: 050c25d74e544c62
+tests:
+  match:
+  - Image: C:\Windows\System32\Speech_OneCore\common\SpeechRuntime.exe
+    ImageLoaded: C:\Users\anna\x.dll
+  ignore:
+  - Image: C:\Windows\System32\Speech_OneCore\common\SpeechRuntime.exe
+    ImageLoaded: C:\Windows\WinSxS\amd64_microsoft.windows.common-controls_6595b64144ccf1df_6.0.26100.1_none_3e0863dcc6d1c6f1\comctl32.dll

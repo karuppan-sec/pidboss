@@ -1,0 +1,27 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Detect PowerShell v2 Downgrade
+id: 70c41ff4-b95a-43a3-8fb5-794ed69be100
+status: test
+description: |-
+  This query looks for processes that load an older version of the system.management.automation libraries. While not inherently malicious, downgrading to PowerShell version 2
+  can enable an attacker to bypass some of the protections afforded by modern PowerShell. It is worth noting that some tools and scripts perform this to enable
+  backwards compatibility, so the technique is not inherently malicious. You will likely need to filter the processes within your environment that legitimately use this
+  capability for this to be effective.
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/Microsoft%20365%20Defender/Execution/Detect%20PowerShell%20v2%20Downgrade.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.execution
+logsource:
+  product: windows
+  category: image_load
+detection:
+  selection:
+    Image|endswith: \powershell.exe
+    ImageLoaded|endswith:
+    - \system.management.automation.ni.dll
+    - \System.Management.Automation.dll
+    ImageLoaded|re|i: '[12]\.(\d)+\.(\d)+\.(\d)+'
+  condition: selection
+level: medium

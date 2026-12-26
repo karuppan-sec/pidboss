@@ -1,0 +1,28 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Odbcconf Load DLL
+id: 141e7fca-a9f0-40fd-a539-9aac8be41f1b
+status: test
+description: The following analytic detects the execution of odbcconf.exe with the regsvr action to load a DLL. This is identified by monitoring command-line arguments in process creation logs from Endpoint Detection and Response (EDR) agents. This activity is significant as it may indicate an attempt to execute arbitrary code via DLL loading, a common technique used in various attack vectors. If confirmed malicious, this could allow an attacker to execute code with the privileges of the odbcconf.exe process, potentially leading to system compromise or further lateral movement.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_odbcconf_load_dll.yml
+- https://strontic.github.io/xcyclopedia/library/odbcconf.exe-07FBA12552331355C103999806627314.html
+- https://twitter.com/redcanary/status/1541838407894171650?s=20&t=kp3WBPtfnyA3xW7D7wx0uw
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1218.008/T1218.008.yaml#L5
+author: Michael Haag, Splunk
+date: 2022-06-17
+license: Apache-2.0
+tags:
+- attack.t1218.008
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: \odbcconf.exe
+    CommandLine|contains:
+    - '/a '
+    - -a
+  selection_2:
+    CommandLine|contains: regsvr
+  condition: selection and selection_2
+level: high

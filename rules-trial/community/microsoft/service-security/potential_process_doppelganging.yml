@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Potential Process Doppelganging
+id: 97ff9459-dade-404a-b90e-d93b9acde1a4
+status: test
+description: |-
+  This query detects Process Doppelganging, a technique that calls several APIs related to NTFS transactions which allow to substitute the PE content before the process is even created.
+  Ref: https://attack.mitre.org/techniques/T1055/013/
+references:
+- https://github.com/Azure/Azure-Sentinel/blob/master/Hunting%20Queries/SecurityEvent/PotentialProcessDoppelganging.yaml
+author: Microsoft Sentinel community
+license: MIT
+tags:
+- attack.defense-evasion
+- attack.t1055.013
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4985
+  filter:
+    ProcessName|re|i:
+    - (?:^|[^0-9a-z])c:\\windows\\system32\\svchost\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])c:\\windows\\system32\\lsass\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])c:\\windows\\servicing\\TrustedInstaller\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])c:\\windows\\system32\\poqexec\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])TiWorker\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])C:\\Windows\\System32\\inetsrv\\appcmd\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])C:\\Windows\\System32\\inetsrv\\InetMgr\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])C:\\Windows\\System32\\wsmprovhost\.exe(?:$|[^0-9a-z])
+    - (?:^|[^0-9a-z])C:\\Program Files \(x86\)\\Microsoft Visual Studio\\2019\\Enterprise\\Common7\\IDE\\devenv\.exe(?:$|[^0-9a-z])
+  filter_2:
+    SubjectLogonId: '0x3e7'
+  condition: selection and not filter and not filter_2
+level: medium

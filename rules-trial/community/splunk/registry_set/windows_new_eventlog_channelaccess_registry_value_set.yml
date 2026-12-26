@@ -1,0 +1,31 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows New EventLog ChannelAccess Registry Value Set
+id: 16eb11bc-ef42-42e8-9d0c-d21e0fa15725
+status: test
+description: |-
+  The following analytic detects suspicious modifications to the EventLog security descriptor registry value for defense evasion.
+  It leverages data from the Endpoint.Registry data model, focusing on changes to the "CustomSD" value within the "HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\Eventlog\<Channel>\CustomSD" path.
+  This activity is significant as changes to the access permissions of the event log could blind security products and help attackers evade defenses.
+  If confirmed malicious, this could allow attackers to block users and security products from viewing, ingesting and interacting event logs.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_new_eventlog_channelaccess_registry_value_set.yml
+- https://web.archive.org/web/20220710181255/https://blog.minerva-labs.com/lockbit-3.0-aka-lockbit-black-is-here-with-a-new-icon-new-ransom-note-new-wallpaper-but-less-evasiveness
+- https://attack.mitre.org/techniques/T1562/002/
+- https://github.com/redcanaryco/atomic-red-team/blob/388942adbd9641f4dfdcf079d7efe9a75ec0ac43/atomics/T1685.001/T1685.001.yaml#L170
+author: Nasreddine Bencherchali, Michael Haag, Splunk
+date: 2024-12-06
+license: Apache-2.0
+tags:
+- attack.t1685.001
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains:
+    - \Microsoft\Windows\CurrentVersion\WINEVT\Channels\\
+    - \Microsoft\Windows\EventLog\\
+    TargetObject|endswith: \ChannelAccess
+    Details|exists: true
+  condition: selection
+level: medium
