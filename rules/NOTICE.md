@@ -29,8 +29,8 @@ identifier were given one.
 |---|---|---|
 | `hayabusa` | github.com/Yamato-Security/hayabusa-rules | Detection Rule License 1.1 |
 | `mdecrevoisier` | github.com/mdecrevoisier/SIGMA-detection-rules | CC0 1.0 |
-| `tsale` | github.com/tsale/Sigma_rules | GPL-3.0 |
-| `joesecurity` | github.com/joesecurity/sigma-rules | GPL-3.0 |
+| `tsale` | github.com/tsale/Sigma_rules, by Kostas (@Kostastsale), some with The DFIR Report | GPL-3.0 |
+| `joesecurity` | github.com/joesecurity/sigma-rules, by Joe Security | GPL-3.0 |
 | `splunk` | github.com/splunk/security_content, commit `f6a6e42` | Apache-2.0 |
 | `microsoft` | github.com/Azure/Azure-Sentinel, commit `930df48` | MIT |
 
@@ -50,9 +50,11 @@ object to, without letting it touch them:
 & "C:\Program Files\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File <full path of rules> -DisableRemediation
 ```
 
-The public repository leaves out the two GPL-3.0 folders, `tsale` and `joesecurity`,
-because passing them on means doing so under the GPL-3.0. Private use carries no such
-duty: `rulelab adopt` can add them to your own copy.
+The folders `tsale` and `joesecurity` are under the GPL-3.0, not this project's Apache
+License. Each holds the license text. Their rules are copies that `rulelab adopt` changed
+on 2026-12-25 as described above. Passing them on, changed or not, means keeping their
+authors, that text and the GPL-3.0. They are separate files that the program only reads,
+so they can be left out without changing it.
 
 A community rule is active only if it is medium level or higher, stayed silent on
 every set of clean logs, caught at least one recorded attack, and does not

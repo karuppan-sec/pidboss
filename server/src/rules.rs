@@ -690,7 +690,7 @@ pub mod tests {
         let store = Store::in_memory();
         let ids = sent(&catalog, &store);
         let active = catalog.rules.values().filter(|e| e.default == Mode::On).count();
-        assert!(ids.len() > 2_800 && ids.len() == active - 1, "all but the built-in one");
+        assert!(ids.len() > 2_900 && ids.len() == active - 1, "all but the built-in one");
         let explained = |e: &Entry| e.default == Mode::On || !e.why_off.is_empty();
         assert!(catalog.rules.values().all(explained));
         for (id, rule) in &catalog.rules {

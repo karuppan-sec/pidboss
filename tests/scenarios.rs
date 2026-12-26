@@ -45,7 +45,7 @@ fn every_shipped_rule_has_passing_tests() {
 
 #[test]
 fn every_public_rule_loads_and_can_receive_events() {
-    for (dir, at_least) in [("rules/sigmahq", 2_300), ("rules/community", 450), ("rules-trial", 1_700)] {
+    for (dir, at_least) in [("rules/sigmahq", 2_300), ("rules/community", 500), ("rules-trial", 1_850)] {
         let rules = rules_in(dir);
         assert!(rules.len() >= at_least, "{dir} holds only {} rules", rules.len());
         for r in &rules {

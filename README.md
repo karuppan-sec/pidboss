@@ -15,6 +15,28 @@ registry and Windows' event logs live, or reads recorded events and saved logs. 
 the process tree, applies detection rules and prints alerts that explain
 themselves. It changes nothing on the machine and needs no driver.
 
+## 4,801 detection rules from 8 sources
+
+PIDboss stands on the work of people who share their detections. Every rule keeps its
+author's name, and every alert shows it.
+
+| Source | On by default | In trial | What it brings | Licence |
+|---|---:|---:|---|---|
+| **[SigmaHQ](https://github.com/SigmaHQ/sigma)** | 2,349 | 524 | The main community collection of Sigma rules | DRL 1.1 |
+| **[Splunk Security Content](https://github.com/splunk/security_content)** | 447 | 538 | Splunk's searches, converted to Sigma by PIDboss | Apache-2.0 |
+| **[Microsoft Sentinel](https://github.com/Azure/Azure-Sentinel)** | 10 | 359 | Microsoft's hunting and alert queries, converted to Sigma by PIDboss | MIT |
+| **[mdecrevoisier](https://github.com/mdecrevoisier/SIGMA-detection-rules)** | 31 | 183 | Windows and Active Directory attacks | CC0 1.0 |
+| **[Hayabusa](https://github.com/Yamato-Security/hayabusa-rules)** | 3 | 167 | Windows event logs, by Yamato Security | DRL 1.1 |
+| **[Joe Security](https://github.com/joesecurity/sigma-rules)** | 8 | 103 | Malware behaviour, from the makers of Joe Sandbox | GPL-3.0 |
+| **[tsale](https://github.com/tsale/Sigma_rules)** | 3 | 20 | Rules by Kostas, some with The DFIR Report | GPL-3.0 |
+| **PIDboss's own** | 56 | – | Written for this project, each with its own tests | Apache-2.0 |
+| **Total** | **2,907** | **1,894** | | |
+
+Rules in trial are noisy, broad or unproven. They are off until you switch them on in
+the portal. In 184 of the converted Splunk and Microsoft rules we corrected patterns that
+matched ordinary work, and each says what changed. [Credits and licences](rules/NOTICE.md) ·
+[How rules are chosen](#rules) · [How well they do](#measured-results)
+
 ## Use
 
 There are no ready-made programs yet, so build it with [Rust](https://rustup.rs). The
@@ -161,8 +183,7 @@ Then replace `rules/sigmahq` with `<new-folder>/active` and `rules-trial` with
 
 ## Measured results
 
-Measured on 2026-12-25. The rules included 11 under the GPL-3.0 that the public
-repository leaves out, so its own numbers can be slightly lower.
+Measured on 2026-12-25.
 
 **Attacks**
 
@@ -286,6 +307,10 @@ seconds, lost none even before.
 
 The code and `rules/core` are under the [Apache License 2.0](LICENSE). The public
 rules keep their own authors and licences, listed in [rules/NOTICE.md](rules/NOTICE.md).
+The `joesecurity` and `tsale` folders, in `rules/community` and `rules-trial/community`,
+are under the GPL-3.0. They are separate files that the program only reads. Whoever
+passes them on must follow the GPL-3.0 for them, or leave them out: everything else
+works without them.
 
 PIDboss is an independent project, not connected to SigmaHQ, Splunk, Microsoft or any
 EDR vendor.
