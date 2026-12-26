@@ -1,6 +1,7 @@
 # PIDboss server
 
-Collects alerts from agents and shows them in a web portal. One program, one
+Collects alerts from agents, shows them in a web portal and passes on orders to stop
+a program, quarantine a file or isolate a machine. One program, one
 data folder, no other software needed.
 
 ## Run
@@ -38,6 +39,12 @@ server. To add a machine, choose Machines, then Add a machine, in the portal.
 - Machines with a sensor from before this feature keep their own rules. The server then
   applies levels, watch only, off and exceptions to the alerts they send.
 
+## Orders to machines
+
+Agents keep a request open and get an order within a moment. An order that nobody fetches
+expires after an hour, one to isolate or reconnect after 7 days. An order goes to one
+machine, once. The Response page lists every order with its outcome.
+
 ## Security
 
 - Agents connect over TLS and accept only this server's own certificate, which
@@ -51,3 +58,15 @@ server. To add a machine, choose Machines, then Add a machine, in the portal.
   server or read every alert.
 
 Losing `data/certificate.pem` or `data/key.pem` means enrolling every machine again.
+
+## Backups
+
+`scripts/backup-server.py` keeps encrypted copies of the server's data on a Windows PC
+that reaches the server over SSH. It needs Python 3.12 or later and Git for Windows. The
+server encrypts each copy before sending it, so antivirus finds nothing to object to. Put
+the script in a folder of its own, run `setup <ssh host>` once, then `run` daily, for
+example from Task Scheduler. It checks each copy by opening it and keeps the last 14.
+`restore <file>` unpacks one into a new folder on the server.
+
+Only the Windows account that ran `setup` can open the copies. If that account and the
+server are both lost, so are the backups.

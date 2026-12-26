@@ -19,6 +19,9 @@ pub mod policy;
 pub mod proctree;
 pub mod report;
 #[cfg(windows)]
+pub mod respond;
+#[cfg(windows)]
 pub mod service;
 pub mod sigma;
+pub mod story;
 pub mod winlog;

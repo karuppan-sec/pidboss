@@ -2,7 +2,7 @@
 name = "edr"
 version = "0.1.0"
 edition = "2021"
-description = "PIDboss: a detection-only EDR sensor for Windows"
+description = "PIDboss: a small EDR sensor for Windows"
 license = "Apache-2.0"
 publish = false
 default-run = "edr"
@@ -17,6 +17,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = "0.10"
+sha2 = "0.10"
 ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -25,6 +26,7 @@ windows-sys = { version = "0.61", features = [
     "Wdk_System_SystemInformation",
     "Wdk_System_Threading",
     "Win32_Foundation",
+    "Win32_NetworkManagement_WindowsFilteringPlatform",
     "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_Security_Authorization",
@@ -34,7 +36,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_EventLog",
     "Win32_System_IO",
+    "Win32_System_Performance",
     "Win32_System_Registry",
+    "Win32_System_Rpc",
     "Win32_System_Services",
     "Win32_System_Threading",
     "Win32_System_Time",

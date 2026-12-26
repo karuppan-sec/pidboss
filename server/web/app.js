@@ -66,7 +66,7 @@ function levelLabel(alert) {
 
 function dialog(...content) {
   const box = $("dialog");
-  box.replaceChildren(...content);
+  box.replaceChildren(...content.flat(Infinity).filter((c) => c != null && c !== false));
   if (!box.open) box.showModal();
 }
 
@@ -144,19 +144,18 @@ async function start() {
 // --- alerts
 
 const filter = { state: "open", kind: "", level: "", machine: "", search: "", rule: "", program: "" };
-let selected = null;
 
 function query(filter) {
   const used = Object.entries(filter).filter(([name, value]) => name !== "title" && value !== "" && value != null);
   return "/api/alerts?" + new URLSearchParams(used);
 }
 
-function row(alert, now, onclick) {
+function row(alert, now, onclick, current = false) {
   const body = alert.body;
   const program = body.image ? fileName(body.image) : "";
   return el(
     "button",
-    { class: "row", "aria-pressed": String(selected === alert.id), onclick },
+    { class: "row", "aria-pressed": String(current), onclick },
     levelLabel(body),
     el("span", {}, body.title ?? "Untitled"),
     el("span", { class: "dim", title: time(alert.ts) }, ago(alert.ts, now)),
@@ -172,68 +171,6 @@ function technique(tag) {
   return el("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, path.replace("/", "."));
 }
 
-// Every alert from the same process tree, oldest first.
-async function related(alert) {
-  if (!alert.body.tree) return [];
-  const all = await api(query({ machine: alert.machine_id, tree: alert.body.tree }));
-  return all.filter((a) => a.id !== alert.id && a.body.kind !== "incident").sort((a, b) => a.ts - b.ts || a.id - b.id);
-}
-
-function detail(alert, others, twins, open, close, changed) {
-  const b = alert.body;
-  const note = el("textarea", { maxlength: 2000, "aria-label": "Note" });
-  note.value = alert.note;
-  const all = el("input", { type: "checkbox" });
-  const set = (state, label, main) =>
-    el("button", {
-      class: main ? "main" : null,
-      onclick: run(async () => {
-        await api(`/api/alerts/${alert.id}`, { state, note: note.value, similar: all.checked });
-        await changed();
-      }),
-    }, label);
-  const techniques = (b.tags ?? []).map(technique).filter(Boolean);
-  const section = (title, content) => [el("h2", {}, title), content];
-  return el(
-    "section",
-    { class: "detail", "aria-label": "Alert details" },
-    levelLabel(b),
-    el("h1", {}, b.title ?? "Untitled"),
-    el("p", { class: "dim" }, `${alert.machine} · ${time(alert.ts)}${b.pid ? ` · process ${b.pid}` : ""}`),
-    b.lineage?.length > 0 && section(
-      "What started what",
-      el("ol", { class: "tree" }, b.lineage.map((path) => el("li", { title: path }, fileName(path), " ", el("span", {}, path)))),
-    ),
-    others.length > 0 && section(
-      `Alerts from the same process tree (${others.length})`,
-      el("div", { class: "list" }, others.map((a) => row(a, Date.now(), () => open(a)))),
-    ),
-    b.command_line && section("Command", el("pre", {}, b.command_line)),
-    b.why?.length > 0 && section("Why", el("pre", {}, b.why.join("\n"))),
-    b.record?.length > 0 && section("Log record", el("pre", {}, b.record.join("\n"))),
-    techniques.length > 0 && section("Attack technique", el("div", { class: "tags" }, techniques)),
-    section("Rule", el("div", { class: "dim" },
-      b.kind !== "incident" && el("a", { href: "#rules", onclick: (event) => { event.preventDefault(); openRule(b.rule_id); } }, "Open the rule"),
-      ` ${[b.rule_id, b.author && `by ${b.author}`].filter(Boolean).join(", ")}`)),
-    alert.state === "quiet"
-      ? el("p", { class: "note" }, "Only recorded, because the rule is set to “watch only” or off.")
-      : section("Note", note),
-    twins > 0 && alert.state !== "quiet" && el("label", { class: "check" }, all,
-      `Also the ${twins} other ${alert.state === "open" ? "open " : ""}alerts of this rule from the same program`),
-    el(
-      "div",
-      { class: "actions" },
-      alert.state === "open" && [set("resolved", "Resolve", true), set("false_alarm", "False alarm")],
-      ["resolved", "false_alarm"].includes(alert.state) && [set("open", "Reopen", true), set(alert.state, "Save note")],
-      b.kind !== "incident" && el("button", {
-        onclick: run(() => exceptionEditor({ rule: b.rule_id, title: b.title, alert: b }, changed)),
-      }, "Ignore from now on…"),
-      el("button", { class: "plain", onclick: close }, "Close"),
-    ),
-    b.kind === "incident" && el("p", { class: "dim" }, "To keep harmless incidents away, make exceptions for the alerts listed above."),
-  );
-}
-
 function select(label, name, choices, redraw) {
   const box = el("select", { onchange: () => { filter[name] = box.value; redraw(); } },
     choices.map(([value, text]) => el("option", { value }, text)));
@@ -243,39 +180,24 @@ function select(label, name, choices, redraw) {
 
 async function alertsView(view) {
   const { machines } = await api("/api/overview");
-  const holder = el("div", { class: "split" });
+  const holder = el("div", { class: "list" });
   let shown = [];
   let more = false;
-  let chosen = null;
-  let others = [];
-  let twins = 0;
 
   const draw = () => {
     const now = Date.now();
-    const rows = shown.map((a) => row(a, now, run(() => pick(a))));
+    const rows = shown.map((a) => row(a, now, () => { location.hash = `alert/${a.id}`; }));
     if (more) rows.push(el("button", { class: "row", onclick: run(() => load(shown.at(-1).id)) }, el("span"), "Show older"));
     if (!rows.length) rows.push(el("p", { class: "empty" }, "No alerts match."));
-    const top = holder.querySelector(".detail")?.scrollTop ?? 0;
-    holder.classList.toggle("open", Boolean(chosen));
-    holder.replaceChildren(...[el("div", { class: "list" }, rows), chosen && detail(chosen, others, twins, (a) => pick(a).catch(showError), () => pick(null), () => load())].filter(Boolean));
-    if (chosen && holder.dataset.alert === String(chosen.id)) holder.querySelector(".detail").scrollTop = top;
-    holder.dataset.alert = chosen?.id ?? "";
-  };
-  const pick = async (alert) => {
-    [others, twins] = alert ? await Promise.all([related(alert), api(`/api/alerts/${alert.id}/similar`).then((s) => s.count)]) : [[], 0];
-    chosen = alert;
-    selected = alert?.id ?? null;
-    draw();
+    holder.replaceChildren(...rows);
   };
   const load = async (before) => {
     const page = await api(query({ ...filter, before }));
     more = page.length === 200;
     shown = before ? [...shown, ...page] : page;
-    if (before) return draw();
-    // An alert that was just closed leaves the open list, and the panel with it.
-    await pick(shown.find((a) => a.id === selected) ?? null);
+    draw();
   };
-  const reload = run(() => { selected = null; return load(); });
+  const reload = run(() => load());
 
   let typing;
   const search = el("input", {
@@ -304,9 +226,9 @@ async function alertsView(view) {
     holder,
   );
   await load();
-  // Leave the list alone while someone reads, writes a note or pages back.
+  // Leave the list alone while someone pages back.
   return async () => {
-    if (selected === null && shown.length <= 200) await load();
+    if (shown.length <= 200) await load();
   };
 }
 
@@ -321,10 +243,10 @@ async function overviewView(view) {
       api(query({ state: "open", level: 3 })),
     ]);
     const online = state.machines.filter((m) => state.now - m.last_seen < ONLINE_MS).length;
-    const open = (preset) => () => { Object.assign(filter, { state: "open", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset); selected = null; };
+    const open = (preset) => () => { Object.assign(filter, { state: "open", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset); };
     const tile = (count, text, preset, colour) =>
       el("a", { class: "tile", href: "#alerts", onclick: open(preset) }, el("b", { class: count > 0 ? colour : null }, count), text);
-    const go = (alert) => () => { open(alert.body.kind === "incident" ? { kind: "incident" } : { level: "3" })(); selected = alert.id; location.hash = "alerts"; };
+    const go = (alert) => () => { location.hash = `alert/${alert.id}`; };
     const list = (items, none) =>
       el("div", { class: "list" }, items.length ? items.slice(0, 8).map((a) => row(a, state.now, go(a))) : el("p", { class: "empty" }, none));
     view.replaceChildren(
@@ -399,13 +321,16 @@ async function machinesView(view) {
       return el("tr", {},
         el("td", {}, el("strong", {}, m.name), el("div", { class: "dim" }, `added ${time(m.enrolled)}`)),
         el("td", {}, el("span", { class: online ? "good" : "high" }, online ? "Online" : "Offline"),
+          s.isolated && el("div", { class: "high" }, "isolated"),
           !online && el("div", { class: "dim" }, `last seen ${ago(m.last_seen, now)}`)),
         el("td", {}, m.open),
         el("td", {}, number(s.rules), typeof s.rules === "number" && el("div", { class: m.current ? "good" : "dim" },
           m.current ? "up to date" : s.policy ? "updating" : m.current === false ? "its own copy" : "")),
         el("td", {}, typeof s.cpu_percent === "number" ? `${s.cpu_percent.toFixed(1)}% of one core` : "–"),
         el("td", {}, el("span", { class: s.missed > 0 ? "high" : null }, number(s.missed))),
-        el("td", {}, el("button", { class: "plain", onclick: () => removeMachine(m, draw) }, "Remove")));
+        el("td", {},
+          s.responds === true && el("button", { class: s.isolated ? "main" : "plain", onclick: () => orderIsolation(m, s.isolated === true, null, async () => { await draw(); hurryWhile(() => true, draw); }) }, s.isolated ? "Reconnect…" : "Isolate…"),
+          el("button", { class: "plain", onclick: () => removeMachine(m, draw) }, "Remove")));
     };
     view.replaceChildren(
       el("div", { class: "bar" }, el("h1", { class: "grow" }, "Machines"), el("button", { class: "main", onclick: run(addMachine) }, "Add a machine")),
@@ -423,7 +348,7 @@ async function machinesView(view) {
 
 // --- moving between sections
 
-const views = { overview: overviewView, alerts: alertsView, rules: rulesView, machines: machinesView };
+const views = { overview: overviewView, alerts: alertsView, alert: alertPage, response: responseView, rules: rulesView, machines: machinesView };
 let refresh = async () => {};
 let turn = 0;
 
@@ -432,14 +357,17 @@ async function show() {
   const wanted = location.hash.slice(1).split("/")[0];
   const name = wanted in views ? wanted : "overview";
   for (const link of document.querySelectorAll("header nav a")) {
-    if (link.hash === `#${name}`) link.setAttribute("aria-current", "page");
+    if (link.hash === `#${name === "alert" ? "alerts" : name}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   const view = el("div");
   refresh = async () => {};
+  document.title = "PIDboss";
   const update = await views[name](view);
   if (mine !== turn) return;
+  $("view").classList.toggle("wide", view.classList.contains("wide"));
   $("view").replaceChildren(view);
+  window.scrollTo(0, 0);
   refresh = update;
 }
 

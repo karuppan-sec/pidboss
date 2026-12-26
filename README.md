@@ -2,18 +2,22 @@
 
 **Watches every process on the floor and calls out the cheats.**
 
-A self-hosted, detection-only EDR (endpoint detection and response) for Windows, with
+A small, self-hosted EDR (endpoint detection and response) for Windows, with
 a small server and web portal for several machines.
 
 > **Alpha.** An experiment, not a replacement for antivirus or a commercial EDR.
-> It warns and never blocks. Expect false alarms: most of the public rules have not
+> It warns, and acts only when you click. Expect false alarms: most of the public rules have not
 > been tuned for real PCs yet. Commands, files and settings may change. Try it on a
 > machine you can afford to have trouble with, and read [Known limits](#known-limits).
 
 It watches programs, network, files,
 registry and Windows' event logs live, or reads recorded events and saved logs. It rebuilds
 the process tree, applies detection rules and prints alerts that explain
-themselves. It changes nothing on the machine and needs no driver.
+themselves. It needs no driver.
+
+By itself it changes nothing on the machine. From an alert in the portal, you can stop
+the program, quarantine its file or cut the machine off the network. See
+[Investigate and respond](#investigate-and-respond).
 
 ## 4,801 detection rules from 8 sources
 
@@ -97,6 +101,22 @@ always wins.
 If the server cannot be reached, up to 10,000 alerts (at most 50 MB) wait in memory and are sent later.
 They are lost if `watch` stops before then, and it says how many.
 
+### Investigate and respond
+
+Each alert has a page of its own in the portal. It shows the process tree with everything
+that raised an alert, what each process did, a timeline, why the rule fired and what to
+check next. **Normal Windows** shows beside it how Windows usually starts its own programs.
+
+| Action | What happens | Undo |
+|---|---|---|
+| Stop | Ends the process, and what it started if you want. The sensor first checks that it is still the same process, and refuses programs Windows cannot run without | No |
+| Quarantine | Moves the file to `C:\ProgramData\edr\quarantine` in a scrambled form that cannot run. Refuses files that belong to Windows, and files over 1 GB | Put back, in the portal |
+| Isolate | Blocks all network traffic except to the PIDboss server, also after a restart | Reconnect, in the portal |
+
+Every action needs your confirmation, and the portal's Response page keeps a list. If an
+isolated machine cannot reach the server within two minutes, it undoes the isolation by
+itself. If the server is gone for good, run `edr release` on the machine as administrator.
+
 Recorded events and Windows logs need no administrator rights:
 
 ```powershell
@@ -122,6 +142,8 @@ project or set `CARGO_TARGET_DIR` to a short folder.
 | `src/sigma/` | Loads and matches Sigma rules |
 | `src/behavior.rs` | Patterns across many events, such as mass file renaming |
 | `src/engine.rs` | Runs everything, removes repeats, groups alerts into incidents |
+| `src/story.rs` | Keeps what each suspicious process tree did, for the alert's page |
+| `src/respond/` | Stops programs, quarantines files, isolates the machine |
 | `src/service.rs` | Installs and runs the Windows service |
 | `scripts/` | Updates an installed sensor, with a way back |
 | `src/report.rs` | Sends alerts to the server and fetches its decisions about rules |
@@ -279,8 +301,13 @@ seconds, lost none even before.
   over. The same goes for
   the long form of short names. The portal counts both as missed events.
 - Short names in paths on network shares are not expanded, so rules can miss them.
-- No blocking, and no protection against being stopped. An attacker with
-  administrator rights can end the monitoring.
+- Nothing is blocked before it runs, and there is no protection against being stopped.
+  An attacker with administrator rights can end the monitoring or undo an isolation.
+- Whoever has the portal's password can stop programs and isolate machines.
+- The service starts with Windows, but not first. What happens before it watches raises
+  no alert. In a slow virtual machine that was the first minute after a restart.
+- Isolation was tested on Windows 10 with one server address, not yet on machines that
+  reach the server through Tailscale themselves.
 - Live monitoring does not see loaded libraries or access to other programs'
   memory. `watch` says how many rules that leaves without data.
 - Windows decides what its logs hold. By default PowerShell records only scripts it
@@ -292,9 +319,9 @@ seconds, lost none even before.
 - Name lookups are reported by the program making them, which can hide them.
   Everything else live comes from the Windows kernel.
 - Ransomware that encrypts files without renaming them is not detected.
-- Windows reports only the first 1,024 characters of a command line. The rest is read
-  from the process itself, so it is missing for programs that end within about a
-  second. Padding meant to exploit that raises an alert of its own.
+- Windows 11 reports only the first 1,024 characters of a command line, Windows 10
+  only 512. The rest is read from the process itself, so it is missing for programs
+  that end within about a second. Padding meant to exploit that raises an alert of its own.
 - Process names and command lines can be faked. Rules that rely on them can be
   avoided by a careful attacker.
 - Antivirus may quarantine saved alerts and test logs, because they quote attack

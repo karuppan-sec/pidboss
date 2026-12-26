@@ -3,6 +3,7 @@ use edr::engine::{Alert, Engine, Kind};
 use edr::event::Event;
 use edr::live::{self, selftest, Live, Summary};
 use edr::report::{Membership, Reporter};
+use edr::respond;
 use edr::service;
 use edr::sigma::{self, Rule, RuleSet};
 use edr::winlog;
@@ -14,7 +15,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 const USAGE: &str = "\
-PIDboss (alpha): watches this PC and warns. It blocks nothing.
+PIDboss (alpha): watches this PC and warns. It acts only on orders
+from the portal.
 
 Usage:
   edr watch [--for <seconds>] [--record <file>] [--offline] [--rules <dir>] [--json]
@@ -22,12 +24,15 @@ Usage:
   edr enroll <code>
   edr install [--rules <dir>]
   edr uninstall
+  edr release
   edr replay <events.jsonl | -> [--rules <dir>] [--json]
   edr scan-log <file.evtx> [--rules <dir>] [--json]
   edr check-rules [--rules <dir>]
 
 watch and self-test need a terminal that runs as administrator. watch runs
-until Ctrl+C and only reports; it never blocks anything. --record keeps every
+until Ctrl+C. By itself it only reports. On an enrolled PC it also carries out
+what someone orders in the portal: stopping a program, quarantining a file,
+isolating the PC from the network. --record keeps every
 event it judged, for a later replay. Those files hold private details such as
 file names and command lines.
 
@@ -37,7 +42,8 @@ another membership file, also for replay.
 
 install makes watching a Windows service that starts with the PC and restarts
 itself. It needs an enrolled PC, and an administrator. Run it again to update.
-uninstall removes the service.
+uninstall removes the service and ends an isolation. release only ends the
+isolation, for when the server cannot be reached.
 
 The rules folder defaults to ./rules.";
 
@@ -89,8 +95,15 @@ fn main() -> Result<()> {
         ["enroll", code] => enroll(code, report.as_deref()),
         ["install"] => install(&rules_dir),
         ["uninstall"] => {
+            // Nobody could end the isolation from the portal any more.
+            respond::isolate::release().context("putting this PC back on the network")?;
             service::uninstall()?;
             println!("The service is removed. This PC is no longer watched.");
+            Ok(())
+        }
+        ["release"] => {
+            respond::isolate::release().context("this needs a terminal that runs as administrator")?;
+            println!("This PC is not isolated any more.");
             Ok(())
         }
         [service::COMMAND] => {
@@ -147,6 +160,9 @@ fn watch(
         )),
         None => None,
     };
+    if let Some(file) = report {
+        respond::start(Membership::load(file)?);
+    }
     let mut watched = session.wanted();
     let mut live = Live::start(&watched)?;
     let (all, mut fed) = session.coverage(|category| live.supplies(category));
@@ -171,6 +187,7 @@ fn watch(
             }
             session.handle(event);
         }
+        session.tell(SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as u64));
         if session.follow() {
             let wanted = session.wanted();
             // Starting anew misses events for a moment, so only if it helps.
@@ -200,6 +217,8 @@ fn watch(
                 "seen": summary.seen,
                 "missed": summary.lost,
                 "cpu_percent": load(start),
+                "responds": report.is_some(),
+                "isolated": respond::isolate::is_isolated(),
             }));
             let now = summary.lost;
             if now > lost {
@@ -394,13 +413,22 @@ impl Session {
         }
     }
 
+    /// Reports the process trees behind recent alerts.
+    fn tell(&mut self, now: u64) {
+        let Some(reporter) = &self.reporter else { return };
+        for story in self.engine.stories(now) {
+            reporter.story(story);
+        }
+    }
+
     fn status(&self, status: serde_json::Value) {
         if let Some(reporter) = &self.reporter {
             reporter.status(status);
         }
     }
 
-    fn finish(self, note: &str) {
+    fn finish(mut self, note: &str) {
+        self.tell(u64::MAX);
         eprintln!(
             "{} events, {} alerts, {} incidents, {} repeats suppressed, {note}",
             self.engine.events, self.alerts, self.incidents, self.engine.suppressed

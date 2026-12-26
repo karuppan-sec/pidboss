@@ -8,16 +8,11 @@ use std::mem::{size_of, zeroed};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
 use windows_sys::core::GUID;
 use windows_sys::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
 use windows_sys::Win32::System::Diagnostics::Etw::*;
-
-/// 100 ns intervals between 1601 (Windows) and 1970 (Unix), in milliseconds.
-const EPOCH_GAP_MS: i64 = 11_644_473_600_000;
-
-pub fn unix_ms(filetime: i64) -> u64 {
-    (filetime / 10_000 - EPOCH_GAP_MS).max(0) as u64
-}
+use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 
 fn check(code: u32) -> io::Result<()> {
     if code == ERROR_SUCCESS {
@@ -119,15 +114,16 @@ impl Session {
     /// Delivers events to `each` until the session stops. Blocks.
     pub fn listen(name: &str, mut each: impl FnMut(&Record)) -> io::Result<()> {
         let mut name = wide(name);
-        let mut callback: &mut dyn FnMut(&Record) = &mut each;
+        let mut listener = Listener { each: &mut each, clock: Clock::now() };
         // SAFETY: plain data, for which all zeroes is a valid value.
         let mut log: EVENT_TRACE_LOGFILEW = unsafe { zeroed() };
         log.LoggerName = name.as_mut_ptr();
-        log.Anonymous1.ProcessTraceMode =
-            PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
+        log.Anonymous1.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME
+            | PROCESS_TRACE_MODE_EVENT_RECORD
+            | PROCESS_TRACE_MODE_RAW_TIMESTAMP;
         log.Anonymous2.EventRecordCallback = Some(on_event);
-        log.Context = &mut callback as *mut &mut dyn FnMut(&Record) as *mut c_void;
-        // SAFETY: `log`, `name` and `callback` outlive ProcessTrace, which only
+        log.Context = &mut listener as *mut Listener as *mut c_void;
+        // SAFETY: `log`, `name` and `listener` outlive ProcessTrace, which only
         // returns once no more callbacks will run.
         unsafe {
             let handle = OpenTraceW(&mut log);
@@ -156,20 +152,59 @@ fn control(name: &[u16], code: EVENT_TRACE_CONTROL) -> io::Result<Box<Properties
 }
 
 unsafe extern "system" fn on_event(raw: *mut EVENT_RECORD) {
-    // SAFETY: Windows passes a valid record, whose context is the callback
+    // SAFETY: Windows passes a valid record, whose context is the listener
     // that `listen` keeps alive. A panic must not unwind into Windows.
-    let (record, each) = unsafe {
+    let (raw, listener) = unsafe {
         let raw = &*raw;
-        (Record { raw }, &mut *(raw.UserContext as *mut &mut dyn FnMut(&Record)))
+        (raw, &mut *(raw.UserContext as *mut Listener))
     };
-    if catch_unwind(AssertUnwindSafe(|| each(&record))).is_err() {
+    let record = Record { raw, ts: listener.clock.time_of(raw.EventHeader.TimeStamp) };
+    if catch_unwind(AssertUnwindSafe(|| (listener.each)(&record))).is_err() {
         std::process::abort();
+    }
+}
+
+struct Listener<'a> {
+    each: &'a mut dyn FnMut(&Record),
+    clock: Clock,
+}
+
+/// Turns the counter in events into the time. Windows can do that, too, but
+/// it looks at its clock only once, when the session starts. Whenever the clock
+/// is corrected later, its answers are off by that much, for as long as we run.
+struct Clock {
+    count: i64,
+    ms: i64,
+    per_second: i64,
+}
+
+impl Clock {
+    fn now() -> Clock {
+        let (mut count, mut per_second) = (0, 0);
+        // SAFETY: plain data out. Neither call can fail since Windows XP.
+        unsafe {
+            QueryPerformanceFrequency(&mut per_second);
+            QueryPerformanceCounter(&mut count);
+        }
+        let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        Clock { count, ms, per_second: per_second.max(1) }
+    }
+
+    /// Events arrive about a second late, so this looks at the clock about once
+    /// a second.
+    fn time_of(&mut self, count: i64) -> u64 {
+        if count > self.count {
+            *self = Clock::now();
+        }
+        let ahead = i128::from(count - self.count) * 1_000 / i128::from(self.per_second);
+        (self.ms + ahead as i64).max(0) as u64
     }
 }
 
 /// One event as Windows delivered it.
 pub struct Record<'a> {
     raw: &'a EVENT_RECORD,
+    ts: u64,
 }
 
 impl<'a> Record<'a> {
@@ -191,7 +226,7 @@ impl<'a> Record<'a> {
     }
 
     pub fn ts(&self) -> u64 {
-        unix_ms(self.raw.EventHeader.TimeStamp)
+        self.ts
     }
 
     fn data(&self) -> &'a [u8] {
@@ -494,6 +529,17 @@ fn schema_from(query: impl Fn(*mut TRACE_EVENT_INFO, *mut u32) -> u32) -> io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn event_times_follow_the_clock_of_windows() {
+        let now = Clock::now();
+        let (second, ms) = (now.per_second, now.ms as u64);
+        // As if the clock had been set 7 seconds ahead since we last looked.
+        let mut clock = Clock { count: now.count - 5 * second, ms: now.ms - 12_000, ..now };
+        assert_eq!(clock.time_of(clock.count - 2 * second), ms - 14_000, "seen before we last looked");
+        assert!(clock.time_of(now.count).abs_diff(ms) < 500, "looked again");
+        assert!(clock.time_of(now.count - 3 * second).abs_diff(ms - 3_000) < 500);
+    }
 
     fn property(name: &str, kind: i32, length: Length) -> Property {
         Property { name: name.into(), kind, length }

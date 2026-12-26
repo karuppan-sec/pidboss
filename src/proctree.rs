@@ -1,3 +1,4 @@
+use crate::story::{About, Doings};
 use std::collections::{HashMap, HashSet};
 
 /// Unique for the lifetime of the engine. Windows reuses PIDs quickly, so a
@@ -21,6 +22,10 @@ pub struct Proc {
     pub image: String,
     pub command_line: String,
     pub parent: Option<ProcId>,
+    /// We saw it start, so `start` is exact.
+    pub seen_start: bool,
+    pub about: About,
+    pub doings: Doings,
 }
 
 #[derive(Default)]
@@ -34,6 +39,14 @@ pub struct ProcessTree {
 impl ProcessTree {
     pub fn get(&self, id: ProcId) -> Option<&Proc> {
         self.procs.get(&id)
+    }
+
+    pub fn get_mut(&mut self, id: ProcId) -> Option<&mut Proc> {
+        self.procs.get_mut(&id)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Proc> {
+        self.procs.values()
     }
 
     pub fn len(&self) -> usize {
@@ -68,6 +81,9 @@ impl ProcessTree {
                 image: image.to_string(),
                 command_line: command_line.to_string(),
                 parent,
+                seen_start: false,
+                about: About::default(),
+                doings: Doings::default(),
             },
         );
         self.by_pid.insert(pid, id);

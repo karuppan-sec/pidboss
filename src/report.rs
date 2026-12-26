@@ -3,13 +3,14 @@
 use crate::engine::Alert;
 use crate::policy::{Bundle, Policy};
 use crate::sigma::RuleSet;
+use crate::story::Story;
 use anyhow::{bail, Context, Result};
 use base64::prelude::{Engine as _, BASE64_URL_SAFE_NO_PAD};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -27,6 +28,11 @@ const MAX_BATCH: usize = 200;
 /// command lines.
 const MAX_BATCH_BYTES: usize = 1024 * 1024;
 const MAX_TEXT: usize = 8_000;
+/// Process trees in one report, and those waiting. Only the newest state of
+/// each tree is of interest.
+const MAX_STORIES: usize = 4;
+const MAX_WAITING_STORIES: usize = 100;
+const MAX_STORY_BYTES: usize = 512 * 1024;
 /// Alerts kept while the server cannot be reached.
 const MAX_WAITING: usize = 10_000;
 const MAX_WAITING_BYTES: usize = 50 * 1024 * 1024;
@@ -49,8 +55,8 @@ struct Code {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Membership {
     pub address: String,
-    certificate: String,
-    key: String,
+    pub(crate) certificate: String,
+    pub(crate) key: String,
 }
 
 impl Membership {
@@ -81,7 +87,7 @@ impl Membership {
 }
 
 /// Accepts exactly one server: the one whose certificate we were given.
-fn client(certificate: &str) -> Result<ureq::Agent> {
+pub(crate) fn client(certificate: &str) -> Result<ureq::Agent> {
     let der = BASE64_URL_SAFE_NO_PAD.decode(certificate).context("damaged certificate")?;
     let root = Certificate::from_der(&der).to_owned();
     let tls = TlsConfig::builder().root_certs(RootCerts::from(vec![root])).build();
@@ -95,7 +101,7 @@ fn client(certificate: &str) -> Result<ureq::Agent> {
     Ok(config.into())
 }
 
-fn post(http: &ureq::Agent, url: &str, key: Option<&str>, body: &Value) -> Result<Value> {
+pub(crate) fn post(http: &ureq::Agent, url: &str, key: Option<&str>, body: &Value) -> Result<Value> {
     let mut request = http.post(url);
     if let Some(key) = key {
         request = request.header("Authorization", format!("Bearer {key}"));
@@ -110,7 +116,7 @@ fn post(http: &ureq::Agent, url: &str, key: Option<&str>, body: &Value) -> Resul
     Ok(answer)
 }
 
-fn get<T: DeserializeOwned>(http: &ureq::Agent, url: &str, key: &str) -> Result<T> {
+pub(crate) fn get<T: DeserializeOwned>(http: &ureq::Agent, url: &str, key: &str) -> Result<T> {
     // The rules take a while over a slow line. Stopping waits for this, too.
     let request = http.get(url).config().timeout_global(Some(DOWNLOAD)).build();
     let request = request.header("Authorization", format!("Bearer {key}"));
@@ -210,6 +216,7 @@ fn remembered(folder: &Path) -> Option<Update> {
 }
 
 enum Message {
+    Story(Box<Story>),
     Alert(Box<Alert>),
     Status(Value),
 }
@@ -261,6 +268,10 @@ impl Reporter {
         self.sender.send(Message::Alert(Box::new(alert.clone()))).ok();
     }
 
+    pub fn story(&self, story: Story) {
+        self.sender.send(Message::Story(Box::new(story))).ok();
+    }
+
     pub fn status(&self, status: Value) {
         self.sender.send(Message::Status(status)).ok();
     }
@@ -277,6 +288,7 @@ struct Line {
     /// Alerts as they will be sent, with their size.
     waiting: VecDeque<(usize, Value)>,
     waiting_bytes: usize,
+    stories: BTreeMap<String, Value>,
     status: Value,
     /// The batch being sent. Kept until it arrives, under one name, so the
     /// server can tell a repeat from something new.
@@ -301,7 +313,7 @@ impl Line {
                 Ok(message) => {
                     self.take(message);
                     let soon = Instant::now() + GATHER;
-                    if !complained && !self.waiting.is_empty() && next > soon {
+                    if !complained && !self.idle() && next > soon {
                         next = soon;
                     }
                     continue;
@@ -309,22 +321,26 @@ impl Line {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => {
                     let deadline = *stop_at.get_or_insert_with(|| Instant::now() + FAREWELL);
-                    let nothing_left = self.waiting.is_empty() && self.batch.is_none();
+                    let nothing_left = self.idle() && self.batch.is_none();
                     if nothing_left || Instant::now() > deadline {
                         let unsent = self.batch.as_ref().map_or(0, |(_, alerts)| alerts.len());
                         return self.lost + self.waiting.len() + unsent;
                     }
                 }
             }
-            match send(&self.next_report(&run_id)) {
+            let report = self.next_report(&run_id);
+            match send(&report) {
                 Ok(()) => {
                     self.batch = None;
+                    for story in report["stories"].as_array().into_iter().flatten() {
+                        self.stories.remove(story["tree"].as_str().unwrap_or(""));
+                    }
                     pause = GATHER;
                     if complained {
                         eprintln!("The server can be reached again.");
                         complained = false;
                     }
-                    next = Instant::now() + if self.waiting.is_empty() { HEARTBEAT } else { Duration::ZERO };
+                    next = Instant::now() + if self.idle() { HEARTBEAT } else { Duration::ZERO };
                 }
                 Err(e) => {
                     if !complained {
@@ -341,8 +357,25 @@ impl Line {
         }
     }
 
+    fn idle(&self) -> bool {
+        self.waiting.is_empty() && self.stories.is_empty()
+    }
+
     fn take(&mut self, message: Message) {
         match message {
+            Message::Story(story) => {
+                let mut told = json!(story);
+                // What a process did matters less than that it ran.
+                if told.to_string().len() > MAX_STORY_BYTES {
+                    for node in told["nodes"].as_array_mut().into_iter().flatten() {
+                        node["doings"]["latest"] = json!([]);
+                    }
+                }
+                self.stories.insert(story.tree, told);
+                while self.stories.len() > MAX_WAITING_STORIES {
+                    self.stories.pop_first();
+                }
+            }
             Message::Status(status) => self.status = status,
             Message::Alert(alert) => {
                 let mut alert = json!(alert);
@@ -379,7 +412,8 @@ impl Line {
         }
         let empty = (String::new(), Vec::new());
         let (name, alerts) = self.batch.as_ref().unwrap_or(&empty);
-        json!({ "batch": name, "alerts": alerts, "status": self.status })
+        let stories: Vec<&Value> = self.stories.values().take(MAX_STORIES).collect();
+        json!({ "batch": name, "alerts": alerts, "stories": stories, "status": self.status })
     }
 }
 
@@ -419,6 +453,7 @@ mod tests {
             image: String::new(),
             command_line: String::new(),
             tree: None,
+            process: None,
             lineage: vec![],
             why: vec![],
             record: vec![],

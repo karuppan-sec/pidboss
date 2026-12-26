@@ -7,8 +7,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 /// Windows' events leave out what follows in a command line. Attackers know
-/// that, so it must not go unseen.
-const CUT: usize = 1024;
+/// that, so it must not go unseen. Windows 10 stops after 512 characters,
+/// Windows 11 after 1,024.
+const CUT: usize = 512;
 /// How long answers about short names and drives are used again. We look after
 /// the fact anyway, by about as much.
 const FRESH: Duration = Duration::from_secs(2);

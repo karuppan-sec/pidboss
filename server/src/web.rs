@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_ALERTS: usize = 1_000;
@@ -38,6 +39,8 @@ pub struct App {
     pub address: String,
     pub certificate: Vec<u8>,
     pub failures: Mutex<(u32, Option<Instant>)>,
+    /// Wakes the machines' waiting questions when there is a new order.
+    pub ordered: Notify,
 }
 
 impl App {
@@ -56,7 +59,7 @@ impl App {
     }
 
     /// The machine a request comes from, if it has a valid key.
-    fn machine(&self, headers: &HeaderMap) -> anyhow::Result<Option<i64>> {
+    pub fn machine(&self, headers: &HeaderMap) -> anyhow::Result<Option<i64>> {
         let key = headers.get(AUTHORIZATION).and_then(|h| h.to_str().ok()?.strip_prefix("Bearer "));
         key.map_or(Ok(None), |key| self.store.machine_by_key(key))
     }
@@ -98,6 +101,7 @@ pub fn agents(app: Arc<App>) -> Router {
         .route("/v1/report", post(report))
         .route("/v1/policy", get(policy))
         .route("/v1/rules", get(bundle))
+        .merge(crate::actions::agent_routes())
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(app)
 }
@@ -121,9 +125,12 @@ struct Report {
     batch: String,
     alerts: Vec<Value>,
     status: Value,
+    /// The processes around the alerts. Older sensors do not send them.
+    #[serde(default)]
+    stories: Vec<Value>,
 }
 
-const STRANGER: &str = "This machine is not enrolled.";
+pub const STRANGER: &str = "This machine is not enrolled.";
 
 async fn report(State(app): Shared, headers: HeaderMap, Json(mut r): Json<Report>) -> Answer {
     let Some(machine) = app.machine(&headers)? else {
@@ -135,6 +142,7 @@ async fn report(State(app): Shared, headers: HeaderMap, Json(mut r): Json<Report
     }
     let tuning = app.store.tuning(&app.catalog, &app.store.settings()?, machine)?;
     app.store.report(machine, &r.batch, &mut r.alerts, &r.status, &tuning)?;
+    app.store.keep_stories(machine, &r.stories)?;
     if app.catalog.rules.is_empty() {
         return ok(json!({}));
     }
@@ -164,16 +172,19 @@ pub fn portal(app: Arc<App>) -> Router {
     let private = Router::new()
         .route("/api/overview", get(overview))
         .route("/api/alerts", get(alerts))
-        .route("/api/alerts/{id}", post(update_alert))
+        .route("/api/alerts/{id}", get(investigate).post(update_alert))
         .route("/api/enrollment", post(new_enrollment))
         .route("/api/machines/{id}/remove", post(remove_machine))
         .route("/api/alerts/{id}/similar", get(similar))
         .route("/api/logout", post(logout))
         .merge(crate::admin::routes())
+        .merge(crate::actions::routes())
         .layer(middleware::from_fn_with_state(app.clone(), signed_in));
     Router::new()
         .route("/", get(|| page("text/html; charset=utf-8", include_str!("../web/index.html"))))
         .route("/app.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/app.js"))))
+        .route("/alert.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/alert.js"))))
+        .route("/windows.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/windows.js"))))
         .route("/rules.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/rules.js"))))
         .route("/style.css", get(|| page("text/css; charset=utf-8", include_str!("../web/style.css"))))
         .route("/api/state", get(state))
@@ -363,6 +374,36 @@ async fn update_alert(State(app): Shared, Path(id): Path<i64>, Json(u): Json<Upd
     }
 }
 
+/// Everything the page about one alert shows.
+async fn investigate(State(app): Shared, Path(id): Path<i64>) -> Answer {
+    let Some(alert) = app.store.alert(id)? else {
+        return Ok(refuse(StatusCode::NOT_FOUND, "There is no such alert."));
+    };
+    let tree = alert.body["tree"].as_str().unwrap_or("").to_string();
+    let (mut related, mut story) = (Vec::new(), Value::Null);
+    if !tree.is_empty() {
+        let filter = Filter { machine: Some(alert.machine_id), tree: Some(tree.clone()), ..Default::default() };
+        related = app.store.alerts(&filter)?;
+        related.retain(|a| a.id != id);
+        story = app.store.story(alert.machine_id, &tree)?;
+    }
+    let rule_id = alert.body["rule_id"].as_str().unwrap_or("");
+    let rule = app.catalog.rules.get(rule_id).map(|r| rules::describe(&r.text));
+    let machine = app.store.machines()?.into_iter().find(|m| m.id == alert.machine_id);
+    ok(json!({
+        "now": crate::store::now(),
+        "seen": app.store.seen(id)?,
+        "similar": app.store.similar(id)?,
+        "actions": app.store.actions(&crate::actions::Which { machine: Some(alert.machine_id), before: None })?,
+        // Missing once the machine is removed, and with it any chance to act.
+        "machine": machine,
+        "alert": alert,
+        "related": related,
+        "story": story,
+        "rule": rule,
+    }))
+}
+
 async fn similar(State(app): Shared, Path(id): Path<i64>) -> Answer {
     ok(json!({ "count": app.store.similar(id)? }))
 }
@@ -409,6 +450,7 @@ mod tests {
             address: "127.0.0.1:1".into(),
             certificate: vec![1, 2, 3],
             failures: Default::default(),
+            ordered: Default::default(),
         })
     }
 

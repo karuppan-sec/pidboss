@@ -3,6 +3,7 @@ use crate::event::Event;
 use crate::policy::{Tuning, Verdict};
 use crate::proctree::{Proc, ProcId, ProcessTree};
 use crate::sigma::{Level, Rule, RuleSet};
+use crate::story::{self, About, Stories, Story};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -83,6 +84,8 @@ pub struct Alert {
     pub command_line: String,
     /// Shared by all alerts that would count towards the same incident.
     pub tree: Option<String>,
+    /// The process itself, as its tree's [`Story`] names it.
+    pub process: Option<String>,
     /// Process images from the oldest known ancestor down to this process.
     pub lineage: Vec<String>,
     /// What triggered the alert, in readable form.
@@ -111,6 +114,7 @@ pub struct Engine {
     /// Until when the same alert counts as a repeat.
     repeats: HashMap<(String, ProcId, String), u64>,
     incidents: HashMap<ProcId, Incident>,
+    stories: Stories,
     tuning: Tuning,
     /// How many matches each exception of the portal has hidden.
     pub excepted: BTreeMap<i64, u64>,
@@ -203,6 +207,10 @@ impl Engine {
             let incidents: Vec<Alert> =
                 found.iter().filter(|a| !a.quiet).filter_map(|a| self.score(a, p)).collect();
             found.extend(incidents);
+            if found.iter().any(|a| !a.quiet) {
+                let root = self.incident_root(p);
+                self.stories.follow(root, p, event.ts);
+            }
         }
         if event.category == "process_termination" {
             if let Some(p) = proc {
@@ -213,6 +221,11 @@ impl Engine {
             self.prune(event.ts);
         }
         found
+    }
+
+    /// The process trees with alerts, as far as there is something new to tell.
+    pub fn stories(&mut self, now: u64) -> Vec<Story> {
+        self.stories.due(&self.tree, now)
     }
 
     /// Updates the process tree and adds process context to the event.
@@ -258,6 +271,13 @@ impl Engine {
         if let Some(creator) = creator.and_then(|c| self.tree.get(c)) {
             event.set_default("CreatorImage", &creator.image);
         }
+        if let Some(p) = self.tree.get_mut(id) {
+            if start && started.is_none() {
+                p.about = About::new(event);
+                p.seen_start = event.category == "process_creation";
+            }
+            p.doings.note(event);
+        }
         let ancestors = self.tree.ancestors(id);
         if let Some(p) = self.tree.get(id) {
             event.set_default("Image", &p.image);
@@ -289,6 +309,7 @@ impl Engine {
             image: text("Image"),
             command_line: text("CommandLine"),
             tree: proc.and_then(|p| self.tree_name(self.incident_root(p))),
+            process: proc.and_then(|p| self.tree_name(p)),
             lineage: proc.map(|p| self.lineage(p)).unwrap_or_default(),
             why: Vec::new(),
             record: Vec::new(),
@@ -355,6 +376,7 @@ impl Engine {
             image: root.image.clone(),
             command_line: root.command_line.clone(),
             tree: self.tree_name(top),
+            process: self.tree_name(top),
             lineage: self.lineage(top),
             why,
             record: Vec::new(),
@@ -366,7 +388,7 @@ impl Engine {
     /// Names a process tree for as long as anyone keeps the alerts. Process
     /// IDs are reused, so the start time is part of it.
     fn tree_name(&self, root: ProcId) -> Option<String> {
-        self.tree.get(root).map(|p| format!("{}-{}", p.pid, p.start))
+        self.tree.get(root).map(story::key)
     }
 
     fn incident_root(&self, proc: ProcId) -> ProcId {
@@ -384,6 +406,7 @@ impl Engine {
         self.mass_rename.retain(known);
         self.repeats.retain(|(_, id, _), until| (*id == NO_PROCESS || known(*id)) && *until > now);
         self.incidents.retain(|id, _| known(*id));
+        self.stories.retain(known);
     }
 }
 

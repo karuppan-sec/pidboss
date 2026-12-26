@@ -1,5 +1,6 @@
 //! Collects alerts from PIDboss sensors and shows them in a web portal.
 
+mod actions;
 mod admin;
 mod rules;
 mod store;
@@ -135,6 +136,7 @@ async fn main() -> Result<()> {
         address: options.address.clone(),
         certificate,
         failures: Default::default(),
+        ordered: Default::default(),
     });
 
     let handle = Handle::new();

@@ -139,6 +139,8 @@ pub struct Filter {
     pub program: Option<String>,
     /// Only alerts older than this one, for the next page.
     pub before: Option<i64>,
+    /// This one alone.
+    pub id: Option<i64>,
 }
 
 fn level(alert: &Value) -> i64 {
@@ -167,6 +169,7 @@ impl Store {
     fn with(db: Connection) -> Result<Store> {
         db.execute_batch(SCHEMA).context("preparing the database")?;
         db.execute_batch(crate::rules::SCHEMA).context("preparing the database")?;
+        db.execute_batch(crate::actions::SCHEMA).context("preparing the database")?;
         // Databases from before rules could be managed lack these.
         let sql = "SELECT 1 FROM pragma_table_info('alerts') WHERE name = 'rule'";
         if db.query_row(sql, [], |_| Ok(())).optional()?.is_none() {
@@ -306,7 +309,8 @@ impl Store {
         let earlier = tx.query_row(sql, [machine], |r| json(r, 0))?;
         Store::count_exceptions(&tx, &earlier, status)?;
         tx.execute(
-            "UPDATE machines SET last_seen = ?2, status = ?3 WHERE id = ?1",
+            // A sensor that has just started has no status yet. What we know stays.
+            "UPDATE machines SET last_seen = ?2, status = CASE ?3 WHEN 'null' THEN status ELSE ?3 END WHERE id = ?1",
             params![machine, now(), status.to_string()],
         )?;
         for (i, alert) in alerts.iter_mut().enumerate() {
@@ -359,7 +363,11 @@ impl Store {
         };
         match filter.state {
             Some(state) => only("a.state = ?", state.name().to_string().into()),
-            None => only("a.state != ?", State::Quiet.name().to_string().into()),
+            None if filter.id.is_none() => only("a.state != ?", State::Quiet.name().to_string().into()),
+            None => {}
+        }
+        if let Some(id) = filter.id {
+            only("a.id = ?", id.into());
         }
         if let Some(rule) = &filter.rule {
             only("a.rule = ?", rule.clone().into());
@@ -400,6 +408,34 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn alert(&self, id: i64) -> Result<Option<Alert>> {
+        Ok(self.alerts(&Filter { id: Some(id), ..Default::default() })?.pop())
+    }
+
+    /// How usual this alert is: the same rule, and the same program with any rule.
+    pub fn seen(&self, id: i64) -> Result<Value> {
+        let db = self.db();
+        let count = |same: &str| {
+            let sql = format!(
+                "SELECT count(*), count(DISTINCT a.machine), min(a.ts), max(a.ts), sum(a.state = 'false_alarm')
+                 FROM alerts a JOIN alerts b ON b.id = ?1 WHERE a.kind != 'incident' AND {same}"
+            );
+            db.query_row(&sql, [id], |r| {
+                Ok(serde_json::json!({
+                    "alerts": r.get::<_, i64>(0)?,
+                    "machines": r.get::<_, i64>(1)?,
+                    "first": r.get::<_, Option<i64>>(2)?,
+                    "last": r.get::<_, Option<i64>>(3)?,
+                    "false_alarms": r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                }))
+            })
+        };
+        Ok(serde_json::json!({
+            "rule": count("a.rule = b.rule")?,
+            "program": count("a.program = b.program AND b.program != ''")?,
+        }))
     }
 
     /// Open alerts per level, and open incidents.

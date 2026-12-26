@@ -278,7 +278,6 @@ function ruleDetail(rule, days, close, done) {
 function showAlerts(preset, title) {
   Object.assign(filter, { state: "", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset);
   filter.title = title;
-  selected = null;
   location.hash = "alerts";
 }
 
