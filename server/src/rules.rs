@@ -1,5 +1,6 @@
 //! The rules this server knows, and what was decided about them.
 
+use crate::own::Own;
 use crate::store::{hash, now, Store};
 use anyhow::{Context, Result};
 use edr::engine::{MASS_RENAME, MASS_RENAME_TITLE};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::Arc;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 /// How far back the counts and suggestions look.
@@ -50,7 +52,7 @@ CREATE TABLE IF NOT EXISTS changes (
 
 // --- the collection on disk
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Entry {
     pub title: String,
     /// As the author set it.
@@ -65,12 +67,12 @@ pub struct Entry {
     #[serde(skip)]
     pub text: String,
     #[serde(skip)]
-    essential: String,
+    pub essential: String,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Catalog {
-    pub rules: BTreeMap<String, Entry>,
+    pub rules: BTreeMap<String, Arc<Entry>>,
     pub harmless: Vec<KnownHarmless>,
 }
 
@@ -112,7 +114,7 @@ impl Catalog {
                     text,
                     essential,
                 };
-                catalog.rules.insert(rule.id, entry);
+                catalog.rules.insert(rule.id, Arc::new(entry));
             }
         }
         let built_in = Entry {
@@ -126,7 +128,7 @@ impl Catalog {
             text: String::new(),
             essential: String::new(),
         };
-        catalog.rules.insert(MASS_RENAME.into(), built_in);
+        catalog.rules.insert(MASS_RENAME.into(), Arc::new(built_in));
         Ok(catalog)
     }
 
@@ -142,6 +144,22 @@ impl Catalog {
         let mut bundle = Bundle { bundle: String::new(), rules, harmless };
         bundle.bundle = hash(&serde_json::to_string(&bundle)?)[..16].to_string();
         Ok((bundle.bundle.clone(), serde_json::to_string(&bundle)?))
+    }
+
+    /// This collection with the rules that people uploaded. One that this
+    /// version cannot read any more is left out, and said so.
+    pub fn with_own(&self, own: &[Own]) -> Catalog {
+        let mut all = self.clone();
+        for rule in own {
+            match rule.entry() {
+                Ok(entry) => {
+                    // The collection may have gained the same rule since.
+                    all.rules.entry(rule.rule.clone()).or_insert_with(|| Arc::new(entry));
+                }
+                Err(e) => eprintln!("warning: the uploaded rule {} cannot be used: {e:#}", rule.rule),
+            }
+        }
+        all
     }
 
     pub fn title<'a>(&'a self, rule: &'a str) -> &'a str {
@@ -308,7 +326,7 @@ fn put_exception(db: &Connection, k: &Known) -> Result<()> {
     Ok(())
 }
 
-fn put_setting(db: &Connection, s: &Setting) -> Result<()> {
+pub fn put_setting(db: &Connection, s: &Setting) -> Result<()> {
     if s.mode.is_none() && s.level.is_none() {
         db.execute("DELETE FROM rule_settings WHERE rule = ?1", [&s.rule])?;
     } else {
@@ -320,7 +338,7 @@ fn put_setting(db: &Connection, s: &Setting) -> Result<()> {
     Ok(())
 }
 
-fn log(db: &Connection, kind: &str, before: &impl Serialize, after: &impl Serialize, note: &str) -> Result<()> {
+pub fn log(db: &Connection, kind: &str, before: &impl Serialize, after: &impl Serialize, note: &str) -> Result<()> {
     db.execute(
         "INSERT INTO changes (ts, kind, before, after, note) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![now(), kind, serde_json::to_string(before)?, serde_json::to_string(after)?, note],
@@ -475,6 +493,15 @@ impl Store {
             let before: Vec<Setting> = serde_json::from_value(change.before)?;
             self.change_rules(&before, &note)?;
             return Ok(true);
+        }
+        if change.kind == "own" {
+            let before: Vec<Own> = serde_json::from_value(change.before)?;
+            let after: Vec<Own> = serde_json::from_value(change.after)?;
+            let possible = self.own_unchanged(&before, &after)?;
+            if possible {
+                self.change_own(&after, &before, &note)?;
+            }
+            return Ok(possible);
         }
         let before: Option<Known> = serde_json::from_value(change.before)?;
         let after: Option<Known> = serde_json::from_value(change.after)?;
@@ -691,7 +718,7 @@ pub mod tests {
         let ids = sent(&catalog, &store);
         let active = catalog.rules.values().filter(|e| e.default == Mode::On).count();
         assert!(ids.len() > 2_900 && ids.len() == active - 1, "all but the built-in one");
-        let explained = |e: &Entry| e.default == Mode::On || !e.why_off.is_empty();
+        let explained = |e: &Arc<Entry>| e.default == Mode::On || !e.why_off.is_empty();
         assert!(catalog.rules.values().all(explained));
         for (id, rule) in &catalog.rules {
             let about = describe(&rule.text);

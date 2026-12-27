@@ -43,5 +43,17 @@ detection:
     condition: all of selection_* and not 1 of filter_*
 falsepositives:
     - Other tools that work with encoded scripts in the command line instead of script files
-level: high
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_powershell_base64_encoded_cmd_patterns/info.yml
+changed:
+  why: The rule 'Suspicious Encoded PowerShell Command Line' looks for the same beginnings, so one command raised two high alerts.
+  was: '0661189f7baf6e42'
+tests:
+  match:
+    - CommandLine: powershell.exe  -NoProfile -EncodedCommand JABFAHIAcgBvAHIAQQBjAHQAaQBvAG4AUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAEMAbwBuAHQAaQBuAHUAZQAnAA0ACgBTAGUAdAAtAEUAeABlAGMAdQB0AGkAbwBuAFAAbwBsAGkAYwB5ACAAQgB5AHAAYQBzAHMAIAAtAFMAYwBvAHAAZQAgAEMAdQByAHIAZQBuAHQAVQBzAGUAcgAgAC0ARgBvAHIAYwBlACAALQBFAHIAcgBvAHIAQQBjAHQAaQBvAG4AIABTAGkAbABlAG4AdABsAHkAQwBvAG4AdABpAG4AdQBlAA0ACgAmACAAJwBDADoAXABzAGkAZwBtAGEAYwBhAHQAYwBoAFwAdwBpAG4AXwByAGUAYQBkAHkAXwBjAGgAZQBjAGsALgBwAHMAMQAnACAA
+      Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      OriginalFileName: PowerShell.EXE
+      ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      CommandLine: powershell -File D:\work\build.ps1

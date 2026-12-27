@@ -44,4 +44,17 @@ detection:
     condition: selection and not 1 of filter_main_* and not 1 of filter_optional_*
 falsepositives:
     - Legitimate python scripts using the socket library or similar will trigger this. Apply additional filters and perform an initial baseline before deploying.
-level: medium
+level: low
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: 'e97d34b1b69463aa'
+tests:
+  match:
+    - DestinationIp: 151.101.13.63
+      Image: C:\Python39\python.exe
+      Initiated: 'true'
+      SourceIp: 10.0.1.14
+  ignore:
+    - Image: C:\Program Files\nodejs\node.exe
+      Initiated: 'true'
+      DestinationIp: 151.101.13.63

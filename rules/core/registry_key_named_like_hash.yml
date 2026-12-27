@@ -1,0 +1,20 @@
+id: registry-key-named-like-hash
+title: Registry key named like an MD5 value, as njRAT makes
+level: high
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_modify_registry_with_md5_reg_key_name.yml
+tags:
+  - attack.t1112
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  selection:
+    TargetObject|re|i: ^(?:HKU\\[^\\]+|HKCU)\\software\\[0-9a-f]{32}\\
+  condition: selection
+tests:
+  match:
+    - TargetObject: HKU\S-1-5-21-1-2-3-500\SOFTWARE\c4d89260ab33f649750816ed8ac2eedd\2681e81bb4c4b3e6338ce2a456fb93a7
+  ignore:
+    - TargetObject: HKU\S-1-5-21-1-2-3-500\SOFTWARE\Vendor\c4d89260ab33f649750816ed8ac2eedd\a

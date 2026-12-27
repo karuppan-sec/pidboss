@@ -1,6 +1,6 @@
 use edr::engine::{Alert, Engine, Kind};
 use edr::event::Event;
-use edr::sigma::{self, Rule, RuleSet};
+use edr::sigma::{self, Level, Rule, RuleSet};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -213,6 +213,29 @@ fn converted_rules_stay_quiet_on_ordinary_work() {
 }
 
 #[test]
+fn ordinary_work_raises_few_high_alerts() {
+    let rules = RuleSet::new(rules_in("rules"));
+    let mut fired = BTreeSet::new();
+    for file in ["ordinary-developer.jsonl", "ordinary-home-office.jsonl"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
+        for line in std::fs::read_to_string(path).unwrap().lines() {
+            let event = serde_json::from_str(line).unwrap();
+            let high = rules.matching(&event).into_iter().filter(|(rule, _)| rule.level >= Level::High);
+            fired.extend(high.map(|(rule, _)| rule.title.clone()));
+        }
+    }
+    let wanted = [
+        // Three rules about running a script straight from the web.
+        "File Download or Read to Pipe Execution",
+        "PowerShell Download and Execution Cradles",
+        "PowerShell downloads and runs code in one command",
+        // An export of a website's settings, which can hold passwords.
+        "Microsoft IIS Service Account Password Dumped",
+    ];
+    assert_eq!(fired, wanted.map(String::from).into());
+}
+
+#[test]
 fn every_rule_we_changed_says_why_and_is_tested() {
     let mut changed = 0;
     for dir in ["rules", "rules-trial"] {
@@ -226,7 +249,7 @@ fn every_rule_we_changed_says_why_and_is_tested() {
             changed += 1;
         }
     }
-    assert!(changed >= 180, "only {changed} changed rules");
+    assert!(changed >= 250, "only {changed} changed rules");
 }
 
 /// What a fresh engine says about these renames, made `gap_ms` apart.

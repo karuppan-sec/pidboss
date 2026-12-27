@@ -4,13 +4,19 @@
 //! on, but leaves the firewall's settings alone. The filters outlast a restart
 //! and the end of this program, so stopping the sensor does not reconnect an
 //! attacker. `edr release` on the machine itself removes them, too.
+//!
+//! Windows applies the filters inside its kernel. Whoever has administrator
+//! rights can delete them, though, so the sensor notes that this machine should
+//! be isolated, looks every few seconds, and puts back what is missing.
 
 use super::wide;
 use anyhow::{bail, Context, Result};
 use std::io;
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::time::Duration;
 use windows_sys::core::GUID;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::NetworkManagement::WindowsFilteringPlatform::*;
@@ -26,6 +32,22 @@ const ICMP6: u8 = 58;
 
 const OUT: [GUID; 2] = [FWPM_LAYER_ALE_AUTH_CONNECT_V4, FWPM_LAYER_ALE_AUTH_CONNECT_V6];
 const IN: [GUID; 2] = [FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6];
+
+/// What passes through this machine, such as from a virtual machine or a Linux
+/// subsystem on it, never reaches the layers above.
+const THROUGH: [GUID; 2] = [FWPM_LAYER_IPFORWARD_V4, FWPM_LAYER_IPFORWARD_V6];
+
+/// How often the filters were found damaged and put back since the start.
+static RESTORED: AtomicU64 = AtomicU64::new(0);
+
+/// When a filter counts.
+#[derive(Clone, Copy, PartialEq)]
+enum Span {
+    /// As soon as the filtering service runs, also after a restart.
+    Always,
+    /// From the moment Windows starts its network until that service runs.
+    Boot,
+}
 
 /// The connection to the filtering platform.
 struct Platform(HANDLE);
@@ -114,7 +136,23 @@ impl Platform {
         check(unsafe { FwpmSubLayerAdd0(self.0, &group, null_mut()) }, "adding the group of filters")
     }
 
+    fn has(&self, number: u128) -> bool {
+        let mut filter: *mut FWPM_FILTER0 = null_mut();
+        // SAFETY: the answer is only freed.
+        unsafe {
+            let found = FwpmFilterGetByKey0(self.0, &GUID::from_u128(OURS + number), &mut filter) == 0;
+            if found {
+                FwpmFreeMemory0((&raw mut filter).cast());
+            }
+            found
+        }
+    }
+
     fn add(&self, number: &mut u128, layer: GUID, allow: bool, conditions: &[Condition]) -> Result<()> {
+        self.add_for(Span::Always, number, layer, allow, conditions)
+    }
+
+    fn add_for(&self, span: Span, number: &mut u128, layer: GUID, allow: bool, conditions: &[Condition]) -> Result<()> {
         *number += 1;
         if *number > MAX_FILTERS {
             bail!("the server has too many addresses");
@@ -170,7 +208,8 @@ impl Platform {
             layerKey: layer,
             subLayerKey: GUID::from_u128(OURS),
             // Without the second flag, another program's filter could overrule ours.
-            flags: FWPM_FILTER_FLAG_PERSISTENT | if allow { 0 } else { FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT },
+            flags: if span == Span::Boot { FWPM_FILTER_FLAG_BOOTTIME } else { FWPM_FILTER_FLAG_PERSISTENT }
+                | if allow { 0 } else { FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT },
             numFilterConditions: listed.len() as u32,
             filterCondition: listed.as_mut_ptr(),
             ..Default::default()
@@ -192,10 +231,14 @@ pub fn isolate(server: &str) -> Result<()> {
         server.to_socket_addrs().with_context(|| format!("finding the server {server}"))?.collect();
     let this = program(&std::env::current_exe()?)?;
     let platform = Platform::open()?;
+    let mut n = 0;
+    let mut lasting = 0;
     platform.change(|| {
         platform.remove()?;
         platform.add_group()?;
-        let mut n = 0;
+        for layer in THROUGH {
+            platform.add(&mut n, layer, false, &[])?;
+        }
         for layer in OUT.into_iter().chain(IN) {
             platform.add(&mut n, layer, false, &[])?;
             platform.add(&mut n, layer, true, &[Loopback])?;
@@ -226,8 +269,48 @@ pub fn isolate(server: &str) -> Result<()> {
                 }
             }
         }
+        lasting = n;
+        for layer in OUT.into_iter().chain(IN) {
+            platform.add_for(Span::Boot, &mut n, layer, false, &[])?;
+            platform.add_for(Span::Boot, &mut n, layer, true, &[Loopback])?;
+        }
         Ok(())
-    })
+    })?;
+    // Last, so that nothing is ever restored that was not in force.
+    if let Err(e) = std::fs::write(note(), lasting.to_string()) {
+        release().ok();
+        return Err(e).context("noting that this PC is isolated");
+    }
+    Ok(())
+}
+
+/// Says that this machine should be isolated, and by how many filters.
+fn note() -> PathBuf {
+    super::home().join("isolated")
+}
+
+/// Puts the filters back if someone removed any. Returns whether it had to.
+pub fn guard(server: &str) -> Result<bool> {
+    let wanted = || std::fs::read_to_string(note()).ok().and_then(|n| n.trim().parse::<u128>().ok());
+    let damaged = |count: u128| -> Result<bool> {
+        let platform = Platform::open()?;
+        Ok((1..=count.min(MAX_FILTERS)).any(|i| !platform.has(i)))
+    };
+    if !wanted().map_or(Ok(false), damaged)? {
+        return Ok(false);
+    }
+    // Someone may be ending the isolation properly at this moment.
+    std::thread::sleep(Duration::from_millis(500));
+    if !wanted().map_or(Ok(false), damaged)? {
+        return Ok(false);
+    }
+    isolate(server)?;
+    RESTORED.fetch_add(1, Relaxed);
+    Ok(true)
+}
+
+pub fn times_restored() -> u64 {
+    RESTORED.load(Relaxed)
 }
 
 fn through_tailscale(ip: IpAddr) -> bool {
@@ -239,6 +322,10 @@ fn through_tailscale(ip: IpAddr) -> bool {
 
 /// Puts this machine back on the network.
 pub fn release() -> Result<()> {
+    match std::fs::remove_file(note()) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e).context("ending the isolation"),
+        _ => {}
+    }
     let platform = Platform::open()?;
     platform.change(|| platform.remove())
 }

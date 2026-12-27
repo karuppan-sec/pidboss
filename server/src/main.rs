@@ -2,6 +2,8 @@
 
 mod actions;
 mod admin;
+mod attack;
+mod own;
 mod rules;
 mod store;
 mod web;
@@ -127,10 +129,10 @@ async fn main() -> Result<()> {
         Some(folder) => rules::Catalog::load(folder)?,
         None => rules::Catalog::default(),
     };
-    println!("{} rules known", catalog.rules.len());
     let app = Arc::new(web::App {
         store,
-        catalog,
+        delivered: catalog,
+        catalog: Default::default(),
         bundle: Default::default(),
         setup_code,
         address: options.address.clone(),
@@ -138,6 +140,8 @@ async fn main() -> Result<()> {
         failures: Default::default(),
         ordered: Default::default(),
     });
+    app.reload_rules()?;
+    println!("{} rules known", app.catalog().rules.len());
 
     let handle = Handle::new();
     let stopper = handle.clone();

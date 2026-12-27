@@ -4,12 +4,12 @@ use edr::event::Event;
 use edr::live::{self, selftest, Live, Summary};
 use edr::report::{Membership, Reporter};
 use edr::respond;
-use edr::service;
+use edr::service::{self, Mode};
 use edr::sigma::{self, Rule, RuleSet};
 use edr::winlog;
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -22,17 +22,20 @@ Usage:
   edr watch [--for <seconds>] [--record <file>] [--offline] [--rules <dir>] [--json]
   edr self-test
   edr enroll <code>
-  edr install [--rules <dir>]
+  edr install [--mode <user | kernel>] [--driver <pidboss.sys>] [--rules <dir>]
+  edr mode <user | kernel> [--driver <pidboss.sys>]
   edr uninstall
   edr release
+  edr remote <allow | forbid>
   edr replay <events.jsonl | -> [--rules <dir>] [--json]
   edr scan-log <file.evtx> [--rules <dir>] [--json]
   edr check-rules [--rules <dir>]
 
 watch and self-test need a terminal that runs as administrator. watch runs
 until Ctrl+C. By itself it only reports. On an enrolled PC it also carries out
-what someone orders in the portal: stopping a program, quarantining a file,
-isolating the PC from the network. --record keeps every
+what someone orders in the portal: stopping or freezing a program, quarantining
+a file, blocking a program, isolating the PC from the network, looking around
+with commands. --record keeps every
 event it judged, for a later replay. Those files hold private details such as
 file names and command lines.
 
@@ -42,8 +45,20 @@ another membership file, also for replay.
 
 install makes watching a Windows service that starts with the PC and restarts
 itself. It needs an enrolled PC, and an administrator. Run it again to update.
+The first time, it asks how deep PIDboss should sit in Windows:
+  user mode    works on every PC
+  kernel mode  just for fun: an experiment that also blocks programs, and keeps
+               others from ending the sensor. It needs the driver pidboss.sys,
+               next to edr.exe or named with --driver. Microsoft has not signed
+               it, so Windows refuses it and you get user mode. Do not turn off
+               Windows' driver signature checks for it.
+mode changes that later. An update keeps it.
+
 uninstall removes the service and ends an isolation. release only ends the
 isolation, for when the server cannot be reached.
+
+remote allow lets the portal run any PowerShell command here, with full rights.
+Without it, the portal's commands can only look.
 
 The rules folder defaults to ./rules.";
 
@@ -54,6 +69,8 @@ fn main() -> Result<()> {
     let mut record = None;
     let mut offline = false;
     let mut report: Option<PathBuf> = None;
+    let mut mode: Option<String> = None;
+    let mut driver: Option<PathBuf> = None;
     let mut words = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -62,6 +79,8 @@ fn main() -> Result<()> {
             "--json" => json = true,
             "--offline" => offline = true,
             "--report" => report = Some(args.next().context("--report needs a file")?.into()),
+            "--mode" => mode = Some(args.next().context("--mode needs user or kernel")?),
+            "--driver" => driver = Some(args.next().context("--driver needs a file")?.into()),
             "--for" => {
                 let seconds = args.next().context("--for needs a number of seconds")?;
                 limit = Some(Duration::from_secs(seconds.parse().context("--for needs a number")?));
@@ -93,10 +112,12 @@ fn main() -> Result<()> {
         ["replay", source] => replay(source, &rules_dir, follow, json, report.as_deref()),
         ["scan-log", file] => scan_log(Path::new(file), &rules_dir, json),
         ["enroll", code] => enroll(code, report.as_deref()),
-        ["install"] => install(&rules_dir),
+        ["install"] => install(&rules_dir, mode.as_deref(), driver),
+        ["mode", choice] => change_mode(choice, driver),
         ["uninstall"] => {
             // Nobody could end the isolation from the portal any more.
             respond::isolate::release().context("putting this PC back on the network")?;
+            respond::remote::allow_run(false)?;
             service::uninstall()?;
             println!("The service is removed. This PC is no longer watched.");
             Ok(())
@@ -104,6 +125,14 @@ fn main() -> Result<()> {
         ["release"] => {
             respond::isolate::release().context("this needs a terminal that runs as administrator")?;
             println!("This PC is not isolated any more.");
+            Ok(())
+        }
+        ["remote", choice @ ("allow" | "forbid")] => {
+            respond::remote::allow_run(choice == "allow")?;
+            println!(
+                "The portal {} run any PowerShell command here, with full rights.",
+                if choice == "allow" { "can now" } else { "can no longer" }
+            );
             Ok(())
         }
         [service::COMMAND] => {
@@ -124,7 +153,85 @@ fn main() -> Result<()> {
     }
 }
 
-fn install(rules_dir: &Path) -> Result<()> {
+const CHOICE: &str = "\
+How deep should PIDboss sit in Windows?
+
+  1  User mode (recommended)
+     Works on every PC. Watches, alerts, and can stop, freeze, quarantine and
+     isolate.
+
+  2  Kernel mode (just for fun)
+     An experiment that also blocks programs before they start, and keeps
+     others from ending the sensor. A mistake in the driver can stop the whole
+     PC. Microsoft has not signed it, so Windows refuses it and you get user
+     mode.
+     Do NOT turn off Windows' driver signature checks for this. They keep
+     malware out of the kernel, and that is worth far more than this mode.
+";
+
+/// Asks until there is a usable answer. Nothing typed means user mode.
+fn ask_mode(input: &mut dyn BufRead, driver: Option<PathBuf>) -> Result<Mode> {
+    println!("{CHOICE}");
+    loop {
+        print!("Type 1 or 2 [1]: ");
+        io::stdout().flush()?;
+        let mut line = String::new();
+        input.read_line(&mut line)?;
+        match line.trim() {
+            "" | "1" => return Ok(Mode::User),
+            "2" if driver.is_some() => return Ok(Mode::Kernel(driver)),
+            "2" => println!("Kernel mode needs the driver, a file pidboss.sys next to edr.exe. It is not there."),
+            _ => {}
+        }
+    }
+}
+
+/// What was typed as a mode. `installed` is whether this PC has the driver.
+fn named_mode(name: &str, driver: Option<PathBuf>, installed: bool) -> Result<Mode> {
+    match name {
+        "user" => Ok(Mode::User),
+        "kernel" if driver.is_some() || installed => Ok(Mode::Kernel(driver)),
+        "kernel" => bail!(
+            "kernel mode needs the driver, a file pidboss.sys next to edr.exe or named with --driver; nothing was changed"
+        ),
+        other => bail!("there is no mode {other}, only user and kernel"),
+    }
+}
+
+/// The driver that someone named, or the one that came with this program.
+fn find_driver(named: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    if let Some(file) = named {
+        if !file.is_file() {
+            bail!("there is no file {}; nothing was changed", file.display());
+        }
+        return Ok(Some(file));
+    }
+    let beside = std::env::current_exe()?.with_file_name("pidboss.sys");
+    // The installed program lies next to the driver in use.
+    Ok(Some(beside).filter(|f| f.is_file() && f.parent() != Some(&service::folder())))
+}
+
+fn change_mode(name: &str, driver: Option<PathBuf>) -> Result<()> {
+    let mode = named_mode(name, find_driver(driver)?, service::has_driver())?;
+    let changed = service::change_mode(&mode);
+    if service::installed() {
+        tell_mode();
+    }
+    changed
+}
+
+fn tell_mode() {
+    println!(
+        "This PC is in {}",
+        if service::has_driver() {
+            "kernel mode: programs can be blocked, and others cannot end the sensor."
+        } else {
+            "user mode. Programs cannot be blocked before they start."
+        }
+    );
+}
+
+fn install(rules_dir: &Path, mode: Option<&str>, driver: Option<PathBuf>) -> Result<()> {
     // Better to find out now than from a service that keeps failing.
     let (rules, bad) = load(rules_dir)?;
     if rules.is_empty() || bad > 0 {
@@ -132,9 +239,18 @@ fn install(rules_dir: &Path) -> Result<()> {
     }
     Membership::load(&Membership::default_path())
         .context("this PC must join the server first, with \"edr enroll\", and this needs an administrator")?;
-    let folder = service::install(rules_dir)?;
-    println!("The service runs from {} and starts with Windows.", folder.display());
-    Ok(())
+    let (driver, kernel) = (find_driver(driver)?, service::has_driver());
+    let mode = match mode {
+        Some(name) => named_mode(name, driver, kernel)?,
+        // An update keeps what was chosen.
+        None if kernel => Mode::Kernel(driver),
+        None if !service::installed() && io::stdin().is_terminal() => ask_mode(&mut io::stdin().lock(), driver)?,
+        None => Mode::User,
+    };
+    let mode = service::install(rules_dir, &mode)?;
+    println!("The service runs from {} and starts with Windows.", service::folder().display());
+    tell_mode();
+    mode.context("the sensor runs, but the wanted mode did not work")
 }
 
 fn load(dir: &Path) -> Result<(Vec<Rule>, usize)> {
@@ -153,6 +269,11 @@ fn watch(
     record: Option<&Path>,
     report: Option<&Path>,
 ) -> Result<()> {
+    // Before the rules, which take a while to load: an isolation must hold, and
+    // someone may want to help, from the first moment.
+    if let Some(file) = report {
+        respond::start(Membership::load(file)?);
+    }
     let mut session = Session::start(rules_dir, follow, json, report)?;
     let mut record = match record {
         Some(path) => Some(BufWriter::new(
@@ -160,9 +281,6 @@ fn watch(
         )),
         None => None,
     };
-    if let Some(file) = report {
-        respond::start(Membership::load(file)?);
-    }
     let mut watched = session.wanted();
     let mut live = Live::start(&watched)?;
     let (all, mut fed) = session.coverage(|category| live.supplies(category));
@@ -219,6 +337,10 @@ fn watch(
                 "cpu_percent": load(start),
                 "responds": report.is_some(),
                 "isolated": respond::isolate::is_isolated(),
+                "isolation_restored": respond::isolate::times_restored(),
+                "kernel": respond::kernel::status(),
+                "kernel_trouble": respond::kernel::trouble(),
+                "remote_run": respond::remote::run_allowed(),
             }));
             let now = summary.lost;
             if now > lost {
@@ -469,5 +591,35 @@ fn print(a: &Alert) {
     }
     for (i, line) in a.record.iter().take(8).enumerate() {
         println!("    {:<8} {}", if i == 0 { "record:" } else { "" }, short(line));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_installation_asks_for_the_mode() {
+        let ask = |typed: &str, driver: Option<&str>| {
+            ask_mode(&mut typed.as_bytes(), driver.map(PathBuf::from)).unwrap()
+        };
+        let kernel = Mode::Kernel(Some("pidboss.sys".into()));
+        assert_eq!(ask("2\r\n", Some("pidboss.sys")), kernel);
+        assert_eq!(ask("yes\n3\n 2 \n", Some("pidboss.sys")), kernel, "asks again");
+        assert_eq!(ask("1\n", Some("pidboss.sys")), Mode::User);
+        assert_eq!(ask("\n", Some("pidboss.sys")), Mode::User, "nothing typed");
+        assert_eq!(ask("", Some("pidboss.sys")), Mode::User, "nobody there");
+        assert_eq!(ask("2\n1\n", None), Mode::User, "no driver to use");
+    }
+
+    #[test]
+    fn a_mode_can_be_named() {
+        let file = || Some(PathBuf::from("a.sys"));
+        assert_eq!(named_mode("user", file(), true).unwrap(), Mode::User);
+        assert_eq!(named_mode("kernel", file(), false).unwrap(), Mode::Kernel(file()));
+        assert_eq!(named_mode("kernel", None, true).unwrap(), Mode::Kernel(None), "keeps the driver");
+        assert!(named_mode("kernel", None, false).unwrap_err().to_string().contains("nothing was changed"));
+        assert!(named_mode("Kernel ", file(), true).is_err());
+        assert!(find_driver(Some("no such file.sys".into())).is_err());
     }
 }

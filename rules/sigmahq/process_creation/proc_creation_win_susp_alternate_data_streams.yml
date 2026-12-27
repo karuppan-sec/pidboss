@@ -15,7 +15,7 @@ logsource:
     product: windows
 detection:
     selection_stream:
-        CommandLine|contains: 'txt:'
+        CommandLine|re|i: '\.txt:[\w$.]'
     selection_tools_type:
         CommandLine|contains|all:
             - 'type '
@@ -43,3 +43,11 @@ falsepositives:
     - Unknown
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_susp_alternate_data_streams/info.yml
+changed:
+  why: '''txt:'' anywhere counted, such as in a text with ''see notes.txt: ...''. A stream has a name right after the colon.'
+  was: 'b50362d47ac88fa2'
+tests:
+  match:
+    - CommandLine: cmd /c type C:\a.exe > C:\b.txt:c.exe
+  ignore:
+    - CommandLine: 'cmd /c echo type a > b.txt & echo see notes.txt: done > c'

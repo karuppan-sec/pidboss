@@ -1,0 +1,28 @@
+id: screenconnect-web-file
+title: ScreenConnect writes a web page next to its extensions
+level: high
+author: Michael Haag, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/connectwise_screenconnect_path_traversal_windows_sacl.yml
+tags:
+  - attack.t1190
+  - attack.t1505.003
+logsource:
+  service: security
+  product: windows
+detection:
+  # Real extensions have a folder of their own.
+  selection:
+    EventID: 4663
+    ProcessName|endswith: \ScreenConnect.Service.exe
+    ObjectName|re|i: \\ScreenConnect\\App_Extensions\\[^\\]+\.as[ph]x$
+  condition: selection
+tests:
+  match:
+    - EventID: 4663
+      ProcessName: C:\Program Files (x86)\ScreenConnect\Bin\ScreenConnect.Service.exe
+      ObjectName: C:\Program Files (x86)\ScreenConnect\App_Extensions\evil.aspx
+  ignore:
+    - EventID: 4663
+      ProcessName: C:\Program Files (x86)\ScreenConnect\Bin\ScreenConnect.Service.exe
+      ObjectName: C:\Program Files (x86)\ScreenConnect\App_Extensions\2b4a1c7e\Service.ashx

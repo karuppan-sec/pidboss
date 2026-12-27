@@ -30,5 +30,13 @@ detection:
     condition: selection
 falsepositives:
     - Legitimate administrative script
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/powershell/powershell_script/posh_ps_localuser/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '13e69d495ee97a2f'
+tests:
+  match:
+    - ScriptBlockText: "Get-LocalUser | Select-Object Name, Enabled, LastLogon, PasswordRequired\r\nGet-LocalGroupMember -Group 'Administratoren'"
+  ignore:
+    - ScriptBlockText: Get-Service | Where-Object Status -eq Running

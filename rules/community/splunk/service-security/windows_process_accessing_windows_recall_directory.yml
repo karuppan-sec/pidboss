@@ -1,0 +1,49 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Process Accessing Windows Recall Directory
+id: d1d7048e-d095-4fb5-b43b-e570d574a1aa
+status: test
+description: |-
+  This detection triggers on a process accessing the Windows Recall directory.
+  Recall is a new feature Microsoft release that takes screenshots every 5 or so seconds to provide context to it's AI features.
+  The initial release of Recall was lacking in the security department due to it being trivial to view and steal the data.
+  Due to this lack of security it's likely that info stealer malware will take advantage of this new feature.
+  Microsoft has recognized the security issues with Recall and is planning on making improvements.
+  Once those improvements are released we will re-assess this detection to make sure it is still relevant.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_accessing_windows_recall_directory.yml
+- https://doublepulsar.com/recall-stealing-everything-youve-ever-typed-or-viewed-on-your-own-windows-pc-is-now-possible-da3e12e9465e
+- https://github.com/xaitax/TotalRecall
+author: Raven Tait, Splunk
+date: 2026-05-05
+license: Apache-2.0
+tags:
+- attack.t1119
+- attack.t1059
+logsource:
+  product: windows
+  service: security
+detection:
+    selection:
+      EventID: 4663
+      AccessList|contains: '%%4416'
+      ObjectName|contains: CoreAIPlatform.00\UKP
+    filter:
+      ProcessName|endswith:
+        - aixhost.exe
+        - aihost.exe
+    condition: selection and not filter
+level: medium
+changed:
+  why: Windows adds a line break after the kind of access, so comparing the whole value never matched.
+  was: '9332d91da867e381'
+tests:
+  match:
+    - EventID: 4663
+      AccessList: "%%4416\r\n\t\t\t\t"
+      ObjectName: C:\Users\anna\AppData\Local\CoreAIPlatform.00\UKP\{1}\ImageStore\a
+      ProcessName: C:\Python312\python.exe
+  ignore:
+    - EventID: 4663
+      AccessList: "%%4416\r\n\t\t\t\t"
+      ObjectName: C:\Users\anna\AppData\Local\CoreAIPlatform.00\UKP\{1}\ukg.db
+      ProcessName: C:\Windows\SystemApps\a\aixhost.exe

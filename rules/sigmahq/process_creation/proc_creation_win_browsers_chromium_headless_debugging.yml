@@ -25,9 +25,18 @@ detection:
     selection:
         CommandLine|contains|all:
             - '--remote-debugging-' # Covers: --remote-debugging-address, --remote-debugging-port, --remote-debugging-socket-name, --remote-debugging-pipe....etc
-            - '--user-data-dir'
             - '--headless'
-    condition: selection
+    selection_real_profile:
+        CommandLine|re|i: '--user-data-dir[=\s]+["'']?[^"'']*(?:\\User Data|\\Opera Software\\|%LocalAppData%)'
+    condition: selection and selection_real_profile
 falsepositives:
     - Unknown
 level: high
+changed:
+  why: Playwright, Puppeteer and every other tool that tests websites start browsers like this, with a profile of their own. Data can be stolen only from the profile that a person uses.
+  was: '36171b6b50bf6ead'
+tests:
+  match:
+    - CommandLine: chrome.exe --headless --remote-debugging-port=9222 --user-data-dir="C:\Users\anna\AppData\Local\Google\Chrome\User Data"
+  ignore:
+    - CommandLine: chrome.exe --headless --remote-debugging-pipe --user-data-dir=C:\Users\anna\AppData\Local\Temp\playwright_chromiumdev_profile-x

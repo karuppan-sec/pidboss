@@ -29,5 +29,13 @@ detection:
     condition: selection and not filter
 falsepositives:
     - Legitimate administrative script
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/powershell/powershell_script/posh_ps_test_netconnection/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '3ba314d91cd206a8'
+tests:
+  match:
+    - ScriptBlockText: Test-NetConnection -ComputerName sql-test01.contoso.local -Port 1433 -InformationLevel Detailed
+  ignore:
+    - ScriptBlockText: 'Test-NetConnection -ComputerName web01'

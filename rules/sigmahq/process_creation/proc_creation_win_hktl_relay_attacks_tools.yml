@@ -44,7 +44,7 @@ detection:
             - 'cme smb '
             - ' /ntlm:NTLMhash '
             - 'Invoke-PetitPotam'
-            - '.exe -t * -p '  # JuicyPotatoNG pattern https://github.com/antonioCoco/JuicyPotatoNG
+            - '.exe -t \* -p '  # JuicyPotatoNG pattern https://github.com/antonioCoco/JuicyPotatoNG
     selection_juicypotato_enum:  # appears when JuicyPotatoNG is used with -b
         CommandLine|contains: '.exe -c "{'
         CommandLine|endswith: '}" -z'
@@ -57,3 +57,13 @@ detection:
 falsepositives:
     - Legitimate files with these rare hacktool names
 level: critical
+changed:
+  why: '''.exe -t * -p '' is meant for JuicyPotatoNG, which is given a real star. As a wildcard it matched every ''ssh.exe -T ... mkdir -p''.'
+  was: 'f2602c720d17246b'
+tests:
+  match:
+    - Image: C:\Users\Public\j.exe
+      CommandLine: C:\Users\Public\j.exe -t * -p C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\OpenSSH\ssh.exe
+      CommandLine: ssh.exe -T host "mkdir -p x"

@@ -39,14 +39,20 @@ detection:
             - '>?C:\Users\Public\'
             - '>?C:\Windows\Temp\'
     selection_cli_2:
-        CommandLine|contains:
-            - ' >'
-            - '">'
-            - "'>"
-        CommandLine|contains|all:
-            - 'C:\Users\'
-            - '\AppData\Local\'
+        CommandLine|re|i: '>\s*["'']?C:\\Users\\[^<>|&"]*\\AppData\\Local\\'
     condition: selection_img and 1 of selection_cli_*
 falsepositives:
     - Legitimate admin or third party scripts used for diagnostic collection might generate some false positives
 level: medium
+changed:
+  why: Any '>' and the AppData folder anywhere in the command were enough, such as 'robocopy C:\Users\a\AppData\Local\x y >nul'. The output itself has to go there.
+  was: 'f61e07a7553c117a'
+tests:
+  match:
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c whoami > C:\Users\anna\AppData\Local\Temp\a.txt
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c dir >>"C:\Users\Anna B\AppData\Local\x.txt"
+  ignore:
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c robocopy C:\Users\anna\AppData\Local\a D:\b /e >nul

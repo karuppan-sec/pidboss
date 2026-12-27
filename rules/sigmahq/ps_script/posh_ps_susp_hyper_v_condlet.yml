@@ -23,5 +23,13 @@ detection:
     condition: selection
 falsepositives:
     - Legitimate PowerShell scripts
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/powershell/powershell_script/posh_ps_susp_hyper_v_condlet/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '44f602fc4824ae84'
+tests:
+  match:
+    - ScriptBlockText: "& {Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -ParticipateInCEIP:$false -Confirm:$false \nConnect-VIServer -Server atomic.local -User root -Password pass\nGet-VMHostService -VMHost atomic.local | Where-Object {$_.Key -eq \"TSM-SSH\" } | Start-VMHostService -Confirm:$false}"
+  ignore:
+    - ScriptBlockText: Get-VM | Select-Object Name, State

@@ -18,10 +18,22 @@ logsource:
 detection:
   selection: # wbadmin delete backup -backupTarget:G:\ -deleteOldest
     Image|endswith: '\wbadmin.exe'
-    CommandLine|contains:
-      - wbadmin
-      - delete
+    CommandLine|contains: ' delete '
   condition: selection
 falsepositives:
 - administrator cleaning outdated backup
 level: high
+changed:
+  why: '''wbadmin'' or ''delete'' was enough, so making a backup counted as deleting one. Both are needed.'
+  was: '8a573f4f0fdcce06'
+tests:
+  match:
+    - Image: C:\Windows\System32\wbadmin.exe
+      CommandLine: wbadmin delete backup -backupTarget:G:\ -deleteOldest
+    - Image: C:\Windows\System32\wbadmin.exe
+      CommandLine: wbadmin.exe  delete catalog -quiet
+  ignore:
+    - Image: C:\Windows\System32\wbadmin.exe
+      CommandLine: 'wbadmin start backup -backupTarget:E: -include:C: -quiet'
+    - Image: C:\Windows\System32\wbadmin.exe
+      CommandLine: wbadmin get versions

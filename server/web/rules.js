@@ -11,7 +11,7 @@ const MODE_HELP = {
 };
 const FIELDS = { program: "Program", command: "Command line", parent: "Started by", ancestor: "Any program above it", detail: "Reason or log record" };
 const HOWS = { is: "is", starts: "starts with", ends: "ends with", contains: "contains" };
-const TABS = { list: "All rules", suggestions: "Suggestions", exceptions: "Exceptions", dismissed: "Dismissed alerts", history: "History" };
+const TABS = { list: "All rules", matrix: "ATT&CK matrix", suggestions: "Suggestions", exceptions: "Exceptions", dismissed: "Dismissed alerts", history: "History" };
 const SHOWN = 150;
 // Longer commands tend to hold parts that differ each time.
 const SAME_COMMAND = 300;
@@ -236,7 +236,7 @@ function ruleDetail(rule, days, close, done) {
   const list = (value) => [value].flat().filter(Boolean).map(String);
   const harmless = list(rule.falsepositives).filter((f) => !/^(unknown|none)\.?$/i.test(f.trim()));
   const links = list(rule.references).filter((r) => r.startsWith("https://"));
-  const techniques = (rule.tags ?? []).map(technique).filter(Boolean);
+  const techniques = rule.techniques.map((id) => technique(`attack.${id}`));
   const setLevel = run(async () => {
     const level = picker.value;
     await api("/api/rules", { rules: [rule.id], level: level === rule.level ? null : level, note: "" });
@@ -267,18 +267,47 @@ function ruleDetail(rule, days, close, done) {
       rule.exceptions.map((e) => exceptionCard(e, done)),
       rule.delivered_exceptions.map((e) => el("div", { class: "card" }, el("div", {}, e.reason), el("div", { class: "dim" }, "delivered with the rules"))),
       el("button", { onclick: run(() => exceptionEditor({ rule: rule.id, title: rule.title, program: rule.groups.find((g) => g.program)?.program }, done)) }, "Add an exception")),
-    techniques.length > 0 && section("Attack technique", el("div", { class: "tags" }, techniques)),
+    techniques.length > 0 && section("Attack technique", el("div", { class: "tags" }, techniques),
+      rule.placed && el("p", { class: "dim" }, "The author named none, so this is our reading of the rule.")),
     rule.changes.length > 0 && section("Changes", rule.changes.map((c) => el("p", {}, el("span", { class: "dim" }, `${time(c.ts)} · `), changeText(c, rule.id), c.note && ` (${c.note})`))),
     rule.text && section("Rule text", el("pre", {}, rule.text)),
     links.length > 0 && section("Read more", el("ul", {}, links.map((l) => el("li", {}, el("a", { href: l, target: "_blank", rel: "noopener noreferrer" }, l))))),
     section("Source", el("div", { class: "dim" }, [rule.id, rule.author && `by ${rule.author}`, rule.license].filter(Boolean).join(", "))),
-    el("div", { class: "actions" }, el("button", { class: "plain", onclick: close }, "Close")));
+    el("div", { class: "actions" },
+      rule.source === OWN && el("button", { onclick: () => removeOwnRule(rule, done) }, "Remove this rule…"),
+      el("button", { class: "plain", onclick: close }, "Close")));
 }
 
 function showAlerts(preset, title) {
   Object.assign(filter, { state: "", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset);
   filter.title = title;
   location.hash = "alerts";
+}
+
+// Every rule, those that did something lately first.
+async function loadRules() {
+  const { rules, days } = await api("/api/rules");
+  const order = (r) => alertsOf(r) * 1e4 + matches(r, "quiet") * 10 + LEVELS.indexOf(levelOf(r));
+  rules.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
+  for (const r of rules) r.words = [r.title, r.id, r.category, r.source, ...r.techniques, ...(r.tags ?? [])].join(" ").toLowerCase();
+  return { rules, days };
+}
+
+const ruleInFull = async (rules, id) =>
+  ({ ...await api(`/api/rules/${encodeURIComponent(id)}`), unseen: rules.find((r) => r.id === id)?.unseen });
+
+const bulkButtons = (rules, done) => Object.keys(MODES).map((mode) => {
+  const others = rules.filter((r) => r.mode !== mode);
+  return others.length > 0 && el("button", { onclick: () => decide(others, mode, done) }, `Set all to “${MODES[mode]}”`);
+}).filter(Boolean);
+
+// The list and, beside it, the rule that was picked from it.
+function fillSplit(holder, rows, chosen, days, close, done) {
+  const top = holder.querySelector(".detail")?.scrollTop ?? 0;
+  holder.classList.toggle("open", Boolean(chosen));
+  holder.replaceChildren(...[el("div", { class: "list" }, rows), chosen && ruleDetail(chosen, days, close, done)].filter(Boolean));
+  if (chosen && holder.dataset.rule === chosen.id) holder.querySelector(".detail").scrollTop = top;
+  holder.dataset.rule = chosen?.id ?? "";
 }
 
 async function ruleList(view) {
@@ -315,27 +344,16 @@ async function ruleList(view) {
     if (!rows.length) rows.push(el("p", { class: "empty" }, "No rules match."));
     const some = all.length > 0 && all.length < rules.length;
     bulk.replaceChildren(...(some ? [el("span", { class: "dim grow" }, `${plural(all.length, "rule")} found`),
-      ...Object.keys(MODES).map((mode) => {
-        const others = all.filter((r) => r.mode !== mode);
-        return others.length > 0 && el("button", { onclick: () => decide(others, mode, load) }, `Set all to “${MODES[mode]}”`);
-      }).filter(Boolean)] : []));
-    const top = holder.querySelector(".detail")?.scrollTop ?? 0;
-    holder.classList.toggle("open", Boolean(chosen));
-    holder.replaceChildren(...[el("div", { class: "list" }, rows), chosen && ruleDetail(chosen, days, run(() => pick(null)), load)].filter(Boolean));
-    if (chosen && holder.dataset.rule === chosen.id) holder.querySelector(".detail").scrollTop = top;
-    holder.dataset.rule = chosen?.id ?? "";
+      ...bulkButtons(all, load)] : []));
+    fillSplit(holder, rows, chosen, days, run(() => pick(null)), load);
   };
   const pick = async (id) => {
-    chosen = id ? { ...await api(`/api/rules/${encodeURIComponent(id)}`), unseen: rules.find((r) => r.id === id)?.unseen } : null;
+    chosen = id ? await ruleInFull(rules, id) : null;
     ruleSelected = id;
     draw();
   };
   const load = async () => {
-    const answer = await api("/api/rules");
-    days = answer.days;
-    const order = (r) => alertsOf(r) * 1e4 + matches(r, "quiet") * 10 + LEVELS.indexOf(levelOf(r));
-    rules = answer.rules.sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title));
-    for (const r of rules) r.words = [r.title, r.id, r.category, r.source, ...(r.tags ?? [])].join(" ").toLowerCase();
+    ({ rules, days } = await loadRules());
     sources();
     await pick(ruleSelected);
   };
@@ -343,7 +361,6 @@ async function ruleList(view) {
   const pickers = el("div", { class: "bar" });
   const search = el("input", { type: "search", placeholder: "Name, technique such as T1055, id…", oninput: () => { ruleFilter.search = search.value; again(); } });
   const sources = () => {
-    if (pickers.childElementCount) return;
     const names = [...new Set(rules.map((r) => r.source))].sort();
     const pickFor = (label, name, choices) => el("label", {}, label, choice(ruleFilter[name], choices, (v) => { ruleFilter[name] = v; again(); }, label));
     search.value = ruleFilter.search;
@@ -355,7 +372,7 @@ async function ruleList(view) {
       el("label", { class: "grow" }, "Search", search));
   };
   await load();
-  view.append(summary, pickers, bulk, holder);
+  view.append(el("div", { class: "bar" }, el("div", { class: "grow" }, summary), el("button", { class: "main", onclick: () => uploadRules(load) }, "Upload rules…")), pickers, bulk, holder);
   return async () => {};
 }
 
@@ -420,6 +437,7 @@ async function dismissedList(view, reload) {
 
 function changeText(change, only) {
   const name = (rule) => `“${change.rules[rule]?.title ?? rule}”`;
+  if (change.kind === "own") return ownChangeText(change);
   if (change.kind === "exception") {
     const e = change.after ?? change.before;
     const verb = change.after && change.before ? "Changed" : change.after ? "Added" : "Removed";
@@ -447,7 +465,8 @@ async function historyList(view, reload) {
 }
 
 async function rulesView(view) {
-  const tab = location.hash.split("/")[1] in TABS ? location.hash.split("/")[1] : "list";
+  const wanted = location.hash.split("/")[1];
+  const tab = Object.hasOwn(TABS, wanted) ? wanted : "list";
   const pending = await api("/api/suggestions");
   const content = el("div");
   view.replaceChildren(
@@ -455,8 +474,9 @@ async function rulesView(view) {
       el("a", { href: name === "list" ? "#rules" : `#rules/${name}`, "aria-current": name === tab ? "page" : null },
         text, name === "suggestions" && pending.length > 0 && el("b", {}, ` ${pending.length}`)))),
     content);
-  const draw = { list: ruleList, suggestions: suggestionList, exceptions: exceptionList, dismissed: dismissedList, history: historyList }[tab];
+  const draw = { list: ruleList, matrix: matrixView, suggestions: suggestionList, exceptions: exceptionList, dismissed: dismissedList, history: historyList }[tab];
   await draw(content, () => show());
+  view.classList.toggle("wide", content.classList.contains("wide"));
   // Nothing here changes by itself in a way worth losing one's place for.
   return async () => {};
 }

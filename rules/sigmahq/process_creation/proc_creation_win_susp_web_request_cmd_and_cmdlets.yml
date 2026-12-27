@@ -28,18 +28,25 @@ detection:
     selection:
         CommandLine|contains:
             - '[System.Net.WebRequest]::create'
-            - 'curl '
             - 'Invoke-RestMethod'
             - 'Invoke-WebRequest'
-            - ' irm ' # Space before and after to avoid false positives with 'irm' as a substring
-            - 'iwr '
             # - 'Net.WebClient' # There are various other rules that cover this, so it is commented out
             - 'Resume-BitsTransfer'
             - 'Start-BitsTransfer'
-            - 'wget '
             - 'WinHttp.WinHttpRequest'
-    condition: selection
+    selection_short:
+        CommandLine|re|i: '(?:^|[^\w.-])(?:curl|wget|irm|iwr)\s'
+    condition: 1 of selection*
 falsepositives:
     - Use of Get-Command and Get-Help modules to reference Invoke-WebRequest and Start-BitsTransfer.
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_susp_web_request_cmd_and_cmdlets/info.yml
+changed:
+  why: The short names also counted inside longer words, paths and texts. Now they have to stand alone. Fetching something is ordinary by itself; other rules report running it.
+  was: '27e4b4f5f49e197c'
+tests:
+  match:
+    - CommandLine: powershell -c "iwr http://10.0.0.5/a -o a"
+    - CommandLine: cmd /c curl http://10.0.0.5/a
+  ignore:
+    - CommandLine: powershell -c "Remove-Item x -Confirm -Force"

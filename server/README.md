@@ -1,7 +1,7 @@
 # PIDboss server
 
-Collects alerts from agents, shows them in a web portal and passes on orders to stop
-a program, quarantine a file or isolate a machine. One program, one
+Collects alerts from agents, shows them in a web portal and passes on orders, such as to
+stop a program, isolate a machine or show what runs on it. One program, one
 data folder, no other software needed.
 
 ## Run
@@ -27,6 +27,7 @@ server. To add a machine, choose Machines, then Add a machine, in the portal.
 | Page | What it is for |
 |---|---|
 | All rules | Search every rule, see how often it fired, and set it to on, watch only or off, or change its level |
+| ATT&CK matrix | The same rules by what they look for: every tactic and technique with how many rules are on and off. A click on a technique lists its rules, by sub-technique, and any of them can be switched there |
 | Suggestions | Rules that need a decision: noisy ones, trial rules that proved quiet, exceptions nobody needs |
 | Exceptions | Matches known to be harmless, with the reason, an optional end, and how often each was used |
 | Dismissed alerts | What was called a false alarm, by rule and program. Can be reopened |
@@ -36,14 +37,36 @@ server. To add a machine, choose Machines, then Add a machine, in the portal.
   It is the safe way to try a rule out.
 - An exception is best made from an alert. Before saving, the page shows which stored
   alerts it would have hidden and how an attacker could misuse it.
+- A rule in the matrix knows some ways of doing a technique, not every way, so a
+  technique with rules is not a technique that is always caught.
+- Rules are placed by the technique numbers their authors gave them. Numbers that MITRE
+  has retired lead to the present ones. Where an author named none, `attack/placed.json`
+  holds our own reading, and the rule says so. A few that only record that something
+  happened have no technique.
 - Machines with a sensor from before this feature keep their own rules. The server then
   applies levels, watch only, off and exceptions to the alerts they send.
+
+The names in `attack/attack.json` are from [MITRE ATT&CK](https://attack.mitre.org) 20.2.
+© The MITRE Corporation. This work is reproduced and distributed with the permission of
+The MITRE Corporation.
+
+### Your own rules
+
+**Upload rules** on the Rules page takes files in the [Sigma](https://sigmahq.io) format,
+or pasted text. It says which rules can be used and what is wrong with the others. New
+rules start in watch only unless you choose otherwise. They are kept in the database,
+apart from the collection, so an update leaves them alone. Uploading a rule with the same
+id replaces your earlier version. A rule without an id gets one.
 
 ## Orders to machines
 
 Agents keep a request open and get an order within a moment. An order that nobody fetches
 expires after an hour, one to isolate or reconnect after 7 days. An order goes to one
 machine, once. The Response page lists every order with its outcome.
+
+A command typed for a machine waits two minutes for it and is never sent twice, because it
+may have done something already. What it answered is kept with the order. Commands other
+than `run` only look; `run` must be allowed on the machine itself.
 
 ## Security
 

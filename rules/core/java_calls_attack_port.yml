@@ -1,0 +1,38 @@
+id: java-calls-attack-port
+title: Java connects to the port that Log4Shell attacks use
+level: medium
+author: Mauricio Velazco, Lou Stella, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/outbound_network_connection_from_java_using_default_ports.yml
+tags:
+  - attack.t1190
+logsource:
+  category: network_connection
+  product: windows
+detection:
+  # Some directory servers listen on 1389, too, so it is only medium. The usual ports 389
+  # and 636 are left out.
+  selection:
+    Image|re|i: \\javaw?\.exe$
+    Initiated: 'true'
+    DestinationPort: 1389
+  this_pc:
+    DestinationIp|cidr:
+      - 127.0.0.0/8
+      - ::1/128
+  condition: selection and not this_pc
+tests:
+  match:
+    - Image: C:\Java\bin\java.exe
+      Initiated: 'true'
+      DestinationIp: 10.0.1.16
+      DestinationPort: '1389'
+  ignore:
+    - Image: C:\Java\bin\java.exe
+      Initiated: 'true'
+      DestinationIp: 10.0.1.16
+      DestinationPort: '389'
+    - Image: C:\Java\bin\java.exe
+      Initiated: 'true'
+      DestinationIp: 127.0.0.1
+      DestinationPort: '1389'

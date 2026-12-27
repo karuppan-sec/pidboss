@@ -21,4 +21,14 @@ detection:
   condition: selection
 falsepositives:
 - Administrator network troubleshooting
-level: medium
+level: low
+changed:
+  why: Finds the same as the rule 'New Network Trace Capture Started Via Netsh.EXE', so one command raised two alerts.
+  was: 'c09c0b941bdd3527'
+tests:
+  match:
+    - CommandLine: 'netsh  trace start capture=yes filemode=append persistent=yes tracefile=trace.etl    '
+      Image: C:\Windows\System32\netsh.exe
+  ignore:
+    - Image: C:\Windows\System32\netsh.exe
+      CommandLine: netsh interface ip show config

@@ -32,8 +32,6 @@ detection:
             - ' aWV4I'
             - ' IAA'
             - ' IAB'
-            - ' UwB'
-            - ' cwB'
     selection_standalone:
         CommandLine|contains:
             - '.exe -ENCOD '
@@ -43,3 +41,13 @@ detection:
     condition: selection_img and (all of selection_cli_* or selection_standalone) and not 1 of filter_optional_*
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_powershell_base64_encoded_cmd/info.yml
+changed:
+  why: ''' UwB'' and '' cwB'' only say that the hidden command begins with an S, as Set-, Start- and Select- do. The rule ''PowerShell started with an encoded command'' reports every encoded command anyway.'
+  was: 'f11552b33f8e23c8'
+tests:
+  match:
+    - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      CommandLine: powershell -enc JABhAD0AMQA=
+  ignore:
+    - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      CommandLine: powershell -enc UwBlAHQALQBEAGEAdABlAA==

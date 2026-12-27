@@ -19,8 +19,20 @@ logsource:
 detection:
     selection:
         Image|endswith: '\ssh.exe'
-        CommandLine|contains|windash: ' -R '
+        CommandLine|re: '\s-[A-Za-z]*R\s*["'']?(?:\[?[\w.:*-]+\]?:)?\d+(?::|$|[\s"''])'
     condition: selection
 falsepositives:
     - Administrative activity using a remote port forwarding to a local port
 level: medium
+changed:
+  why: Case was ignored, so the 'grep -r' in a command for the other machine counted as ssh's -R.
+  was: '090a640b95b8926c'
+tests:
+  match:
+    - Image: C:\Windows\System32\OpenSSH\ssh.exe
+      CommandLine: ssh -N -R 8080:127.0.0.1:3389 a@203.0.113.5
+    - Image: C:\Windows\System32\OpenSSH\ssh.exe
+      CommandLine: ssh.exe -fNR 1080 a@203.0.113.5
+  ignore:
+    - Image: C:\Windows\System32\OpenSSH\ssh.exe
+      CommandLine: ssh.exe host "grep -r x src"

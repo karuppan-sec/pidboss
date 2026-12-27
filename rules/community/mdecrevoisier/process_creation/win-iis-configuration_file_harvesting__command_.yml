@@ -23,12 +23,25 @@ detection:
     CommandLine|contains|all:
       - 'list'
       - 'apppool' # can also be 'apppools'
-    #CommandLine|contains: # use in case of too many false positives
-      #- '/@'
-      #- text
-      #- password
-      #- config
+    CommandLine|contains:
+      - '/@'
+      - text
+      - password
+      - config
+      - xml
   condition: selection_name and selection_arg
 falsepositives:
 - Unknown
 level: high
+changed:
+  why: Listing the pools is what administrators and installers do all the time. The passwords show only with the options for the configuration or for a single value.
+  was: '99f5142a2e53f774'
+tests:
+  match:
+    - Image: C:\Windows\System32\inetsrv\appcmd.exe
+      CommandLine: appcmd.exe list apppool "DefaultAppPool" /text:*
+    - Image: C:\Windows\System32\inetsrv\appcmd.exe
+      CommandLine: appcmd list apppools /text:processModel.password
+  ignore:
+    - Image: C:\Windows\System32\inetsrv\appcmd.exe
+      CommandLine: '"appcmd.exe" list apppool /state:Started'

@@ -49,5 +49,19 @@ detection:
     condition: all of selection_* and not 1 of filter_main_* and not 1 of filter_optional_*
 falsepositives:
     - WindowsApps installing updates via the quiet flag
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_msiexec_install_quiet/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: 'd2be7fe79315ed64'
+tests:
+  match:
+    - CommandLine: msiexec  /i GoogleChromeStandaloneEnterprise64.msi /quiet /norestart
+      Image: C:\Windows\System32\msiexec.exe
+      IntegrityLevel: High
+      OriginalFileName: msiexec.exe
+      ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\msiexec.exe
+      CommandLine: msiexec /i setup.msi
+      ParentImage: C:\Windows\explorer.exe

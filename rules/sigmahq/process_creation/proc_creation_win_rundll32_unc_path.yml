@@ -20,19 +20,21 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection_img:
-        - Image|endswith: '\rundll32.exe'
-        - OriginalFileName: 'RUNDLL32.EXE'
-        - CommandLine|contains: 'rundll32'
-    selection_cli:
-        CommandLine|contains:
-            - ' \\\\'
-            - ' ''\\\\'
-            - ' "\\\\'
-    filter_main_cli_pipe:
-        CommandLine|contains: '\\\\.\\pipe'
-    condition: all of selection_* and not 1 of filter_main_*
+    selection:
+      CommandLine|re|i: rundll32(?:\.exe)?["']?\s(?:[^&|]*[\s"'])?\\{2,}[^\\.?\s]
+    condition: selection
 falsepositives:
     - Unlikely
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_rundll32_unc_path/info.yml
+changed:
+  why: The word rundll32 and two backslashes anywhere were enough. Now rundll32 itself has to be given a path on another machine.
+  was: '038e83e15fe0f16a'
+tests:
+  match:
+    - CommandLine: rundll32.exe \\10.0.0.5\share\a.dll,Start
+    - CommandLine: '"C:\Windows\System32\rundll32.exe" "\\server\c$\a.dll",#1'
+  ignore:
+    - CommandLine: rundll32.exe C:\a.dll,Run \\.\pipe\x
+    - CommandLine: rundll32 printui.dll,PrintUIEntry /in /n\\srv-print02\Office
+    - CommandLine: sc \\server create x binpath= C:\Windows\System32\rundll32.exe

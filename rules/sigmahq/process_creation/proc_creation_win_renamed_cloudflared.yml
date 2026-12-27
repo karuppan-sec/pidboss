@@ -82,7 +82,23 @@ detection:
             - '\cloudflared.exe'
             - '\cloudflared-windows-386.exe'
             - '\cloudflared-windows-amd64.exe'
-    condition: 1 of selection_* and not 1 of filter_main_*
+    first_command:
+        CommandLine|re|i: '^(?:"[^"]+"|\S+)\s+(?:--?[\w-]+(?:[=\s]+[^-\s]\S*)?\s+)*tunnel(?:\s|$)'
+    condition: (selection_hashes or first_command and (selection_cleanup or selection_tunnel or selection_accountless)) and not 1 of filter_main_*
 falsepositives:
     - Unknown
 level: high
+changed:
+  why: '''tunnel'' together with ''-url'' or ''run'' anywhere counted for every program, also ''docker run ... tunnel''. It has to be the first command that the program is given.'
+  was: '300ff8b276706018'
+tests:
+  match:
+    - Image: C:\Users\Public\svc.exe
+      CommandLine: svc.exe tunnel --url http://localhost:3389
+    - Image: C:\Users\Public\svc.exe
+      CommandLine: '"C:\Users\Public\svc.exe" tunnel --config a.yml run x'
+  ignore:
+    - Image: C:\Program Files\Docker\docker.exe
+      CommandLine: docker run cloudflare/cloudflared tunnel run --token abc
+    - Image: C:\a\node.exe
+      CommandLine: node test.js --base-url http://localhost --with-tunnel

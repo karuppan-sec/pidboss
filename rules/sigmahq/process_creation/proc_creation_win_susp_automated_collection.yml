@@ -41,5 +41,13 @@ detection:
     condition: selection_ext and 1 of selection_other_*
 falsepositives:
     - Unknown
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_susp_automated_collection/info.yml
+changed:
+  why: '''dir /s /b *.txt'' is how every batch file looks for files. It says something only together with others.'
+  was: '28f105cb59cc0b10'
+tests:
+  match:
+    - CommandLine: 'C:\Windows\system32\cmd.exe  /S /D /c" dir c: /b /s .docx "'
+  ignore:
+    - CommandLine: cmd /c dir /b D:\work

@@ -29,4 +29,17 @@ detection:
     condition: all of selection_* and not 1 of filter_optional_*
 falsepositives:
     - WSL (Windows Sub System For Linux)
-level: medium
+level: low
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '01ea912c4f85ed65'
+tests:
+  match:
+    - CommandLine: mstsc  /v:10.0.1.15 /admin /f /prompt
+      Image: C:\Windows\System32\mstsc.exe
+      OriginalFileName: mstsc.exe
+      ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\mstsc.exe
+      CommandLine: mstsc.exe D:\server.rdp
+      ParentImage: C:\Windows\explorer.exe

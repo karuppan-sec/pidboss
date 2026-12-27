@@ -1,0 +1,68 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Native Messaging Host Registered By User Writable Binary
+id: 26354905-bc7a-402f-ab61-cee72d865edf
+status: test
+description: |-
+  The following analytic detects a binary running from a user-writable or Windows directory (C:\Users, C:\ProgramData, C:\PerfLogs or C:\Windows) that creates or modifies a Chrome or Edge NativeMessagingHosts registry key.
+  This activity is significant because registering a native messaging host manifest lets a malicious browser extension launch arbitrary local programs, which has been abused for command and control and persistence.
+  If confirmed malicious, an attacker could execute code through the browser each time the extension connects, outside the usual extension sandbox.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_native_messaging_host_registered_by_user_writable_binary.yml
+- https://attack.mitre.org/techniques/T1176/001/
+- https://specterops.io/blog/2026/08/13/chromium-extension-c2-persistence/
+- https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+author: Onur Mustafa Erdogan, Splunk
+date: 2026-11-16
+license: Apache-2.0
+tags:
+- attack.t1176.001
+logsource:
+  product: windows
+  category: registry_set
+detection:
+    selection:
+      TargetObject|contains:
+        - \Chrome\NativeMessagingHosts\\
+        - \Edge\NativeMessagingHosts\\
+      Image|contains:
+        - :\PerfLogs\\
+        - :\ProgramData\\
+        - :\Users\\
+        - :\Windows\\
+    filter:
+      - Image|contains: :\Windows\Installer\\
+      - Image|endswith:
+          - :\Windows\System32\msiexec.exe
+          - :\Windows\System32\reg.exe
+          - :\Windows\SysWOW64\msiexec.exe
+          - :\Windows\SysWOW64\reg.exe
+    filter_2:
+      TargetObject|contains:
+        - \NativeMessagingHosts\com.anthropic.claude_browser_extension\\
+        - \NativeMessagingHosts\com.anthropic.claude_code_browser_extension\\
+        - \NativeMessagingHosts\com.microsoft.onedrive.nucleus.auth.provider\\
+        - \NativeMessagingHosts\com.soundresearch.contentclassifier\\
+        - \NativeMessagingHosts\com.wps.anydocextension\\
+        - \NativeMessagingHosts\com.wps.pdfextension\\
+    filter_3:
+      User|endswith: \SYSTEM
+    filter_4:
+      Image|re|i: \\AppData\\Local\\(?:[^\\]+\\)+[^\\]+\.\w+$
+    filter_5:
+      Details|re|i: '^[a-z]:\\(?:Program Files(?: \(x86\))?|ProgramData\\Microsoft\\Windows Defender)\\'
+    condition: selection and not filter and not filter_2 and not filter_3 and not filter_4 and not filter_5
+level: high
+changed:
+  why: Our conversion doubled the backslashes in the exception for programs installed under AppData, so it never applied. Entries for programs under Program Files are no reason either.
+  was: 'aabc37818e3d41e5'
+tests:
+  match:
+    - Image: C:\ProgramData\NMHTest\ps_installer.exe
+      TargetObject: HKU\S-1-5-21-1-2-3-500\Software\Google\Chrome\NativeMessagingHosts\com.test\(Default)
+      Details: C:\ProgramData\NMHTest\com.test.json
+      User: PC\anna
+  ignore:
+    - Image: C:\Users\anna\AppData\Local\Vendor\App\setup.exe
+      TargetObject: HKU\S-1-5-21-1-2-3-500\Software\Google\Chrome\NativeMessagingHosts\com.vendor\(Default)
+      Details: C:\Users\anna\AppData\Local\Vendor\App\host.json
+      User: PC\anna

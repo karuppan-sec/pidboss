@@ -2,6 +2,7 @@
 //! starts it again whenever it ends without being asked to.
 
 use crate::live;
+use crate::respond::kernel;
 use anyhow::{bail, Context, Result};
 use std::fs::{self, File};
 use std::io;
@@ -18,6 +19,8 @@ use windows_sys::Win32::System::Services::*;
 const NAME: &str = "EdrSensor";
 const TITLE: &str = "PIDboss sensor";
 const ABOUT: &str = "Watches this PC for signs of an attack and reports them to the PIDboss server.";
+const DRIVER: &str = "PIDbossDriver";
+const DRIVER_FILE: &str = "pidboss.sys";
 /// What the service runs `edr.exe` with.
 pub const COMMAND: &str = "service";
 /// The last report to the server may take this long.
@@ -47,8 +50,12 @@ impl Handle {
 
     /// Our service, or `None` if it is not installed.
     fn service(manager: &Handle, access: u32) -> io::Result<Option<Handle>> {
+        Handle::named(manager, NAME, access)
+    }
+
+    fn named(manager: &Handle, name: &str, access: u32) -> io::Result<Option<Handle>> {
         // SAFETY: the name is null-terminated.
-        match Handle::new(unsafe { OpenServiceW(manager.0, wide(NAME).as_ptr(), access) }) {
+        match Handle::new(unsafe { OpenServiceW(manager.0, wide(name).as_ptr(), access) }) {
             Ok(service) => Ok(Some(service)),
             Err(e) if e.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) => Ok(None),
             Err(e) => Err(e),
@@ -83,6 +90,19 @@ impl Handle {
         }
         self.wait_for(SERVICE_STOPPED, STOP_TIME)
     }
+
+    /// Starts the sensor and sees whether it keeps running.
+    fn start(&self) -> Result<()> {
+        // SAFETY: no arguments are passed.
+        check(unsafe { StartServiceW(self.0, 0, null()) }).context("starting the service")?;
+        self.wait_for(SERVICE_RUNNING, Duration::from_secs(30))?;
+        // It reports as running before it has loaded its rules.
+        std::thread::sleep(Duration::from_secs(5));
+        if self.state()? != SERVICE_RUNNING {
+            bail!("the service stopped again; see {}", log_path().display());
+        }
+        Ok(())
+    }
 }
 
 impl Drop for Handle {
@@ -109,8 +129,9 @@ pub fn folder() -> PathBuf {
 }
 
 /// Copies this program and the rules to [`folder`] and starts the service.
-/// Replaces an earlier version.
-pub fn install(rules: &Path) -> Result<PathBuf> {
+/// Replaces an earlier version. If only the mode cannot be had, the sensor is
+/// installed and runs all the same, and the reason is the inner result.
+pub fn install(rules: &Path, mode: &Mode) -> Result<Result<()>> {
     let manager = Handle::manager(SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE)
         .context("installing needs a terminal that runs as administrator")?;
     let old = Handle::service(&manager, SERVICE_ALL_ACCESS)?;
@@ -149,15 +170,12 @@ pub fn install(rules: &Path) -> Result<PathBuf> {
         }
     };
     configure(&service).context("setting up automatic restarts")?;
-    // SAFETY: no arguments are passed.
-    check(unsafe { StartServiceW(service.0, 0, null()) }).context("starting the service")?;
-    service.wait_for(SERVICE_RUNNING, Duration::from_secs(30))?;
-    // It reports as running before it has loaded its rules.
-    std::thread::sleep(Duration::from_secs(5));
-    if service.state()? != SERVICE_RUNNING {
-        bail!("the service stopped again; see {}", log_path().display());
+    if let Mode::Kernel(Some(_)) = mode {
+        kernel::trust_again()?;
     }
-    Ok(folder)
+    let mode = set_mode(mode);
+    service.start()?;
+    Ok(mode)
 }
 
 fn configure(service: &Handle) -> io::Result<()> {
@@ -218,6 +236,130 @@ fn copy_rules(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// How deep the sensor sits in Windows.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mode {
+    /// Works on every PC.
+    User,
+    /// With the driver, which blocks programs and guards the sensor. The file
+    /// is the driver to use, or `None` for the one that is installed.
+    Kernel(Option<PathBuf>),
+}
+
+/// Changes the mode. The sensor must not run meanwhile. If it fails, the
+/// earlier mode stays.
+fn set_mode(mode: &Mode) -> Result<()> {
+    match mode {
+        Mode::User if has_driver() => remove_driver(),
+        Mode::User | Mode::Kernel(None) => Ok(()),
+        Mode::Kernel(Some(file)) => {
+            let new = fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+            let place = folder().join(DRIVER_FILE);
+            let old = if has_driver() { Some(fs::read(&place).context("reading the earlier driver")?) } else { None };
+            if old.is_some() {
+                remove_driver()?;
+            }
+            // Only starting it shows whether Windows accepts it.
+            let Err(e) = add_driver(&new).and_then(|()| kernel::start_driver().map(|_| ())) else { return Ok(()) };
+            if has_driver() {
+                remove_driver()?;
+            }
+            if let Some(old) = old {
+                add_driver(&old).context("bringing the earlier driver back")?;
+            }
+            Err(e)
+        }
+    }
+}
+
+/// Changes the mode of an installed sensor. It runs again afterwards, whether
+/// that worked or not.
+pub fn change_mode(mode: &Mode) -> Result<()> {
+    let manager = Handle::manager(SC_MANAGER_CONNECT)?;
+    let service = Handle::service(&manager, SERVICE_ALL_ACCESS)
+        .context("this needs a terminal that runs as administrator")?
+        .context("install the sensor first, with \"edr install\"")?;
+    service.stop()?;
+    if let Mode::Kernel(_) = mode {
+        kernel::trust_again()?;
+    }
+    let changed = set_mode(mode);
+    service.start()?;
+    changed
+}
+
+/// Registers the driver next to the sensor, which starts it.
+fn add_driver(content: &[u8]) -> Result<()> {
+    let manager = Handle::manager(SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE)?;
+    let place = folder().join(DRIVER_FILE);
+    fs::write(&place, content).with_context(|| format!("writing {}", place.display()))?;
+    let (name, title, path) = (wide(DRIVER), wide("PIDboss driver"), wide(&place.to_string_lossy()));
+    // SAFETY: all texts are null-terminated and outlive the call. Started by
+    // the sensor and not with Windows, so that a driver that makes trouble can
+    // be left off; see `kernel::start_driver`.
+    let made = Handle::new(unsafe {
+        CreateServiceW(
+            manager.0, name.as_ptr(), title.as_ptr(), SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
+            SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, path.as_ptr(), null(), null_mut(), null(), null(), null(),
+        )
+    });
+    if let Err(e) = made {
+        fs::remove_file(&place).ok();
+        return Err(e).context("registering the driver");
+    }
+    Ok(())
+}
+
+/// Whether the driver runs, or `None` if this PC has none.
+pub fn driver_runs() -> Result<Option<bool>> {
+    let manager = Handle::manager(SC_MANAGER_CONNECT)?;
+    let driver = Handle::named(&manager, DRIVER, SERVICE_QUERY_STATUS)?;
+    Ok(driver.map(|d| d.state()).transpose()?.map(|state| state == SERVICE_RUNNING))
+}
+
+/// Starts the installed driver. Use `kernel::start_driver`, which takes care
+/// that a bad one is not started again and again.
+pub fn start_driver() -> Result<()> {
+    let manager = Handle::manager(SC_MANAGER_CONNECT)?;
+    let driver = Handle::named(&manager, DRIVER, SERVICE_QUERY_STATUS | SERVICE_START)?.context("there is no driver")?;
+    // SAFETY: no arguments are passed.
+    check(unsafe { StartServiceW(driver.0, 0, null()) }).map_err(|e| match e.raw_os_error().map(|c| c as u32) {
+        Some(ERROR_INVALID_IMAGE_HASH) => anyhow::anyhow!(
+            "Windows refuses the driver, because Microsoft has not signed it. That is fine: use user mode, and leave Windows' driver signature checks on"
+        ),
+        Some(ERROR_PROC_NOT_FOUND) => anyhow::anyhow!("the driver needs Windows 10 version 2004 or later"),
+        _ => anyhow::Error::from(e).context("starting the driver"),
+    })?;
+    driver.wait_for(SERVICE_RUNNING, Duration::from_secs(10))
+}
+
+fn remove_driver() -> Result<()> {
+    let manager = Handle::manager(SC_MANAGER_CONNECT)?;
+    let driver = Handle::named(&manager, DRIVER, SERVICE_ALL_ACCESS)?.context("there is no driver")?;
+    // It cannot be stopped as long as it guards the sensor, whose process ends
+    // a moment after its service has.
+    let give_up = Instant::now() + Duration::from_secs(15);
+    while let Err(e) = driver.stop() {
+        if Instant::now() > give_up {
+            return Err(e.context("stopping the driver"));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    // SAFETY: we own the handle.
+    check(unsafe { DeleteService(driver.0) }).context("removing the driver")?;
+    drop(driver);
+    once_free(|| fs::remove_file(folder().join(DRIVER_FILE))).context("deleting the driver's file")
+}
+
+pub fn has_driver() -> bool {
+    matches!(driver_runs(), Ok(Some(_)))
+}
+
+pub fn installed() -> bool {
+    let manager = Handle::manager(SC_MANAGER_CONNECT);
+    manager.is_ok_and(|m| matches!(Handle::service(&m, SERVICE_QUERY_STATUS), Ok(Some(_))))
+}
+
 /// Removes the service and its program. This PC stays enrolled.
 pub fn uninstall() -> Result<()> {
     let manager = Handle::manager(SC_MANAGER_CONNECT)?;
@@ -227,6 +369,9 @@ pub fn uninstall() -> Result<()> {
     service.stop()?;
     // SAFETY: we own the handle.
     check(unsafe { DeleteService(service.0) }).context("removing the service")?;
+    if has_driver() {
+        remove_driver()?;
+    }
     let folder = folder();
     let removed = fs::remove_dir_all(folder.join("rules"))
         .and_then(|()| once_free(|| fs::remove_file(folder.join("edr.exe"))))
@@ -316,6 +461,7 @@ unsafe extern "system" fn service_main(_: u32, _: *mut windows_sys::core::PWSTR)
     log_messages().ok();
     eprintln!("--- {} started, version {}", jiff::Zoned::now(), env!("CARGO_PKG_VERSION"));
     let result = work();
+    kernel::ended_well();
     let asked = ASKED.load(SeqCst);
     match &result {
         Err(e) => eprintln!("error: {e:#}"),

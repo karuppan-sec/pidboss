@@ -1,0 +1,27 @@
+id: command-as-numbers
+title: Command written as a row of character numbers
+level: high
+author: Onur Mustafa Erdogan, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cmd_command_line_with_encoded_character_sequences.yml
+tags:
+  - attack.t1027.010
+  - attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  shell:
+    Image|re|i: \\(?:cmd|powershell|pwsh)\.exe$
+  numbers:
+    CommandLine|re|i: (?:\d{2,3}\s*[;,]\s*){12,}\d{2,3}
+  into_text:
+    CommandLine|re|i: \[char(?:\[\])?\]
+  condition: all of them
+tests:
+  match:
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c powershell -Command "-join ('104;111;115;116;110;97;109;101;59;32;119;104;111;97;109;105' -split ';' | ForEach-Object { [char][int]$_ }) | Invoke-Expression"
+  ignore:
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c plot.exe --values 10,20,30,40,50,60,70,80,90,100,110,120,130,140

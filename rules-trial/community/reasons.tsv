@@ -7,11 +7,9 @@ ec102cb2-a0f5-11eb-9b38-acde48001122	quiet, but no recording proves it
 58194e28-ae5e-11eb-8912-acde48001122	quiet, but no recording proves it
 d7ceffc5-a45e-412b-b9fa-2ba27c284503	low level
 f1483f5e-ee29-11eb-9d23-acde48001122	fires on clean logs
-3cf0dc36-484d-11ec-a6bc-acde48001122	fires on clean logs
 4d4332ae-792c-11ec-89c1-acde48001122	fires on clean logs
 ed313326-a0f9-11eb-a89c-acde48001122	quiet, but no recording proves it
 01f0aef4-8591-4daa-a53d-0ed49823b681	fires on clean logs
-14e3a089-cc23-4f4d-a770-26e44a31fbac	low level
 1cb40e15-cffa-45cc-abbd-e35884a49766	fires on clean logs
 2ca1c4a1-8342-4750-9363-905650e0c933	adds nothing to our active rules
 a203040e-f8fd-49bb-8424-d2fabf277322	adds nothing to our active rules
@@ -20,12 +18,10 @@ e40a40a1-9fea-4554-abdf-b164422f0627	fires on clean logs
 b2fbe95a-9c62-4c12-8a29-24b97e84c0cd	adds nothing to our active rules
 8c14eeee-2af1-4a4b-bda8-228da0f4862a	quiet, but no recording proves it
 b7a045fc-f14a-11eb-8e79-acde48001122	low level
-a7e3f0f0-ae42-11eb-b245-acde48001122	fires in too many unrelated recordings
 e0422b71-2c05-4f32-8754-01fb415f49c9	fires on clean logs
 2a9f3a2e-2c07-4c5f-9e42-8f8f0b6b6a12	fires on clean logs
 0db4da70-f14b-11eb-8043-acde48001122	low level
 23e5b797-378d-45d6-ab3e-d034ca12a99b	low level
-8bb3f280-dd9b-11eb-84d5-acde48001122	fires on clean logs
 5d814af1-1041-47b5-a9ac-d754e82e9a26	fires on clean logs
 b0a078e4-2601-11ec-9aec-acde48001122	low level
 6338266a-ee2a-11eb-bf68-acde48001122	fires on clean logs
@@ -37,14 +33,12 @@ cb56a1ea-e0b1-46d5-913f-e024cba40cbe	fires on clean logs
 99d157cb-923f-4a00-aee9-1f385412146f	fires in too many unrelated recordings
 622f08d0-69ef-42c2-8139-66088bc25acd	fires on clean logs
 4d14c86d-fdee-4393-94da-238d2706902f	noisy in everyday use of our own test PC
-b36b23ea-763c-417b-bd4a-6a378dabad1a	fires on clean logs
 d7c2c09b-9569-4a9e-a8b6-6a39a99c1d32	fires on clean logs
 c0ed2aca-5666-45b3-813f-ddfac3f3eda0	adds nothing to our active rules
 dc615235-1241-411a-b170-b34a4c8924aa-2	fires on clean logs
 4ab6862b-ce88-4223-96c0-f6da2cffb898	fires on clean logs
 3ec347e3-a94a-4a8b-a918-8306ea403182	adds nothing to our active rules
 c051b68c-60f7-4022-b3ad-773bec7a225b	fires on clean logs
-27187e0e-c221-471d-a7bd-04f698985ff6	fires on clean logs
 628d9c7c-3242-43b5-9620-7234c080a726	adds nothing to our active rules
 42e848eb-1d5f-4ffb-88c2-088c4a6fdfb3	fires on clean logs
 993ce99d-9cdd-42c7-a2cf-733d5954e5a6	fires on clean logs
@@ -56,7 +50,6 @@ ccb98a66-5851-11ec-b91c-acde48001122	fires on clean logs
 9d911ce0-c3be-11eb-b177-acde48001122	fires on clean logs
 a1b2c3d4-e5f6-4789-a012-3456789abcde	marked experimental by its author
 77b85062-274e-43a5-9dab-c25862b85291	fires on clean logs
-c0d89118-3f89-4cd7-8140-1f39e7210681	fires on clean logs
 c2998141-235a-4e31-83cf-46afb5208a87	fires on clean logs
 af01f6db-26ac-440e-8d89-2793e303f137	adds nothing to our active rules
 a18e85d7-8b98-4399-820c-d46a1ca3516f	fires on clean logs
@@ -66,8 +59,6 @@ bf471c94-0324-4b19-a113-d02749b969bc	adds nothing to our active rules
 4cc015c9-687c-40d2-adcc-46350f66e10c	fires on clean logs
 7cfec906-2697-43f7-898b-83634a051d9a	adds nothing to our active rules
 041aaae4-03de-465c-b9cb-9ed0d1e10454	fires on clean logs
-bc5b2304-f241-419b-874a-e927f667b7b6	fires on clean logs
-1a7e7650-b81d-492e-99d4-d5ab633afbdd	fires on clean logs
 a6628e6d-be28-4278-b17d-6b5a32968eea	adds nothing to our active rules
 68a0056c-34cb-455f-b03d-df935ea62c4f	fires on clean logs
 c6e24183-a5f4-4b2a-ad01-2eb456d09b67	marked experimental by its author
@@ -244,7 +235,6 @@ a9e0d6d3-9676-4e26-994d-4e0406bb4467	adds nothing to our active rules
 824dd598-71be-4203-bc3b-024f4cda340e	fires on clean logs
 e59b5a73-32bf-4467-a585-452c36ae10c1	adds nothing to our active rules
 b2442e49-bd3f-4685-a2dc-2bdc292563bf	adds nothing to our active rules
-7f6b8a95-3fb7-429a-8c53-e5d4f8d92a10	quiet, but no recording proves it
 fdb59aef-d88f-4909-8369-ec2afbd2c398	fires on clean logs
 6aa49ff2-3c92-4586-83e0-d83eb693dfda	adds nothing to our active rules
 e9d05aa2-32f0-411b-930c-5b8ca5c4fcee	adds nothing to our active rules
@@ -314,7 +304,6 @@ dd0f07ea-f08f-4d88-96e5-cb58156e82b6	fires on clean logs
 dfc18a5a-946e-44ee-a373-c0f60d06e676	marked experimental by its author
 d33aac9f-030c-4830-8701-0c2dd75bb6cb	low level
 09d88404-1e29-46cb-806c-1eedbc85ad5d	low level
-ecddae4e-3d4b-41e2-b3df-e46a88b38521	fires in too many unrelated recordings
 1d38e5e9-2ff8-4c47-872c-bf1657cefab5	fires on clean logs
 2418780f-7c3e-4c45-b8b4-996ea850cd49	adds nothing to our active rules
 2e765c1b-144a-49f0-93d0-1df4287cca04	low level
@@ -333,7 +322,6 @@ e4602172-db86-4315-86df-da66fb40bcde	fires on clean logs
 b0b6fd2c-8953-4d1b-8f7b-56075ea6ab3e	quiet, but no recording proves it
 b0359e05-c87b-4354-83d8-aee0d890243f	quiet, but no recording proves it
 7742987e-88c1-476b-a626-a869e088ab72	low level
-9bb17e12-719b-4158-adec-e002879f42aa	quiet, but no recording proves it
 0175f0b7-728d-4038-bbf1-1c30d6ee3d31	adds nothing to our active rules
 d39634c8-7ce7-4503-a5da-73ca3c758fb9	fires on clean logs
 3b711292-9793-4a88-8e89-6e016cfbc09c	adds nothing to our active rules
@@ -367,7 +355,6 @@ e5d5792c-fa9a-492f-918a-ab9a85242437	adds nothing to our active rules
 8acbc04c-c882-11eb-b060-acde48001122	noisy in everyday use of our own test PC
 d7c6ad22-155c-11ec-bb64-acde48001122	low level
 0734bd21-2769-4972-a5f1-78bb1e011224	adds nothing to our active rules
-0d718b52-c9f1-11eb-bc61-acde48001122	matches any script that unpacks data
 04207f8a-e08d-4ee6-be26-1e0c4488b04a	matches any script that starts or stops a service
 c396a0c4-c9f2-11eb-b4f5-acde48001122	matches any script that uses a memory stream
 907ac95c-4dd9-11ec-ba2c-acde48001122	adds nothing to our active rules
@@ -396,7 +383,6 @@ f1369394-48e1-4327-bf6d-14377f4b8687	adds nothing to our active rules
 ddf82fcb-e9ee-40e3-8712-a50b5bf323fc	fires on clean logs
 b5cd5526-cce7-11eb-b3bd-acde48001122	fires on clean logs
 a85aa37e-9647-11ec-90c5-acde48001122	fires on clean logs
-7b83f666-900c-11ec-a2d9-acde48001122	fires on clean logs
 395ed5fe-ad13-4366-9405-a228427bdd91	fires on clean logs
 1a058296-7c68-4d66-9560-464764d6e26c	adds nothing to our active rules
 ffeb7893-ff06-446f-815b-33ca73224e92	adds nothing to our active rules
@@ -463,7 +449,6 @@ e3b42daf-fff4-429d-bec8-2a199468cea9	adds nothing to our active rules
 12094335-88fc-4c3a-b55f-e62dd8c93c23	fires on clean logs
 43254751-e2ce-409a-b6b4-4f851e8dcc26	fires on clean logs
 c427bafb-0b2c-4b18-ad85-c03c6fed9e75	low level
-26354905-bc7a-402f-ab61-cee72d865edf	fires on clean logs
 c0e5dd5a-2117-41d5-a04c-82a762a86a38	fires on clean logs
 16eb11bc-ef42-42e8-9d0c-d21e0fa15725	fires on clean logs
 93c91139-01f8-4905-802b-0d106f026b13	adds nothing to our active rules
@@ -480,7 +465,6 @@ b11bb510-97e1-4b7a-b673-887ab228c280	fires on clean logs
 52b48e8b-eb6e-48b0-b8f1-73273f6b134e	fires on clean logs
 8b5901bc-da63-11eb-be43-acde48001122	adds nothing to our active rules
 f7abfab9-12ea-44e8-8745-475f9ca6e0a4	low level
-40c2ba5b-dd6a-496b-9e6e-c9524d0be167	reports ordinary web server faults
 8dc9efd5-805a-460e-889e-bc79e5477af9	low level
 182ba99f-2dde-4cdb-8e5c-e3b1e251cb10	low level
 7bec7c5c-2262-4adb-ba56-c8028512bc58	reports ordinary database starts
@@ -492,7 +476,6 @@ e369afe8-cd35-47a3-9c1e-d813efc1f7dd	adds nothing to our active rules
 d8ddfa9b-b724-4df9-9dbe-f34cc0936714	adds nothing to our active rules
 1400624a-d42d-484d-8843-e6753e6e3645	low level
 0cb847ee-9423-11ec-b2df-acde48001122	adds nothing to our active rules
-57551656-ebdb-11eb-afdf-acde48001122	low level
 35a61ed8-61c4-11ec-bc1e-acde48001122	adds nothing to our active rules
 6ece9ed0-5f92-4315-889d-48560472b188	fires on clean logs
 8a1259cb-0ea7-409c-8bfe-74bad89259f9	adds nothing to our active rules
@@ -505,11 +488,8 @@ fe7efbf7-5f82-44b9-8c33-316189ab2393	matches every firewall change
 0b730470-5fe8-4b13-93a7-fe0ad014d0cc	quiet, but no recording proves it
 d8419343-f0f8-4d8e-91cc-18bb531df87d	low level
 b8cbef2c-2cc3-4550-b0fc-9715b7852df9	fires on clean logs
-d1d7048e-d095-4fb5-b43b-e570d574a1aa	quiet, but no recording proves it
 350032cd-3d3f-4278-afc8-e01cf5c33524	adds nothing to our active rules
-feb43b86-8c38-46cd-865e-20ce8a96c26c	quiet, but no recording proves it
 9b1a5385-0c31-4c39-9753-dc26b8ce64c2	matches every certificate a server issues
-747d7800-2eaa-422d-b994-04d8bb9e06d0	matches every certificate request
 a2f4cc7f-6503-4078-b206-f83a29f408a7	matches every certificate server backup
 07e08a12-870c-11eb-b5f9-acde48001122	adds nothing to our active rules
 8e204dfd-cae0-4ea8-a61d-e972a1ff2ff8	adds nothing to our active rules
@@ -520,7 +500,6 @@ e40ef542-8241-4419-9af4-6324582ea60a	adds nothing to our active rules
 429141be-8311-11eb-adb6-acde48001122	fires on clean logs
 b3632472-310b-11ec-9aab-acde48001122	fires on clean logs
 0e4d46b1-22bd-4f0e-8337-ca6f60ad4bea	reports what Defender would only have noted
-6a1b6cbe-6612-44c3-92b9-1a1bd77412eb	fires on clean logs
 425a6657-c5e4-4cbb-909e-fc9e5d326f01	fires on clean logs
 702631e8-90ce-43db-90fd-cf0228edc8ad	adds nothing to our active rules
 07a17371-bea3-41e5-91d1-99728cd44955	quiet, but no recording proves it

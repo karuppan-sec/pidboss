@@ -170,6 +170,7 @@ impl Store {
         db.execute_batch(SCHEMA).context("preparing the database")?;
         db.execute_batch(crate::rules::SCHEMA).context("preparing the database")?;
         db.execute_batch(crate::actions::SCHEMA).context("preparing the database")?;
+        db.execute_batch(crate::own::SCHEMA).context("preparing the database")?;
         // Databases from before rules could be managed lack these.
         let sql = "SELECT 1 FROM pragma_table_info('alerts') WHERE name = 'rule'";
         if db.query_row(sql, [], |_| Ok(())).optional()?.is_none() {

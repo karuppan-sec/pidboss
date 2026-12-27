@@ -1,0 +1,32 @@
+id: vulnerable-driver-installed
+title: Driver installed that attackers use to switch off protection
+level: high
+author: Nasreddine Bencherchali (Nextron Systems) (names of the drivers); written for PIDboss
+references:
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/driver_load/driver_load_win_vuln_drivers_names.yml
+  - https://loldrivers.io/
+tags:
+  - attack.t1014
+  - attack.t1068
+  - attack.t1543.003
+logsource:
+  service: system
+  product: windows
+detection:
+  # Part of the names in the public rule "Vulnerable Driver Load By Name". Left out: names
+  # that virus scanners, games, fan controls and mainboard tools use every day.
+  selection:
+    EventID: 7045
+    ImagePath|re|i: (?:^|[\\/])(?:amsdk|atillk64|bedaisy|blackbonedrv10|bs_def64|capcom|chaos\-rootkit|dbk64|dbutil_2_3|dbutildrv2|dh_kernel|dh_kernel_10|echo_driver|elrawdsk|gdrv|glckio2|gpcidrv64|hostnt|iqvw64|iqvw64e|kevp64|lgdcatcher|lha|msio64|netfilterdrv|pchunter|pdfwkrnl|physmem|piddrv|piddrv64|smep_capcom|smep_namco|truesight|viragt64|wsdkd|zam64)\.sys"?\s*$
+  condition: selection
+tests:
+  match:
+    - EventID: 7045
+      ImagePath: \SystemRoot\System32\DRIVERS\dbutil_2_3.sys
+    - EventID: 7045
+      ImagePath: ./Downloads/dbutil_2_3.sys
+  ignore:
+    - EventID: 7045
+      ImagePath: system32\DRIVERS\VBoxGuest.sys
+    - EventID: 7045
+      ImagePath: C:\Windows\system32\drivers\avgArPot.sys

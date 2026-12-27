@@ -1,0 +1,29 @@
+id: web-server-compiles-basic
+title: Web server starts the Visual Basic compiler, as some web shells do
+level: medium
+author: Raven Tait, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_iis_worker_started_asp_net_visual_basic_compilation.yml
+tags:
+  - attack.t1505.003
+  - attack.t1027.004
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  # Websites written in Visual Basic do this, too, after each change. Those in C# start
+  # csc.exe, which is why it does not count.
+  selection:
+    ParentImage|endswith: \w3wp.exe
+    Image|endswith: \vbc.exe
+    CommandLine|contains: Temporary ASP.NET Files
+  condition: selection
+tests:
+  match:
+    - ParentImage: C:\Windows\System32\inetsrv\w3wp.exe
+      Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\vbc.exe
+      CommandLine: vbc.exe /noconfig @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1\2\a.cmdline"
+  ignore:
+    - ParentImage: C:\Windows\System32\inetsrv\w3wp.exe
+      Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+      CommandLine: csc.exe /noconfig @"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1\2\a.cmdline"

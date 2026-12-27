@@ -9,7 +9,7 @@ const GROUP_FROM = 4;
 const WAITING = ["waiting", "sent"];
 const DOING = { connected: "Connected to", accepted: "Accepted from", looked_up: "Looked up", wrote: "Wrote", deleted: "Deleted", renamed: "Renamed", registry: "Changed in the registry" };
 const DOING_ORDER = Object.keys(DOING);
-const ACTION = { stop: "Stop program", quarantine: "Quarantine file", restore: "Put file back", isolate: "Isolate machine", release: "Reconnect machine", fingerprint: "Read file details" };
+const ACTION = { stop: "Stop program", freeze: "Freeze program", thaw: "Let program go on", block: "Block program", unblock: "Allow program again", command: "Command", quarantine: "Quarantine file", restore: "Put file back", isolate: "Isolate machine", release: "Reconnect machine", fingerprint: "Read file details" };
 const OUTCOME = { waiting: "Waiting for the machine", sent: "Sent, waiting for the answer", done: "Done", failed: "Failed", cancelled: "Cancelled", expired: "Expired, the machine did not answer" };
 
 const exact = (ms) => `${new Date(ms).toLocaleTimeString()}.${String(ms % 1000).padStart(3, "0")}`;
@@ -220,6 +220,26 @@ function orderStop(alert, process, done) {
   }, done);
 }
 
+function orderFreeze(alert, process, done) {
+  askThenOrder({
+    title: `Freeze ${process.name} on ${alert.machine}?`,
+    text: `Process ${process.pid} stops doing anything, but stays in memory, so nothing it knows is lost. You can let it go on later under Response.`,
+    options: [{ text: "Also freeze everything it started", on: true }],
+    button: "Freeze it",
+    orders: (children) => [{ ...stopOrder(alert, process, children), kind: "freeze" }],
+  }, done);
+}
+
+function orderBlock(alert, path, done) {
+  askThenOrder({
+    title: `Block ${fileName(path)} on ${alert.machine}?`,
+    text: "This exact program cannot start there any more, whatever its name and wherever its file lies. If it runs right now, it goes on until you stop it.",
+    warning: "A changed version of it counts as another program. The sensor refuses to block copies of Windows' own programs.",
+    button: "Block it",
+    orders: () => [{ machine: alert.machine_id, alert: alert.id, kind: "block", target: { path } }],
+  }, done);
+}
+
 const stopOrder = (alert, p, children) =>
   ({ machine: alert.machine_id, alert: alert.id, kind: "stop", target: { pid: p.pid, image: p.image, seen: p.start ?? alert.ts, children } });
 
@@ -255,7 +275,9 @@ function orderIsolation(machine, isolated, alertId, done) {
 
 function actionTarget(a) {
   const t = a.target;
-  if (a.kind === "stop") return `${fileName(t.image ?? "")} (${t.pid})${t.children ? " and what it started" : ""}`;
+  if (a.kind === "command") return t.line;
+  if (a.kind === "thaw") return `${fileName(t.processes?.[0]?.image ?? "")} (${t.processes?.[0]?.pid})`;
+  if (a.kind === "stop" || a.kind === "freeze") return `${fileName(t.image ?? "")} (${t.pid})${t.children ? " and what it started" : ""}`;
   return t.path ?? a.result?.item?.path ?? "";
 }
 
@@ -278,13 +300,40 @@ function actionLine(a, now, done, withMachine) {
         button: "Put it back",
         orders: () => [{ machine: a.machine_id, alert: a.alert, kind: "restore", target: { item: a.result.item.id } }],
       }, done),
-    }, "Put back"));
+    }, "Put back"),
+    a.kind === "freeze" && a.state === "done" && !a.restored && el("button", {
+      onclick: () => askThenOrder({
+        title: `Let ${fileName(a.target.image)} go on?`,
+        text: "It continues where it was frozen, with everything it had started.",
+        button: "Let it go on",
+        orders: () => [{ machine: a.machine_id, alert: a.alert, kind: "thaw", target: { processes: a.result.frozen } }],
+      }, done),
+    }, "Let it go on"),
+    a.kind === "block" && a.state === "done" && !a.restored && el("button", {
+      onclick: () => askThenOrder({
+        title: `Allow ${fileName(a.target.path)} again?`,
+        text: `It can start again on ${a.machine}.`,
+        button: "Allow it",
+        orders: () => [{ machine: a.machine_id, alert: a.alert, kind: "unblock", target: { sha256: a.result.item.sha256 } }],
+      }, done),
+    }, "Allow again"),
+    a.kind === "command" && withMachine && el("a", { href: `#remote/${a.machine_id}` }, "Answer"));
 }
 
-/// Marks quarantined files that were put back since.
+/// Marks what was undone since: files put back, programs that go on or may
+/// start again. The latest action comes first.
 function withRestored(actions) {
-  const back = new Set(actions.filter((a) => a.kind === "restore" && a.state !== "failed" && a.state !== "cancelled" && a.state !== "expired").map((a) => `${a.machine_id}/${a.target.item}`));
-  return actions.map((a) => ({ ...a, restored: back.has(`${a.machine_id}/${a.result?.item?.id}`) }));
+  const undone = new Set();
+  const under = (a, kind, what) => `${a.machine_id}/${kind}/${what}`;
+  const process = (p) => `${p?.pid}-${p?.created}`;
+  return actions.map((a) => {
+    const counts = !["failed", "cancelled", "expired"].includes(a.state);
+    if (counts && a.kind === "restore") undone.add(under(a, "quarantine", a.target.item));
+    if (counts && a.kind === "thaw") undone.add(under(a, "freeze", process(a.target.processes?.[0])));
+    if (counts && a.kind === "unblock") undone.add(under(a, "block", a.target.sha256));
+    const what = { quarantine: a.result?.item?.id, freeze: process(a.result?.frozen?.[0]), block: a.result?.item?.sha256 }[a.kind];
+    return { ...a, restored: undone.has(under(a, a.kind, what)) };
+  });
 }
 
 /// Looks more often while an order is under way.
@@ -400,7 +449,9 @@ function processPanel(p, data, page) {
     ],
     hash?.state === "failed" && el("p", { class: "high" }, hash.result?.text),
     page.canAct && el("div", { class: "actions" },
+      !p.end && p.pid > 4 && el("button", { onclick: () => orderFreeze(data.alert, p, page.reload) }, "Freeze…"),
       !p.end && p.pid > 4 && el("button", { onclick: () => orderStop(data.alert, p, page.reload) }, "Stop…"),
+      p.image.includes("\\") && data.machine?.status?.kernel && el("button", { onclick: () => orderBlock(data.alert, p.image, page.reload) }, "Block…"),
       p.image.includes("\\") && el("button", { onclick: () => orderQuarantine(data.alert, p.image, p, page.reload) }, "Quarantine file…"),
       p.image.includes("\\") && !hash?.result?.item && el("button", {
         disabled: reading,
@@ -490,14 +541,21 @@ async function alertPage(view) {
     const blocked = !machine || machine.status?.responds !== true;
     page.canAct = !blocked;
     const isolated = machine?.status?.isolated === true;
-    const mine = data.actions.filter((a) => (a.alert === id || ["isolate", "release"].includes(a.kind)) && a.kind !== "fingerprint").slice(0, 4);
+    const mine = withRestored(data.actions).filter((a) => (a.alert === id || ["isolate", "release"].includes(a.kind)) && a.kind !== "fingerprint").slice(0, 4);
     const usable = main && main.pid > 4;
     parts.respond.replaceChildren(el("section", { class: "panel" },
       el("div", { class: "headed" }, el("h2", {}, "Respond"), el("span", { class: "dim" }, "Nothing happens until you confirm it.")),
       el("div", { class: "actions" },
         el("button", { disabled: blocked || !usable || Boolean(main.end), title: main?.end ? "It has already ended." : "", onclick: () => orderStop(alert, main, page.reload) }, main ? `Stop ${main.name}…` : "Stop program…"),
+        el("button", { disabled: blocked || !usable || Boolean(main.end), title: main?.end ? "It has already ended." : "It stops working but stays in memory. You can let it go on.", onclick: () => orderFreeze(alert, main, page.reload) }, "Freeze it…"),
         el("button", { disabled: blocked || !main?.image?.includes("\\"), onclick: () => orderQuarantine(alert, main.image, main, page.reload) }, "Quarantine its file…"),
-        el("button", { disabled: blocked, class: isolated ? "main" : null, onclick: () => orderIsolation(machine, isolated, id, page.reload) }, isolated ? "Reconnect the machine…" : "Isolate the machine…")),
+        el("button", { disabled: blocked, class: isolated ? "main" : null, onclick: () => orderIsolation(machine, isolated, id, page.reload) }, isolated ? "Reconnect the machine…" : "Isolate the machine…"),
+        el("button", {
+          disabled: blocked || !machine?.status?.kernel || !main?.image?.includes("\\"),
+          title: machine?.status?.kernel ? "It cannot start any more, whatever its name." : "Only in kernel mode. This machine runs in user mode.",
+          onclick: () => orderBlock(alert, main.image, page.reload),
+        }, "Block the program…"),
+        machine && !blocked && el("a", { class: "aside", href: `#remote/${machine.id}` }, "Look around with commands")),
       reason && el("p", { class: "note" }, reason),
       mine.length > 0 && el("div", { class: "cards" }, mine.map((a) => actionLine(a, data.now, page.reload)))));
   };
@@ -668,7 +726,7 @@ async function responseView(view) {
       ...cut.map((m) => el("div", { class: "card line" }, el("div", { class: "grow" }, el("strong", {}, m.name), " is isolated from the network."), el("button", { class: "main", onclick: () => orderIsolation(m, true, null, reload) }, "Reconnect…"))),
       ...withRestored(actions).map((a) => actionLine(a, now, reload, true)),
     ]);
-    if (!list.children.length) list.append(el("p", { class: "empty list" }, "Nothing was done yet. Open an alert to stop a program, quarantine a file or isolate a machine."));
+    if (!list.children.length) list.append(el("p", { class: "empty list" }, "Nothing was done yet. Open an alert to stop or freeze a program, quarantine a file or isolate a machine."));
   };
   await load();
   view.replaceChildren(el("h1", {}, "Response"), el("p", { class: "dim" }, "Everything that was done to machines from here, latest first."), list);

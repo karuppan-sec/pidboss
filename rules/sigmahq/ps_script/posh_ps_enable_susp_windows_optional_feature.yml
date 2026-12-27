@@ -34,8 +34,15 @@ detection:
             - 'TFTP'
             - 'SMB1Protocol'
             - 'Client-ProjFS'
-            - 'Microsoft-Windows-Subsystem-Linux'
     condition: all of selection_*
 falsepositives:
     - Legitimate usage of the features listed in the rule.
 level: medium
+changed:
+  why: Everyone who installs the Linux subsystem or Docker switches this feature on. The others on the list are old and risky.
+  was: '08ed1e7b3df54878'
+tests:
+  match:
+    - ScriptBlockText: Enable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol
+  ignore:
+    - ScriptBlockText: Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux

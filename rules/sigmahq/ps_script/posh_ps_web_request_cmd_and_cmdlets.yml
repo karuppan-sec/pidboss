@@ -37,5 +37,13 @@ detection:
     condition: selection and not filter
 falsepositives:
     - Use of Get-Command and Get-Help modules to reference Invoke-WebRequest and Start-BitsTransfer.
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/powershell/powershell_script/posh_ps_web_request_cmd_and_cmdlets/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '4695ab3c24e2799c'
+tests:
+  match:
+    - ScriptBlockText: Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+  ignore:
+    - ScriptBlockText: Get-ChildItem | Sort-Object Name

@@ -32,4 +32,14 @@ detection:
     condition: all of selection_*
 falsepositives:
     - Legitimate data export operations.
-level: medium
+level: low
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '8579cb085648ad89'
+tests:
+  match:
+    - CommandLine: bcp "SELECT Id, Name, City FROM dbo.Customers" queryout customers.csv -c -t; -S localhost -d Billing -T
+      Image: C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\bcp.exe
+  ignore:
+    - Image: C:\Tools\bcp.exe
+      CommandLine: bcp dbo.Customers in customers.csv -c -S localhost -d Billing -T

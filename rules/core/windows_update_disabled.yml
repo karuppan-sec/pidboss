@@ -1,0 +1,44 @@
+id: windows-update-disabled
+title: Windows Update service disabled
+level: medium
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_service_stop_win_updates.yml
+tags:
+  - attack.t1489
+  - attack.t1562.001
+logsource:
+  service: system
+  product: windows
+detection:
+  # Windows writes the kind of start in its own language.
+  selection:
+    EventID: 7040
+    param4:
+      - wuauserv
+      - UsoSvc
+      - WaaSMedicSvc
+    param3:
+      - disabled
+      - deaktiviert
+      - désactivé
+      - deshabilitado
+      - disabilitato
+      - desativado
+      - uitgeschakeld
+  condition: selection
+tests:
+  match:
+    - EventID: 7040
+      param1: Windows Update
+      param3: disabled
+      param4: wuauserv
+  ignore:
+    - EventID: 7040
+      param1: Windows Update
+      param3: demand start
+      param4: wuauserv
+    - EventID: 7040
+      param1: Sensor Data Service
+      param3: disabled
+      param4: SensorDataService

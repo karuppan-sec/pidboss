@@ -39,5 +39,16 @@ detection:
     condition: all of selection_*
 falsepositives:
     - Unknown
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_wmic_recon_volume/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: 'f1d147f7fa1521ce'
+tests:
+  match:
+    - CommandLine: wmic  logicaldisk where drivetype=3 get deviceid,size,freespace
+      Image: C:\Windows\System32\wbem\WMIC.exe
+      OriginalFileName: wmic.exe
+  ignore:
+    - Image: C:\Windows\System32\wbem\WMIC.exe
+      CommandLine: wmic cpu get name

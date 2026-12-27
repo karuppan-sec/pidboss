@@ -45,9 +45,8 @@ detection:
     selection_reg:
         CommandLine|contains|all:
             - 'powershell'
-            - 'reg'
-            - 'add'
             - '\software\'
+        CommandLine|re|i: '(?:^|[^\w.-])reg(?:\.exe)?["'']?\s+add\s'
     selection_webclient:
         CommandLine|contains|all:
             - 'bypass'
@@ -72,3 +71,11 @@ falsepositives:
     - Unknown
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_powershell_invocation_specific/info.yml
+changed:
+  why: '''reg'' and ''add'' are also parts of words such as ''registry'' and ''address''.'
+  was: '2e96bb86a1cd4ee3'
+tests:
+  match:
+    - CommandLine: powershell -c "reg add HKCU\software\x /v a /d b"
+  ignore:
+    - CommandLine: 'powershell -c "Get-Item HKCU:\software\x # registry address"'

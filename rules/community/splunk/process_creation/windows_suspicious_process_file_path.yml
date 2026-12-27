@@ -1,0 +1,38 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Suspicious Process File Path
+id: ecddae4e-3d4b-41e2-b3df-e46a88b38521
+status: test
+description: The following analytic identifies processes running from file paths not typically associated with legitimate software. It leverages data from Endpoint Detection and Response (EDR) agents, focusing on specific process paths within the Endpoint data model. This activity is significant because adversaries often use unconventional file paths to execute malicious code without requiring administrative privileges. If confirmed malicious, this behavior could indicate an attempt to bypass security controls, leading to unauthorized software execution, potential system compromise, and further malicious activities within the environment.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_suspicious_process_file_path.yml
+- https://www.trendmicro.com/vinfo/hk/threat-encyclopedia/malware/trojan.ps1.powtran.a/
+- https://www.microsoft.com/security/blog/2022/01/15/destructive-malware-targeting-ukrainian-organizations/
+- https://twitter.com/pr0xylife/status/1590394227758104576
+- https://malpedia.caad.fkie.fraunhofer.de/details/win.asyncrat
+- https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques/
+author: Teoderick Contreras, Splunk
+date: 2021-05-07
+license: Apache-2.0
+tags:
+- attack.t1543
+- attack.t1036.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+    selection_windows:
+      Image|re|i: ^[a-z]:\\(?:windows\\(?:fonts|debug|media|cursors|inf|prefetch|repair)|perflogs|\$recycle\.bin)\\.+\.(?:exe|scr|com|pif)$
+    selection_user:
+      Image|re|i: ^[a-z]:\\users\\[^\\]+\\(?:music|pictures|videos)\\[^\\]+\.(?:exe|scr|com|pif)$
+    condition: 1 of selection_*
+level: medium
+changed:
+  why: Only the Administrator's Music folder counted, now those of every user do. The Public folder has a rule of ours already.
+  was: '6541351df7db0365'
+tests:
+  match:
+    - Image: C:\Users\anna\Music\malware.exe
+    - Image: C:\Windows\INF\usb\a.exe
+  ignore:
+    - Image: C:\Users\anna\Pictures\Tool\bin\convert.exe
+    - Image: C:\Windows\System32\cmd.exe

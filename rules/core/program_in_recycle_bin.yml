@@ -1,0 +1,28 @@
+id: program-in-recycle-bin
+title: Program or script written into the recycle bin
+level: high
+author: Rico Valdez, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/suspicious_writes_to_windows_recycle_bin.yml
+tags:
+  - attack.t1036
+  - attack.t1564
+logsource:
+  category: file_event
+  product: windows
+detection:
+  # Windows renames what somebody deletes to $R and six characters.
+  selection:
+    TargetFilename|re|i: ^[a-z]:\\\$recycle\.bin\\(?:.*\\)?[^\\]+\.(?:bat|cmd|com|dll|exe|hta|js|jse|msi|pif|ps1|scr|sys|vbe|vbs|wsf)$
+  deleted:
+    TargetFilename|re|i: ^[a-z]:\\\$recycle\.bin\\(?:[^\\]+\\)?\$[RI][0-9A-Z]{6}[.\\]
+  condition: selection and not deleted
+tests:
+  match:
+    - Image: C:\Windows\System32\cmd.exe
+      TargetFilename: C:\$Recycle.Bin\test.ps1
+  ignore:
+    - Image: C:\Windows\explorer.exe
+      TargetFilename: C:\$Recycle.Bin\S-1-5-21-1-2-3-1001\$RA1B2C3.exe
+    - Image: C:\Windows\explorer.exe
+      TargetFilename: C:\$Recycle.Bin\S-1-5-21-1-2-3-1001\$RA1B2C3\bin\tool.exe

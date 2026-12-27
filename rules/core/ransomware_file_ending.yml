@@ -1,0 +1,68 @@
+id: ransomware-file-ending
+title: File with the ending of known ransomware
+level: high
+author: David Dorsey, Michael Haag, Nasreddine Bencherchali, Splunk, Steven Dick (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/common_ransomware_extensions.yml
+tags:
+  - attack.t1486
+logsource:
+  category: file_event
+  product: windows
+detection:
+  # A list of our own. Endings that are ordinary words, such as .locked or .play, are left out.
+  selection:
+    TargetFilename|endswith:
+      - .8base
+      - .akira
+      - .akiranew
+      - .avos2
+      - .babuk
+      - .babyk
+      - .bianlian
+      - .blackbyte
+      - .blacksuit
+      - .cerber
+      - .cerber3
+      - .clop
+      - .conti
+      - .crypz
+      - .cryptolocker
+      - .dharma
+      - .djvu
+      - .djvuq
+      - .djvus
+      - .egregor
+      - .eking
+      - .enigma
+      - .fargo3
+      - .gandcrab
+      - .krab
+      - .lockbit
+      - .locky
+      - .makop
+      - .mallox
+      - .medusalocker
+      - .nefilim
+      - .nemty
+      - .osiris
+      - .phobos
+      - .rhysida
+      - .royal_w
+      - .ryk
+      - .snatch
+      - .vvv
+      - .wannacry
+      - .wcry
+      - .wncry
+      - .wncryt
+      - .wnry
+      - .zepto
+  condition: selection
+tests:
+  match:
+    - TargetFilename: C:\Users\anna\Downloads\a.docx.enigma
+    - TargetFilename: C:\Data\b.xlsx.lockbit
+  ignore:
+    - TargetFilename: C:\Users\anna\Recent\a.enigma.lnk
+    - TargetFilename: C:\Data\conti.xlsx

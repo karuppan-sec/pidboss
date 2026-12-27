@@ -18,10 +18,20 @@ logsource:
     product: windows
 detection:
     selection:
-        CommandLine|contains: 'DllRegisterServer'
+        CommandLine|re|i: '\w["'']?[\s,]+["'']?DllRegisterServer(?:$|[\s"'',])'
     filter:
         Image|endswith: '\rundll32.exe'
     condition: selection and not filter
 falsepositives:
     - Unlikely
 level: high
+changed:
+  why: The word in any place was enough, also in the name of a file that is copied. It has to be called the way rundll32 calls it.
+  was: '4656888cc25e617f'
+tests:
+  match:
+    - Image: C:\Users\Public\r.exe
+      CommandLine: C:\Users\Public\r.exe C:\ProgramData\a.dll,DllRegisterServer
+  ignore:
+    - Image: C:\Program Files\Git\usr\bin\cp.exe
+      CommandLine: cp icedid_rundll32_dllregisterserver.yml backup/

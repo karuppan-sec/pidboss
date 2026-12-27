@@ -80,8 +80,24 @@ detection:
             - '-NoProfile -ExecutionPolicy Bypass -Command'
             - 'AppData\Local\Temp\'
             - 'Install-Chocolatey.ps1'
-    condition: 1 of selection_proc_* and 1 of selection_folders_* and not 1 of filter_optional_*
+    selection_script:
+        CommandLine|re|i: '(?::\\Perflogs|:\\Users\\Public|%Public%|\\AppData\\(?:Local|Roaming)\\Temp|\\Temporary Internet|\\Windows\\Temp|\\Programs\\Startup|%TE?MP%|%LocalAppData%\\Temp|:\\Users\\[^\\]+\\(?:Favou?rites|Contacts|Documents|Music|Pictures|Videos))[^<>|&"'']*\.(?:ps1|psm1|bat|cmd|jse?|vb[se]|ws[fh]|hta|sct|exe|dll|txt|log|dat|tmp)(?:$|\W)'
+    selection_output:
+        CommandLine|re|i: '>\s*["'']?[a-z%][^<>|&"'']*(?:Temp|Documents)[^<>|&"'']*["'']?(?:\s*2>&1)?["''\s]*$'
+    condition: ((selection_proc_image or selection_proc_original) and 1 of selection_folders_* or selection_proc_flags and selection_script and not selection_output) and not 1 of filter_optional_*
 falsepositives:
     - Various legitimate software have been observed to use similar techniques for installation or update purposes;thus, it is recommended to review and tune filters for your environment to reduce false positives before deploying to production.
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_susp_script_exec_from_env_folder/info.yml
+changed:
+  why: For the flags, any mention of a Temp folder was enough, such as the file that takes the output. Now a script or program has to lie there.
+  was: '8dff70b6aff2a5e7'
+tests:
+  match:
+    - Image: C:\Windows\System32\wscript.exe
+      CommandLine: wscript.exe C:\Users\anna\AppData\Local\Temp\a.js
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c powershell -ep bypass -file C:\Users\Public\a.ps1
+  ignore:
+    - Image: C:\Windows\System32\cmd.exe
+      CommandLine: cmd /c "powershell -ExecutionPolicy Bypass -File D:\b\build.ps1 > C:\Users\anna\AppData\Local\Temp\o.txt" 2>&1

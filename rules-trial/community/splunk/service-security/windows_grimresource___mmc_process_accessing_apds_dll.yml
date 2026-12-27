@@ -22,7 +22,7 @@ logsource:
 detection:
   selection:
     EventID: 4663
-    AccessList: '%%4416'
+    AccessList|contains: '%%4416'
     ObjectName|endswith: :\Windows\System32\apds.dll
     ProcessName|endswith: :\Windows\System32\mmc.exe
   condition: selection

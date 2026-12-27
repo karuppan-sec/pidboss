@@ -289,7 +289,8 @@ async function addMachine() {
     el("h1", {}, "Add a machine"),
     el("p", {}, "On that machine, open PowerShell as administrator in the folder with edr.exe and run this. It works once, within the next hour."),
     text,
-    el("p", { class: "dim" }, "After that, \"edr.exe watch\" on that machine reports here."),
+    el("p", {}, "Then run this. Choose user mode, which works on every PC. Kernel mode is an experiment, just for fun: do not turn off Windows' driver signature checks for it."),
+    el("pre", {}, ".\\edr.exe install"),
     el("div", { class: "actions" }, copy, el("button", { onclick: () => $("dialog").close() }, "Close")),
   );
 }
@@ -311,6 +312,19 @@ function removeMachine(machine, draw) {
   );
 }
 
+// Sensors from before the two modes say nothing about them.
+function modeLine(s) {
+  if (s.kernel) {
+    const extra = [
+      s.kernel.programs > 0 && `${plural(s.kernel.programs, "program")} blocked`,
+      s.kernel.refused > 0 && `${plural(s.kernel.refused, "start")} refused`,
+    ].filter(Boolean);
+    return el("div", { class: "dim", title: s.kernel.guarded ? "Programs can be blocked, and others cannot end the sensor." : "Programs can be blocked." }, ["kernel mode", ...extra].join(", "));
+  }
+  if (s.kernel_trouble) return el("div", { class: "high" }, `Kernel mode does not work: ${s.kernel_trouble}`);
+  return "kernel" in s && el("div", { class: "dim", title: "Works on every PC. Programs cannot be blocked before they start." }, "user mode");
+}
+
 async function machinesView(view) {
   const draw = async () => {
     const { machines, now } = await api("/api/overview");
@@ -322,6 +336,8 @@ async function machinesView(view) {
         el("td", {}, el("strong", {}, m.name), el("div", { class: "dim" }, `added ${time(m.enrolled)}`)),
         el("td", {}, el("span", { class: online ? "good" : "high" }, online ? "Online" : "Offline"),
           s.isolated && el("div", { class: "high" }, "isolated"),
+          s.isolation_restored > 0 && el("div", { class: "critical", title: "The sensor found the filters gone and put them back." }, `someone broke the isolation ${plural(s.isolation_restored, "time")}`),
+          modeLine(s),
           !online && el("div", { class: "dim" }, `last seen ${ago(m.last_seen, now)}`)),
         el("td", {}, m.open),
         el("td", {}, number(s.rules), typeof s.rules === "number" && el("div", { class: m.current ? "good" : "dim" },
@@ -330,6 +346,7 @@ async function machinesView(view) {
         el("td", {}, el("span", { class: s.missed > 0 ? "high" : null }, number(s.missed))),
         el("td", {},
           s.responds === true && el("button", { class: s.isolated ? "main" : "plain", onclick: () => orderIsolation(m, s.isolated === true, null, async () => { await draw(); hurryWhile(() => true, draw); }) }, s.isolated ? "Reconnect…" : "Isolate…"),
+          s.responds === true && el("button", { class: "plain", onclick: () => { location.hash = `remote/${m.id}`; } }, "Commands"),
           el("button", { class: "plain", onclick: () => removeMachine(m, draw) }, "Remove")));
     };
     view.replaceChildren(
@@ -348,7 +365,7 @@ async function machinesView(view) {
 
 // --- moving between sections
 
-const views = { overview: overviewView, alerts: alertsView, alert: alertPage, response: responseView, rules: rulesView, machines: machinesView };
+const views = { overview: overviewView, alerts: alertsView, alert: alertPage, response: responseView, rules: rulesView, machines: machinesView, remote: remoteView };
 let refresh = async () => {};
 let turn = 0;
 
@@ -357,7 +374,7 @@ async function show() {
   const wanted = location.hash.slice(1).split("/")[0];
   const name = wanted in views ? wanted : "overview";
   for (const link of document.querySelectorAll("header nav a")) {
-    if (link.hash === `#${name === "alert" ? "alerts" : name}`) link.setAttribute("aria-current", "page");
+    if (link.hash === `#${{ alert: "alerts", remote: "machines" }[name] ?? name}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   const view = el("div");

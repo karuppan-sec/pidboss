@@ -22,7 +22,30 @@ detection:
     filter_main_generic:
         - CommandLine|contains: ' C:\Windows\System32\' # The space at the start is required
         - CommandLine|endswith: ' -localserver 22d8c27b-47a1-48d1-ad08-7da7abd79617' # Windows 10 volume control
+    filter_main_zip:
+        CommandLine|re|i: '\szipfldr\.dll,RouteTheCall\s+["'']?[^"'']+\.zip["'']?\s*$'
+    filter_main_photo:
+        CommandLine|re|i: '\s"?C:\\Program Files(?: \(x86\))?\\Windows Photo Viewer\\PhotoViewer\.dll"?,\s*ImageView_Fullscreen\s+["'']?[a-z]:\\'
+    filter_main_printer:
+        CommandLine|re|i: '\sprintui\.dll,PrintUIEntry\s+/[op]\s'
+    filter_main_settings:
+        CommandLine|re|i: '\sshell32\.dll,(?:Control_RunDLL\s+[a-z]+\.cpl(?:,[\w@,]*)?|Options_RunDLL\s+\d+)\s*$'
     condition: all of selection_* and not 1 of filter_main_*
 falsepositives:
     - Unknown
 level: medium
+changed:
+  why: This is how Windows opens a zip file, a photo and a printer that somebody clicks on.
+  was: '45096c6e29cc163b'
+tests:
+  match:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe C:\Users\anna\a.dll,Start
+      ParentImage: C:\Windows\explorer.exe
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe zipfldr.dll,RouteTheCall C:\Users\Public\a.exe
+      ParentImage: C:\Windows\explorer.exe
+  ignore:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: '"C:\Windows\system32\rundll32.exe" zipfldr.dll,RouteTheCall D:\Downloads\a.zip'
+      ParentImage: C:\Windows\explorer.exe

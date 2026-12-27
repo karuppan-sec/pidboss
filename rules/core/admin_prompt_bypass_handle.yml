@@ -1,0 +1,32 @@
+id: admin-prompt-bypass-handle
+title: Program opens a Windows tool that skips the admin prompt
+level: high
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_handle_duplication_in_known_uac_bypass_binaries.yml
+tags:
+  - attack.t1134.001
+  - attack.t1548.002
+logsource:
+  category: process_access
+  product: windows
+detection:
+  target:
+    TargetImage|re|i: \\(?:colorcpl|computerdefaults|eventvwr|fodhelper|pkgmgr|sdclt|slui|wsreset)\.exe$
+  may_duplicate:
+    GrantedAccess|re|i: ^0x[0-9a-f]*[4-7c-f][0-9a-f]$
+  installed:
+    SourceImage|re|i: '^[a-z]:\\(?:windows|program files(?: \(x86\))?|programdata\\microsoft)\\'
+  condition: target and may_duplicate and not installed
+tests:
+  match:
+    - SourceImage: C:\Temp\castlerat.exe
+      TargetImage: C:\Windows\System32\ComputerDefaults.exe
+      GrantedAccess: '0x12367b'
+  ignore:
+    - SourceImage: C:\Windows\explorer.exe
+      TargetImage: C:\Windows\System32\eventvwr.exe
+      GrantedAccess: '0x1fffff'
+    - SourceImage: C:\Tools\a.exe
+      TargetImage: C:\Windows\System32\fodhelper.exe
+      GrantedAccess: '0x1400'

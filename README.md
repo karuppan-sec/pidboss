@@ -19,26 +19,26 @@ By itself it changes nothing on the machine. From an alert in the portal, you ca
 the program, quarantine its file or cut the machine off the network. See
 [Investigate and respond](#investigate-and-respond).
 
-## 4,801 detection rules from 8 sources
+## 4,825 detection rules from 8 sources
 
 PIDboss stands on the work of people who share their detections. Every rule keeps its
 author's name, and every alert shows it.
 
 | Source | On by default | In trial | What it brings | Licence |
 |---|---:|---:|---|---|
-| **[SigmaHQ](https://github.com/SigmaHQ/sigma)** | 2,349 | 524 | The main community collection of Sigma rules | DRL 1.1 |
-| **[Splunk Security Content](https://github.com/splunk/security_content)** | 447 | 538 | Splunk's searches, converted to Sigma by PIDboss | Apache-2.0 |
+| **[SigmaHQ](https://github.com/SigmaHQ/sigma)** | 2,350 | 523 | The main community collection of Sigma rules | DRL 1.1 |
+| **[Splunk Security Content](https://github.com/splunk/security_content)** | 468 | 517 | Splunk's searches, converted to Sigma by PIDboss | Apache-2.0 |
 | **[Microsoft Sentinel](https://github.com/Azure/Azure-Sentinel)** | 10 | 359 | Microsoft's hunting and alert queries, converted to Sigma by PIDboss | MIT |
-| **[mdecrevoisier](https://github.com/mdecrevoisier/SIGMA-detection-rules)** | 31 | 183 | Windows and Active Directory attacks | CC0 1.0 |
-| **[Hayabusa](https://github.com/Yamato-Security/hayabusa-rules)** | 3 | 167 | Windows event logs, by Yamato Security | DRL 1.1 |
+| **[mdecrevoisier](https://github.com/mdecrevoisier/SIGMA-detection-rules)** | 33 | 181 | Windows and Active Directory attacks | CC0 1.0 |
+| **[Hayabusa](https://github.com/Yamato-Security/hayabusa-rules)** | 4 | 166 | Windows event logs, by Yamato Security | DRL 1.1 |
 | **[Joe Security](https://github.com/joesecurity/sigma-rules)** | 8 | 103 | Malware behaviour, from the makers of Joe Sandbox | GPL-3.0 |
 | **[tsale](https://github.com/tsale/Sigma_rules)** | 3 | 20 | Rules by Kostas, some with The DFIR Report | GPL-3.0 |
-| **PIDboss's own** | 56 | – | Written for this project, each with its own tests | Apache-2.0 |
-| **Total** | **2,907** | **1,894** | | |
+| **PIDboss's own** | 80 | – | Written for this project, each with its own tests | Apache-2.0 |
+| **Total** | **2,956** | **1,869** | | |
 
 Rules in trial are noisy, broad or unproven. They are off until you switch them on in
-the portal. In 184 of the converted Splunk and Microsoft rules we corrected patterns that
-matched ordinary work, and each says what changed. [Credits and licences](rules/NOTICE.md) ·
+the portal. In 277 rules, 205 of them converted from Splunk and Microsoft, we corrected
+patterns or levels that did not fit ordinary work, and each says what changed. [Credits and licences](rules/NOTICE.md) ·
 [How rules are chosen](#rules) · [How well they do](#measured-results)
 
 ## Use
@@ -83,6 +83,29 @@ copied to `C:\Program Files\edr`, where only administrators can change them. Run
 target\release\edr.exe install
 ```
 
+The first time, it asks how deep PIDboss should sit in Windows:
+
+| | User mode (choose this) | Kernel mode (just for fun) |
+|---|---|---|
+| Works on | Every PC | No ordinary PC: Windows refuses [our driver](#the-driver), because Microsoft has not signed it |
+| Watch, alert, stop, freeze, quarantine, isolate, commands | Yes | Yes |
+| Block a program before it starts | No | Yes |
+| Keep others from ending the sensor | No | Yes |
+
+> [!WARNING]
+> **Kernel mode is a toy.** We built it for fun, to see what a driver can do. It is not a
+> feature to rely on.
+>
+> **Do not turn off Windows' driver signature checks to get it running**, neither with test
+> mode nor with "Disable driver signature enforcement". Those checks keep malware out of
+> the Windows kernel. Without them your PC is less safe than kernel mode could ever make
+> it. Pick user mode: nothing there needs a driver.
+
+If the driver does not start, you get user mode, and the installer says why. Scripts
+answer the question with `--mode user` or `--mode kernel`. An update keeps the mode, and
+`edr mode user` or `edr mode kernel` changes it later. The portal shows each machine's
+mode.
+
 `scripts/update-sensor.ps1` is the safer way to update: it installs the new version
 only if its self-test passes, and brings the old one back if the new one does not
 keep running. Only a few seconds go unwatched.
@@ -110,12 +133,54 @@ check next. **Normal Windows** shows beside it how Windows usually starts its ow
 | Action | What happens | Undo |
 |---|---|---|
 | Stop | Ends the process, and what it started if you want. The sensor first checks that it is still the same process, and refuses programs Windows cannot run without | No |
+| Freeze | The process, and what it started if you want, stops doing anything but stays in memory with all it knows | Let it go on, in the portal |
 | Quarantine | Moves the file to `C:\ProgramData\edr\quarantine` in a scrambled form that cannot run. Refuses files that belong to Windows, and files over 1 GB | Put back, in the portal |
-| Isolate | Blocks all network traffic except to the PIDboss server, also after a restart | Reconnect, in the portal |
+| Isolate | Blocks all network traffic except to the PIDboss server, also after a restart, and cuts open connections. Windows enforces it in its kernel. If someone removes it, the sensor puts it back within seconds and the portal says so | Reconnect, in the portal |
+| Block | Keeps one exact program from starting, whatever its name. Only in [kernel mode](#the-driver). Refuses programs of Windows itself, and copies of them | Allow again, in the portal |
+| Commands | Lists programs, files, connections, services, tasks, registry keys and names looked up, also while isolated | Nothing to undo |
 
 Every action needs your confirmation, and the portal's Response page keeps a list. If an
 isolated machine cannot reach the server within two minutes, it undoes the isolation by
 itself. If the server is gone for good, run `edr release` on the machine as administrator.
+
+All commands but one can only look. That one, `run`, runs any PowerShell with full rights,
+for at most a minute. It stays off until the administrator of a machine types
+`edr remote allow` there. The portal cannot switch it on.
+
+### The driver
+
+**An experiment for fun. You do not need it, and should not weaken Windows for it.**
+
+`driver/` is a small driver for the Windows kernel, written in Rust like the rest. It
+does two things that no ordinary program can do: it keeps blocked programs from
+starting, and keeps other programs from ending or changing the sensor. Everything else
+works without it.
+
+**It has run only in one virtual test machine with Windows 10**, for about half an hour. There it
+passed Windows' own strict checks for drivers (Driver Verifier): 489 program starts with no
+wrong decision, 15 times loading and unloading, and no memory left behind. Neither an
+administrator nor the system account could end, pause or change the sensor. A mistake in a
+driver stops the whole PC, so do not load it on a machine you need.
+
+Windows only loads drivers that Microsoft has signed, and this one is not. So Windows
+refuses it, and that is how it should stay on every PC that you use. **Leave driver
+signature checks on.** We switched them off only inside a virtual machine that held
+nothing, and threw that state away afterwards.
+
+If you want to read, build or play with it, use such a virtual machine too. It needs 64-bit
+Windows 10 version 2004 or later.
+
+```powershell
+scripts\build-driver.ps1
+```
+
+This writes `pidboss.sys`, without a signature. The installer offers kernel mode if that
+file lies next to `edr.exe`.
+
+If the PC goes down within two minutes after the driver was started, the sensor leaves
+the driver off from then on, so that a bad one cannot stop the PC again and again.
+`edr mode kernel` tries it again. Only our automatic tests have checked this so far, not
+a real crash.
 
 Recorded events and Windows logs need no administrator rights:
 
@@ -143,7 +208,9 @@ project or set `CARGO_TARGET_DIR` to a short folder.
 | `src/behavior.rs` | Patterns across many events, such as mass file renaming |
 | `src/engine.rs` | Runs everything, removes repeats, groups alerts into incidents |
 | `src/story.rs` | Keeps what each suspicious process tree did, for the alert's page |
-| `src/respond/` | Stops programs, quarantines files, isolates the machine |
+| `src/respond/` | Stops and freezes programs, quarantines files, isolates the machine, answers commands |
+| `src/orders.rs` | What the portal may ask of a machine. Shared with the server |
+| `driver/` | The driver for the Windows kernel. Just for fun, tried in one virtual machine |
 | `src/service.rs` | Installs and runs the Windows service |
 | `scripts/` | Updates an installed sensor, with a way back |
 | `src/report.rs` | Sends alerts to the server and fetches its decisions about rules |
@@ -177,12 +244,14 @@ critical 100.
 - `rules/demoted.txt` lists public rules moved to trial, with the measured cause.
 - The portal can switch any of these on or off, or let a rule only record its
   matches. Trial rules show there why they are off.
+- Its ATT&CK matrix shows for every technique how many rules are on and off, and
+  lists them. See `server/README.md`.
 - See `rules/NOTICE.md` for credits. Alerts must keep the rule author's name.
 
 To update the public rules, clone SigmaHQ and import into a new folder:
 
 ```powershell
-target\release\rulelab.exe import <sigma-repo> <new-folder> --demote rules\demoted.txt
+target\release\rulelab.exe import <sigma-repo> <new-folder> --demote rules\demoted.txt --keep rules
 ```
 
 `rulelab adopt` does the same for any other Sigma collection, leaving out rules
@@ -195,10 +264,10 @@ events, is refused, and `report.tsv` in the new folder says why. `rulelab hits`
 then shows which of the new rules fire on which logs, and `rulelab matches` which
 rules fire on events you write yourself.
 
-Many of these searches expect an analyst to tune them, so we corrected the loose
-ones. Such a rule says why under `changed` and carries its own tests. To convert again
-without losing the corrections, add `--keep` with the folder of the present rules. The
-program names each corrected rule whose original is different by then.
+Many public rules expect an analyst to tune them, so we corrected loose ones. Such a
+rule says why under `changed` and carries its own tests. `--keep` with the folder of the
+present rules carries the corrections over to new copies, for `import`, `adopt` and
+`convert`. The program names each corrected rule whose original is different by then.
 
 Then replace `rules/sigmahq` with `<new-folder>/active` and `rules-trial` with
 `<new-folder>/trial`, and repeat the measurements below.
@@ -216,7 +285,8 @@ Measured on 2026-12-25.
 | The same, after closing gaps | 92 of 101, 75 at high or critical | Flattering: rules were added after seeing the misses |
 | EVTX-ATTACK-SAMPLES | First look 199 of 278 (72%), now 242, 195 at high or critical | The 242 is flattering, for the same reason |
 | Splunk's attack recordings | 524 of 839 before its rules were converted, 388 at high or critical | A second fair look: none of our rules came from these |
-| The same, with the converted rules | 680 of 839, 514 at high or critical | Flattering: the recordings were made to test those rules. It was 688 before we corrected the loose ones |
+| The same, with the converted rules | 680 of 839, 513 at high or critical | Flattering: the recordings were made to test those rules. It was 688 before we corrected the loose ones |
+| The same, after closing gaps | 729 of 839, 541 at high or critical | More flattering still: these rules were made from the misses. Added up, not measured again as a whole |
 
 OTRF counts leave out alerts caused by the lab clearing its own logs. Another 20
 OTRF recordings could not be read because antivirus blocked them.
@@ -225,7 +295,7 @@ OTRF recordings could not be read because antivirus blocked them.
 
 | Source | Queries | About Windows PCs | Converted | Active |
 |---|---|---|---|---|
-| Splunk | 2,267 | 1,374 | 979 | 447 rules |
+| Splunk | 2,267 | 1,374 | 979 | 468 rules |
 | Microsoft Sentinel | 5,368 | 1,149 | 346 | 10 rules |
 
 926 converted Splunk queries come with a recording of their attack, and 902 (97%)
@@ -243,8 +313,29 @@ Two more reviewers checked the corrections and a third tested their findings.
 | 6,611,239 records of clean logs | 0 alerts | 0 alerts |
 | Splunk's 839 attack recordings, all rules together | 688 raise an alert | 680. The other 8 show only ordinary actions, such as opening Remote Desktop |
 
-The other public rules have not had this review. On the same made-up events they raise
-134 alerts, 17 of them high or critical. The converted rules in trial are uncorrected.
+The converted rules in trial are uncorrected.
+
+**The other public rules** went through a different check on 2026-12-26: every alert of a
+test installation on a developer's PC, the same made-up events and the recorded attacks. We corrected
+68 of them. Only rules that fired, or that look at nothing but short words, were read one
+by one.
+
+| Test of all active rules | Before | After |
+|---|---|---|
+| 1,853 made-up events of ordinary work | 142 matches, 19 high or critical | 119, 6 high, 51 only low |
+| 1,125 process starts that had raised an alert on a developer's PC | 938 matches, 485 high or critical | 408, 148 high or critical |
+| 6,611,239 records of clean logs | 421 alerts | 420 alerts |
+| 922 recorded attacks from Splunk and EVTX-ATTACK-SAMPLES that raise an alert | 922, 709 at high or critical | 922, 708 at high or critical. 6 raise only a low one |
+
+Much of what is left on the developer's PC are long shell commands that merely mention the
+name of an attack tool.
+
+**Missed attacks.** We read all 159 of Splunk's recordings that raised no alert. For 49 of them
+one event was enough to tell, so we corrected and switched on 25 public rules and wrote 24. They
+raise no alert on the clean logs and on the made-up events of ordinary work. That proves less
+than it seems: for about half of them, nothing similar happens in those logs. 7 of the 49 need data
+that the sensor does not collect yet, and some others need Windows auditing. The remaining 110
+recordings mostly show ordinary actions or need events to be counted.
 
 **False alarms** on Nextron's evtx-baseline v0.8.5 (clean machines)
 
@@ -301,9 +392,15 @@ seconds, lost none even before.
   over. The same goes for
   the long form of short names. The portal counts both as missed events.
 - Short names in paths on network shares are not expanded, so rules can miss them.
-- Nothing is blocked before it runs, and there is no protection against being stopped.
-  An attacker with administrator rights can end the monitoring or undo an isolation.
-- Whoever has the portal's password can stop programs and isolate machines.
+- In user mode, nothing is blocked before it runs, and there is no protection
+  against being stopped. An attacker with administrator rights can end the monitoring,
+  and with it the guard over an isolation. In our test, deleting the filters opened the
+  network for about two seconds each time, until the sensor put them back.
+- The driver knows a blocked program by its content. Changing one byte makes it another
+  program. Administrators can still stop the sensor's service the proper way, and the
+  driver obeys whoever runs as the system while the sensor is stopped.
+- Whoever has the portal's password can stop programs, isolate machines and look around
+  on them, and can run anything where `edr remote allow` was typed.
 - The service starts with Windows, but not first. What happens before it watches raises
   no alert. In a slow virtual machine that was the first minute after a restart.
 - Isolation was tested on Windows 10 with one server address, not yet on machines that

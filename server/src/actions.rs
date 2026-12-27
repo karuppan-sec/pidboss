@@ -8,6 +8,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use edr::orders::{is_plain_path, Command};
 use rusqlite::{params, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -49,8 +50,9 @@ const MAX_TRIES: i64 = 3;
 /// who has long solved the problem. Isolation waits for the machine to return.
 const EXPIRY_MS: i64 = 60 * 60_000;
 const ISOLATION_EXPIRY_MS: i64 = 7 * 24 * 60 * 60_000;
+/// Someone sits in front of the page and waits for the answer.
+const COMMAND_EXPIRY_MS: i64 = 2 * 60_000;
 const MAX_RESULT: usize = 64 * 1024;
-const MAX_PATH: usize = 2_000;
 
 /// Process trees kept in total, and processes in one of them.
 const MAX_STORIES: i64 = 3_000;
@@ -107,7 +109,8 @@ impl Store {
         let tx = db.transaction()?;
         expire(&tx)?;
         let sql = "SELECT id, kind, target FROM actions
-                   WHERE machine = ?1 AND (state = 'waiting' OR (state = 'sent' AND sent < ?2)) ORDER BY id LIMIT 20";
+                   WHERE machine = ?1 AND (state = 'waiting' OR (state = 'sent' AND sent < ?2 AND kind != 'command'))
+                   ORDER BY id LIMIT 20";
         let orders: Vec<(i64, String, String)> = tx
             .prepare(sql)?
             .query_map(params![machine, now() - AGAIN_MS], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
@@ -146,12 +149,19 @@ impl Store {
     pub fn actions(&self, filter: &Which) -> Result<Vec<Action>> {
         let db = self.db();
         expire(&db)?;
+        // What a command said can be long, and this list is fetched often.
+        let columns = COLUMNS.replace("a.result", "json_remove(a.result, '$.output')");
         let sql = format!(
-            "SELECT {COLUMNS} WHERE (?1 IS NULL OR a.machine = ?1) AND (?2 IS NULL OR a.id < ?2) ORDER BY a.id DESC LIMIT 200"
+            "SELECT {columns} WHERE (?1 IS NULL OR a.machine = ?1) AND (?2 IS NULL OR a.id < ?2) ORDER BY a.id DESC LIMIT 200"
         );
         let mut query = db.prepare(&sql)?;
         let rows = query.query_map(params![filter.machine, filter.before], action)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn action(&self, id: i64) -> Result<Option<Action>> {
+        let sql = format!("SELECT {COLUMNS} WHERE a.id = ?1");
+        Ok(self.db().query_row(&sql, [id], action).optional()?)
     }
 
     /// Keeps what machines tell about process trees. A machine forgets
@@ -190,11 +200,14 @@ impl Store {
 }
 
 fn expire(db: &rusqlite::Connection) -> Result<()> {
+    // A command may have done something already, so it is never sent again.
     let sql = "UPDATE actions SET state = 'expired', finished = ?1
-               WHERE (state = 'waiting' AND created < CASE WHEN kind IN ('isolate', 'release') THEN ?2 ELSE ?3 END)
-                  OR (state = 'sent' AND tries >= ?4 AND sent < ?5)";
+               WHERE (state = 'waiting' AND created < CASE
+                        WHEN kind IN ('isolate', 'release') THEN ?2 WHEN kind = 'command' THEN ?6 ELSE ?3 END)
+                  OR (state = 'sent' AND (tries >= ?4 OR kind = 'command') AND sent < ?5)";
     let now = now();
-    db.execute(sql, params![now, now - ISOLATION_EXPIRY_MS, now - EXPIRY_MS, MAX_TRIES, now - AGAIN_MS])?;
+    let (long, short, command) = (now - ISOLATION_EXPIRY_MS, now - EXPIRY_MS, now - COMMAND_EXPIRY_MS);
+    db.execute(sql, params![now, long, short, MAX_TRIES, now - AGAIN_MS, command])?;
     Ok(())
 }
 
@@ -251,7 +264,7 @@ async fn answer(State(app): Shared, headers: HeaderMap, Path(id): Path<i64>, Jso
 // --- people
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/api/actions", get(list).post(order)).route("/api/actions/{id}/cancel", post(cancel))
+    Router::new().route("/api/actions", get(list).post(order)).route("/api/actions/{id}", get(one)).route("/api/actions/{id}/cancel", post(cancel))
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -263,6 +276,13 @@ pub struct Which {
 
 async fn list(State(app): Shared, Query(which): Query<Which>) -> Answer {
     ok(json!(app.store.actions(&which)?))
+}
+
+async fn one(State(app): Shared, Path(id): Path<i64>) -> Answer {
+    match app.store.action(id)? {
+        Some(action) => ok(json!(action)),
+        None => Ok(refuse(StatusCode::NOT_FOUND, "There is no such order.")),
+    }
 }
 
 #[derive(Deserialize)]
@@ -279,6 +299,11 @@ struct NewOrder {
 #[serde(tag = "kind", content = "target", rename_all = "lowercase")]
 enum What {
     Stop { pid: u32, image: String, seen: u64, #[serde(default)] children: bool },
+    Freeze { pid: u32, image: String, seen: u64, #[serde(default)] children: bool },
+    Thaw { processes: Vec<Frozen> },
+    Block { path: String },
+    Unblock { sha256: String },
+    Command { line: String },
     Quarantine { path: String },
     Restore { item: String },
     Fingerprint { path: String },
@@ -286,12 +311,43 @@ enum What {
     Release {},
 }
 
+/// As the machine named it when it froze the process.
+#[derive(Deserialize, Serialize)]
+struct Frozen {
+    pid: u32,
+    image: String,
+    created: u64,
+}
+
 impl What {
+    /// Why this machine cannot do it, as far as we can tell.
+    fn problem(&self, status: &Value) -> Option<String> {
+        match self {
+            What::Block { .. } | What::Unblock { .. } if !status["kernel"].is_object() => {
+                Some("That machine runs in user mode. Blocking programs needs kernel mode.".into())
+            }
+            What::Command { line } => match Command::parse(line) {
+                Ok(Command::Run(_)) if status["remote_run"] != true => Some(
+                    "\"run\" is not allowed on this machine. Its administrator can allow it there with: edr remote allow".into(),
+                ),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     fn split(self) -> (&'static str, Value) {
         match self {
             What::Stop { pid, image, seen, children } => {
                 ("stop", json!({ "pid": pid, "image": image, "seen": seen, "children": children }))
             }
+            What::Freeze { pid, image, seen, children } => {
+                ("freeze", json!({ "pid": pid, "image": image, "seen": seen, "children": children }))
+            }
+            What::Thaw { processes } => ("thaw", json!({ "processes": processes })),
+            What::Block { path } => ("block", json!({ "path": path })),
+            What::Unblock { sha256 } => ("unblock", json!({ "sha256": sha256 })),
+            What::Command { line } => ("command", json!({ "line": line.trim() })),
             What::Quarantine { path } => ("quarantine", json!({ "path": path })),
             What::Restore { item } => ("restore", json!({ "item": item })),
             What::Fingerprint { path } => ("fingerprint", json!({ "path": path })),
@@ -301,25 +357,26 @@ impl What {
     }
 }
 
-/// `C:\folder\file`, and nothing that Windows would read differently.
-fn is_plain_path(path: &str) -> bool {
-    let b = path.as_bytes();
-    b.len() > 3
-        && path.len() <= MAX_PATH
-        && b[0].is_ascii_alphabetic()
-        && &b[1..3] == b":\\"
-        && !path[2..].contains([':', '/', '*', '?', '"', '<', '>', '|'])
-        && !path.chars().any(char::is_control)
-        && !path.split('\\').any(|part| part == ".." || part == ".")
-}
-
 async fn order(State(app): Shared, Json(o): Json<NewOrder>) -> Answer {
     let path = match &o.what {
-        What::Stop { image: path, .. } | What::Quarantine { path } | What::Fingerprint { path } => Some(path),
+        What::Stop { image: path, .. }
+        | What::Freeze { image: path, .. }
+        | What::Quarantine { path }
+        | What::Block { path }
+        | What::Fingerprint { path } => Some(path),
         _ => None,
     };
     if path.is_some_and(|p| !is_plain_path(p)) {
         return Ok(refuse(StatusCode::BAD_REQUEST, "That works only with a full path on a drive, such as C:\\folder\\file.exe."));
+    }
+    if let What::Command { line } = &o.what {
+        if let Err(e) = Command::parse(line) {
+            return Ok(refuse(StatusCode::BAD_REQUEST, &e.to_string()));
+        }
+    }
+    let machine = app.store.machines()?.into_iter().find(|m| m.id == o.machine);
+    if let Some(problem) = machine.and_then(|m| o.what.problem(&m.status)) {
+        return Ok(refuse(StatusCode::CONFLICT, &problem));
     }
     let (kind, target) = o.what.split();
     match app.store.add_action(o.machine, o.alert, kind, &target)? {
@@ -387,6 +444,20 @@ mod tests {
     }
 
     #[test]
+    fn a_command_is_never_sent_twice() {
+        let s = Store::in_memory();
+        let m = machine(&s, "a");
+        s.add_action(m, None, "command", &json!({ "line": "ps" })).unwrap();
+        assert_eq!(s.hand_out(m).unwrap().len(), 1);
+        s.db().execute("UPDATE actions SET sent = sent - ?1", [2 * AGAIN_MS]).unwrap();
+        assert!(s.hand_out(m).unwrap().is_empty());
+        assert_eq!(s.actions(&Which::default()).unwrap()[0].state, "expired");
+        s.add_action(m, None, "command", &json!({ "line": "ps" })).unwrap();
+        s.db().execute("UPDATE actions SET created = created - ?1", [2 * COMMAND_EXPIRY_MS]).unwrap();
+        assert!(s.hand_out(m).unwrap().is_empty(), "nobody waits for it any more");
+    }
+
+    #[test]
     fn a_process_tree_grows_and_forgets_nothing() {
         let s = Store::in_memory();
         let m = machine(&s, "a");
@@ -398,13 +469,5 @@ mod tests {
         assert_eq!(keys, ["1-1", "3-3", "2-2"]);
         assert_eq!(story["nodes"][0]["end"], 9);
         assert!(s.story(m, "9-9").unwrap().is_null());
-    }
-
-    #[test]
-    fn only_plain_paths_are_accepted() {
-        assert!(is_plain_path(r"C:\Users\a b\x.exe"));
-        for bad in ["", "x.exe", r"\\server\share\x", r"C:\a\..\b", r"C:\a:stream", r"\\.\C:\a", "C:/a/b", "C:\\"] {
-            assert!(!is_plain_path(bad), "{bad}");
-        }
     }
 }

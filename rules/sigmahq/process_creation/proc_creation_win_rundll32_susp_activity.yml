@@ -101,8 +101,29 @@ detection:
         ParentImage: 'C:\Windows\System32\control.exe'
         CommandLine|startswith: '"C:\Windows\system32\rundll32.exe" Shell32.dll,Control_RunDLL "C:\Windows\System32\'
         CommandLine|endswith: '.cpl",'
+    filter_main_explorer:
+        ParentImage: 'C:\Windows\explorer.exe'
+        CommandLine|re|i: '\szipfldr\.dll,RouteTheCall\s+["'']?[^"'']+\.zip["'']?\s*$|\sshell32\.dll,Control_RunDLL\s+[a-z]+\.cpl(?:,[\w@,]*)?\s*$'
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - False positives depend on scripts and administrative tools used in the monitored environment
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_rundll32_susp_activity/info.yml
+changed:
+  why: Clicking on a zip file or on a page of the control panel does the same. Only what is opened tells the difference.
+  was: '3f303bd079f718b2'
+tests:
+  match:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe zipfldr.dll,RouteTheCall calc.exe
+      ParentImage: C:\Windows\explorer.exe
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe shell32.dll,Control_RunDLL C:\Users\Public\a.cpl
+      ParentImage: C:\Windows\explorer.exe
+  ignore:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe zipfldr.dll,RouteTheCall D:\a.zip
+      ParentImage: C:\Windows\explorer.exe
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe shell32.dll,Control_RunDLL mmsys.cpl,,sounds
+      ParentImage: C:\Windows\explorer.exe

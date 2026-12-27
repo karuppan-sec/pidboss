@@ -1,0 +1,24 @@
+id: default-rdp-file-dropped
+title: Remote Desktop settings file written by another program
+level: medium
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_default_rdp_file_creation_by_non_mstsc_process.yml
+tags:
+  - attack.t1021.001
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    TargetFilename|endswith: \default.rdp
+  usual:
+    Image|re|i: \\(?:mstsc|msrdc|explorer|onedrive|robocopy|dllhost|svchost)\.exe$
+  condition: selection and not usual
+tests:
+  match:
+    - Image: C:\Windows\system32\cmd.exe
+      TargetFilename: C:\Temp\default.rdp
+  ignore:
+    - Image: C:\Windows\System32\mstsc.exe
+      TargetFilename: C:\Users\anna\Documents\Default.rdp

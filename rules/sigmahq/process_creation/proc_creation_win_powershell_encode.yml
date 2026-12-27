@@ -35,5 +35,16 @@ detection:
     condition: selection and not 1 of filter_*
 falsepositives:
     - Unknown
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_powershell_encode/info.yml
+changed:
+  why: The rule 'PowerShell started with an encoded command' finds the same with more spellings, so every such start raised two alerts.
+  was: '28500289a679324d'
+tests:
+  match:
+    - CommandLine: powershell.exe  -Exec bypass -enc VwByAGkAdABlAC0ASABvAHMAdAAgACIASABlAGwAbABvACAAVwBvAHIAbABkACIA
+      Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+      CommandLine: powershell -File D:\work\build.ps1

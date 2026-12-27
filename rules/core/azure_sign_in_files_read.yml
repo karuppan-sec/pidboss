@@ -1,0 +1,41 @@
+id: azure-sign-in-files-read
+title: Sign-in files of Azure read by a program that does not belong to it
+level: medium
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_cloud_sensitive_file_read_access_by_uncommon_process.yml
+tags:
+  - attack.t1528
+  - attack.t1552.001
+logsource:
+  service: security
+  product: windows
+detection:
+  # Windows writes this only if somebody switched on auditing for these files.
+  selection:
+    EventID: 4663
+    ObjectName|endswith:
+      - \.azure\accessTokens.json
+      - \.azure\azureProfile.json
+      - \.azure\msal_token_cache.json
+      - \.azure\TokenCache.dat
+      - \Windows Azure Powershell\TokenCache.dat
+    AccessMask|re|i: ^0x[0-9a-f]*[13579bdf]$
+  usual:
+    ProcessName|re|i: '^[a-z]:\\(?:program files(?: \(x86\))?\\|windows\\(?:explorer\.exe|(?:system32|syswow64)\\)|users\\[^\\]+\\(?:\.azd\\|appdata\\local\\(?:microsoft|programs|python)\\))'
+  condition: selection and not usual
+tests:
+  match:
+    - EventID: 4663
+      ObjectName: C:\Users\anna\.azure\msal_token_cache.json
+      ProcessName: C:\Users\Public\vidar_sim2.exe
+      AccessMask: '0x1'
+  ignore:
+    - EventID: 4663
+      ObjectName: C:\Users\anna\.azure\msal_token_cache.json
+      ProcessName: C:\Program Files\Microsoft SDKs\Azure\CLI2\python.exe
+      AccessMask: '0x1'
+    - EventID: 4663
+      ObjectName: C:\Users\anna\.azure\msal_token_cache.json
+      ProcessName: C:\Users\Public\a.exe
+      AccessMask: '0x80'

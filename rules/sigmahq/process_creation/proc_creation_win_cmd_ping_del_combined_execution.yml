@@ -27,11 +27,19 @@ detection:
         CommandLine|contains|windash:
             - ' -f '
             - ' -q '
-    selection_all:
-        CommandLine|contains|all:
-            - 'ping' # Covers "ping" and "ping.exe"
-            - 'del '
+    selection_ping:
+        CommandLine|re|i: '(?:^|[^\w.-])ping(?:\.exe)?["'']?\s'
+    selection_del:
+        CommandLine|re|i: '(?:^|[^\w.-])del\s'
     condition: all of selection_*
 falsepositives:
     - Unknown
 level: high
+changed:
+  why: '''ping'' and ''del '' were found inside words such as ''mapping'' and ''model ''.'
+  was: 'a4b9678782532fe0'
+tests:
+  match:
+    - CommandLine: cmd.exe /C ping 1.1.1.1 -n 1 -w 3000 > Nul & Del /f /q "C:\Users\Public\a.exe"
+  ignore:
+    - CommandLine: train.exe --mapping x --model y -n 5 -f -q nul

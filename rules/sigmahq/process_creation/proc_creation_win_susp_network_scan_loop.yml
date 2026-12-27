@@ -17,16 +17,21 @@ logsource:
     category: process_creation
     product: windows
 detection:
-    selection_loop:
-        CommandLine|contains:
-            - 'for '
-            - 'foreach '
-    selection_tools:
-        CommandLine|contains:
-            - 'nslookup'
-            - 'ping'
-    condition: all of selection_*
+    selection:
+      CommandLine|re|i: (?:^|[^\w-])for(?:each)?(?:-object)?[\s({].*(?:^|[^\w.-])(?:nslookup|ping)(?:\.exe)?\s+[-/%$\w"]
+    condition: selection
 falsepositives:
     - Legitimate script
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_susp_network_scan_loop/info.yml
+changed:
+  why: '''for '' and ''ping'' counted anywhere, also inside other words such as ''mapping''. Now a loop that calls one of the two programs.'
+  was: '69f61816687d5af2'
+tests:
+  match:
+    - CommandLine: cmd /c for /l %i in (1,1,254) do @ping -n 1 -w 200 10.0.0.%i
+    - CommandLine: powershell -c "foreach ($i in 1..254) { ping -n 1 10.0.0.$i }"
+    - CommandLine: cmd /c for /f %a in (hosts.txt) do nslookup %a
+  ignore:
+    - CommandLine: node build.js --wait-for mapping --shipping
+    - CommandLine: 'git commit -m "for the ping: fix mapping"'

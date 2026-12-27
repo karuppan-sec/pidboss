@@ -20,22 +20,20 @@ detection:
         - Image|endswith: '\rundll32.exe'
         - OriginalFileName: 'RUNDLL32.exe'
     selection_cli:
-        CommandLine|contains:
-            - '.bmp'
-            - '.cr2'
-            - '.eps'
-            - '.gif'
-            - '.ico'
-            - '.jpeg'
-            - '.jpg'
-            - '.nef'
-            - '.orf'
-            - '.png'
-            - '.raw'
-            - '.sr2'
-            - '.tif'
-            - '.tiff'
+        CommandLine|re|i: 'rundll32(?:\.exe)?["'']?\s+["'']?[^"'',]*\.(?:bmp|cr2|eps|gif|ico|jpe?g|nef|orf|png|raw|sr2|tiff?)["'']?(?:\s*,|\s+#?\w|$)'
     condition: all of selection_*
 falsepositives:
     - Unknown
 level: high
+changed:
+  why: Opening a photo in Windows Photo Viewer names the photo, too. Now the library itself has to have the name of a picture.
+  was: '5b5efb70d0c63f55'
+tests:
+  match:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32.exe C:\Users\Public\a.png,Start
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: rundll32 "C:\ProgramData\x.jpg",#1
+  ignore:
+    - Image: C:\Windows\System32\rundll32.exe
+      CommandLine: '"C:\Windows\System32\rundll32.exe" "C:\Program Files\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen D:\a.JPG'

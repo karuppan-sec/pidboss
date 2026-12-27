@@ -9,7 +9,7 @@ use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{Read, Write};
 use std::os::windows::fs::{FileTimesExt, MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::*;
@@ -169,17 +169,52 @@ pub fn fingerprint(path: &str) -> Result<Item> {
     describe(&file, path, sha256, size)
 }
 
-pub fn take(path: &str, folder: &Path) -> Result<Item> {
-    let mut file = open(path, GENERIC_READ | DELETE)?;
-    if belongs_to_windows(&file)? {
+/// Refuses files that Windows or the sensor needs.
+fn refuse_needed(file: &File, path: &str, folder: &Path) -> Result<()> {
+    if belongs_to_windows(file)? {
         bail!("Refused: the file is a part of Windows.");
     }
+    if is_ours(path, folder) {
+        bail!("Refused: the file belongs to PIDboss.");
+    }
+    Ok(())
+}
+
+/// Whether it lies where the sensor keeps its program, key and data.
+pub fn is_ours(path: &str, folder: &Path) -> bool {
     let home = folder.parent().map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default();
     let own = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_string_lossy().to_lowercase()));
     let lower = path.to_lowercase();
-    if [Some(home), own].into_iter().flatten().any(|f| !f.is_empty() && lower.starts_with(&format!("{f}\\"))) {
-        bail!("Refused: the file belongs to PIDboss.");
+    [Some(home), own].into_iter().flatten().any(|f| !f.is_empty() && lower.starts_with(&format!("{f}\\")))
+}
+
+/// The fingerprint of a program that may be kept from starting.
+pub fn blockable(path: &str, folder: &Path) -> Result<Item> {
+    refuse_needed(&open(path, GENERIC_READ)?, path, folder)?;
+    let item = fingerprint(path)?;
+    if item.size == 0 {
+        bail!("The file is empty.");
     }
+    // Attackers like to work with renamed copies of Windows' own programs.
+    // Blocking the copy would block the original, too.
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
+    for place in ["", "System32", "SysWOW64", r"System32\wbem", r"System32\WindowsPowerShell\v1.0"] {
+        for entry in fs::read_dir(system.join(place)).into_iter().flatten().flatten() {
+            if entry.metadata().is_ok_and(|m| m.is_file() && m.len() == item.size) {
+                let same = File::open(entry.path()).ok().and_then(|mut f| copy(&mut f, None, None, false).ok());
+                if same.is_some_and(|(sha256, _)| sha256 == item.sha256) {
+                    let name = entry.file_name();
+                    bail!("Refused: it is a copy of {}, which Windows needs. Quarantine this copy instead.", name.display());
+                }
+            }
+        }
+    }
+    Ok(item)
+}
+
+pub fn take(path: &str, folder: &Path) -> Result<Item> {
+    let mut file = open(path, GENERIC_READ | DELETE)?;
+    refuse_needed(&file, path, folder)?;
     if file.metadata()?.len() > MAX_BYTES {
         bail!("The file is larger than 1 GB.");
     }
@@ -265,7 +300,6 @@ pub fn restore(id: &str, folder: &Path) -> Result<Item> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn place(name: &str) -> (PathBuf, PathBuf) {
         let base = std::env::temp_dir().canonicalize().unwrap();
@@ -338,6 +372,20 @@ mod tests {
         assert!(Path::new(&notepad).exists());
         let missing = user.join("no.exe").to_string_lossy().to_string();
         assert!(take(&missing, &kept).unwrap_err().to_string().contains("no longer exists"));
+        fs::remove_dir_all(user.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copies_of_windows_programs_are_not_blocked() {
+        let (user, kept) = place("block");
+        let copied = user.join("invoice.exe").to_string_lossy().to_string();
+        let system = std::env::var("SystemRoot").unwrap() + r"\System32\";
+        assert!(blockable(&format!("{system}PING.EXE"), &kept).is_err());
+        fs::write(&copied, fs::read(format!("{system}PING.EXE")).unwrap()).unwrap();
+        assert!(blockable(&copied, &kept).unwrap_err().to_string().to_lowercase().contains("copy of ping.exe"));
+        fs::write(&copied, "something of their own").unwrap();
+        assert_eq!(blockable(&copied, &kept).unwrap().size, 22);
+        assert!(blockable(&std::env::current_exe().unwrap().to_string_lossy(), &kept).is_err(), "the sensor");
         fs::remove_dir_all(user.parent().unwrap()).unwrap();
     }
 }

@@ -1,0 +1,49 @@
+author: Zach Mathis
+date: 2020-11-08
+modified: 2022-12-16
+
+title: User Added To Global Domain Admins Grp
+description: A user was added to the Domain Admins group. Only logged on DCs.
+
+id: 4bb89c86-a138-42a0-baaf-fc2f777a4506
+level: high
+status: stable
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+      EventID: 4728
+    selection_name:
+      TargetUserName: Domain Admins
+    selection_number:
+      TargetSid|re: ^S-1-5-21-[\d-]+-512$
+    filter:
+      SubjectUserName|endswith: $
+    condition: selection and (selection_name or selection_number) and not filter
+falsepositives:
+    - system administrator
+tags:
+    - attack.persistence
+    - attack.t1098
+references:
+    - https://www.ultimatewindowssecurity.com/securitylog/encyclopedia/event.aspx?eventID=4728
+sample-evtx: ./sample-evtx/EVTX-to-MITRE-Attack/TA0003-Persistence/T1098.xxx-Account manipulation/ID4728-Massive account group membership change.evtx
+ruletype: Hayabusa
+changed:
+  why: The group has another name in other languages, so its number counts, too.
+  was: 'd6d374787091b266'
+tests:
+  match:
+    - EventID: 4728
+      TargetUserName: Domain Admins
+      SubjectUserName: anna
+    - EventID: 4728
+      TargetUserName: Admins du domaine
+      TargetSid: S-1-5-21-1-2-3-512
+      SubjectUserName: anna
+  ignore:
+    - EventID: 4728
+      TargetUserName: Printer Users
+      TargetSid: S-1-5-21-1-2-3-1512
+      SubjectUserName: anna

@@ -1,0 +1,34 @@
+id: group-policy-switched-off
+title: Group policy switched off completely
+level: medium
+author: Dean Luxton (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_ad_gpo_disabled.yml
+tags:
+  - attack.t1484.001
+logsource:
+  service: security
+  product: windows
+detection:
+  # 1 and 2 switch off only the part for users or for computers, which makes sign-in
+  # faster and is common.
+  selection:
+    EventID: 5136
+    ObjectClass: groupPolicyContainer
+    AttributeLDAPDisplayName: flags
+    OperationType: '%%14674'
+    AttributeValue: 3
+  condition: selection
+tests:
+  match:
+    - EventID: 5136
+      ObjectClass: groupPolicyContainer
+      AttributeLDAPDisplayName: flags
+      OperationType: '%%14674'
+      AttributeValue: '3'
+  ignore:
+    - EventID: 5136
+      ObjectClass: groupPolicyContainer
+      AttributeLDAPDisplayName: flags
+      OperationType: '%%14674'
+      AttributeValue: '1'

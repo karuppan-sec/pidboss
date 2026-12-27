@@ -70,5 +70,17 @@ falsepositives:
     - Legitimate software from program files - https://twitter.com/gN3mes1s/status/1206874118282448897
     - Legitimate Microsoft software - https://twitter.com/gabriele_pippi/status/1206907900268072962
     - Ansible
-level: medium
+level: low
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_csc_susp_dynamic_compilation/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '8dba564dacf61586'
+tests:
+  match:
+    - CommandLine: '"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /noconfig /fullpaths @"C:\Users\VICTIM\AppData\Local\Temp\jpceq0d1.cmdline"'
+      Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+      ParentCommandLine: '-'
+      ParentImage: '-'
+  ignore:
+    - Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+      CommandLine: csc.exe /out:D:\work\tool.exe D:\work\tool.cs

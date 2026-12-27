@@ -1,0 +1,23 @@
+id: mshta-writes-system-folder
+title: mshta writes into a Windows folder that every user may write to
+level: high
+author: Michael Haag, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_mshta_writing_to_world_writable_path.yml
+tags:
+  - attack.t1218.005
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    Image|endswith: \mshta.exe
+    TargetFilename|re|i: \\windows\\(?:pla\\(?:reports|rules|templates)|registration\\crmlog|system32\\(?:logfiles\\wmi|microsoft\\crypto\\rsa\\machinekeys|spool\\(?:drivers\\color|printers|servers))|(?:system32|syswow64)\\(?:com\\dmp|tasks)|tasks|temp|tracing)\\
+  condition: selection
+tests:
+  match:
+    - Image: C:\Windows\SysWOW64\mshta.exe
+      TargetFilename: C:\Windows\Tasks\invite.txt
+  ignore:
+    - Image: C:\Windows\System32\mshta.exe
+      TargetFilename: C:\Users\anna\AppData\Local\Microsoft\Windows\INetCache\IE\a.htm

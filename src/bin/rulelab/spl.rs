@@ -223,7 +223,9 @@ fn tokens(text: &str, code: bool) -> Result<Vec<Token>> {
 }
 
 /// `\\` is a backslash and `\"` a quote. Other backslashes stand for themselves.
+/// Some queries were saved with `<` written as `&lt;`, which no event has.
 fn unescape(text: &str) -> String {
+    let text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\\\"").replace("&amp;", "&");
     let mut out = String::new();
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
@@ -236,6 +238,15 @@ fn unescape(text: &str) -> String {
         }
     }
     out
+}
+
+/// Some authors write a text pattern as it is, others double each backslash
+/// because it stands in quotes. It is doubled if four stand in a row, or two
+/// before a letter such as the `w` in `\w+`.
+fn plain_regex(text: &str) -> String {
+    let sign = |rest: &str| rest.starts_with(['w', 'd', 's']) && rest[1..].starts_with(['+', '*', '?', '{', '[', ']', ')', '\\']);
+    let doubled = text.contains(r"\\\\") || text.split(r"\\").skip(1).any(sign);
+    if doubled { text.replace(r"\\", r"\") } else { text.to_string() }
 }
 
 fn pattern(text: &str) -> Pattern {
@@ -254,6 +265,13 @@ fn plain_name(name: &str) -> String {
 /// Resolves a test on a name to one on a field of the event.
 fn test(name: &str, op: Op, names: &HashMap<String, Binding>) -> Result<Expr> {
     let name = plain_name(name);
+    // Windows writes a line break after each kind of access in this list.
+    let op = match op {
+        Op::Like(p) if name.eq_ignore_ascii_case("AccessList") && !p.contains(&Part::Any) => {
+            Op::Like([vec![Part::Any], p, vec![Part::Any]].concat())
+        }
+        other => other,
+    };
     match names.get(&name) {
         None => Ok(Expr::test(&name, op)),
         Some(Binding::Field(f)) => Ok(Expr::test(f, op)),
@@ -553,7 +571,7 @@ impl<'a> EvalParser<'a> {
                 first.unwrap_or(Value::Lost(COMPUTED))
             }
             ("like", Some(p)) => Value::Truth(self.like(first.ok_or("is not written as we expect")?, p)?),
-            ("match", Some(Value::Text(re))) => Value::Truth(test(&field(first)?, Op::Regex(re), self.names)?),
+            ("match", Some(Value::Text(re))) => Value::Truth(test(&field(first)?, Op::Regex(plain_regex(&re)), self.names)?),
             ("cidrmatch", Some(ip)) => match first {
                 Some(Value::Text(net)) => Value::Truth(test(&field(Some(ip))?, Op::Cidr(net), self.names)?),
                 _ => Value::Lost(COMPUTED),
@@ -761,7 +779,7 @@ fn regex_command(text: &str, names: &HashMap<String, Binding>) -> Result<Expr> {
     let (name, rest) = text.split_once('=').ok_or("is not written as we expect")?;
     let re = rest.trim().trim_matches('"').replace("\\\"", "\"");
     let negated = name.trim_end().ends_with('!');
-    let e = test(name.trim_end().trim_end_matches('!'), Op::Regex(re), names)?;
+    let e = test(name.trim_end().trim_end_matches('!'), Op::Regex(plain_regex(&re)), names)?;
     Ok(if negated { e.negate() } else { e })
 }
 
@@ -817,5 +835,24 @@ mod tests {
     fn renames_and_choices_lead_back_to_the_field() {
         let s = read("`sysmon` a=1 | rename b as c | eval d=if(match(c,\"^x\"),\"yes\",\"no\") | where d=\"yes\"").unwrap();
         assert_eq!(s.expr, Expr::And(vec![is("a", "1"), Expr::test("b", Op::Regex("^x".into()))]));
+    }
+
+    #[test]
+    fn queries_are_mended_where_no_event_could_match_them() {
+        // Doubled backslashes in text patterns, but not in paths.
+        for (written, meant) in [
+            (r"^\\w+\\:\\\\(?:[^\\\\]+\\\\){2,3}$", r"^\w+\:\\(?:[^\\]+\\){2,3}$"),
+            (r"Windows\s+\\\\System32", r"Windows\s+\\System32"),
+            (r"(?:\\d{1,3}[;\\s,]){12,}", r"(?:\d{1,3}[;\s,]){12,}"),
+            (r"^c:\\windows\\system32\\[^\\]+\.dll$", r"^c:\\windows\\system32\\[^\\]+\.dll$"),
+        ] {
+            assert_eq!(plain_regex(written), meant);
+            let s = read(&format!("`sysmon` b=1 | regex a=\"{written}\"")).unwrap();
+            assert_eq!(s.expr, Expr::And(vec![is("b", "1"), Expr::test("a", Op::Regex(meant.into()))]));
+        }
+        let s = read("`sysmon` a=\"*&lt;Hidden&gt;true*\"").unwrap();
+        assert_eq!(s.expr, Expr::test("a", Op::Like(containing("<Hidden>true"))));
+        let s = read("`sysmon` AccessList=\"%%4416\"").unwrap();
+        assert_eq!(s.expr, Expr::test("AccessList", Op::Like(containing("%%4416"))));
     }
 }

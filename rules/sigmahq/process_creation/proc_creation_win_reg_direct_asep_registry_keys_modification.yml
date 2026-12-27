@@ -35,4 +35,14 @@ falsepositives:
     - Legitimate software automatically (mostly, during installation) sets up autorun keys for legitimate reasons.
     - Legitimate administrator sets up autorun keys for legitimate reasons.
     - Discord
-level: medium
+level: low
+changed:
+  why: Finds the same as the rule 'Potential Persistence Attempt Via Run Keys Using Reg.EXE', so one command raised two alerts.
+  was: 'b726c6777458913e'
+tests:
+  match:
+    - CommandLine: REG  ADD HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnceEx\0001\Depend /v 1 /d  C:\Path\AtomicRedTeam.dll
+      Image: C:\Windows\System32\reg.exe
+  ignore:
+    - Image: C:\Windows\System32\reg.exe
+      CommandLine: reg add HKCU\Software\MyApp /v Theme /d dark /f

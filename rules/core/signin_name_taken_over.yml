@@ -1,0 +1,44 @@
+id: signin-name-taken-over
+title: User gives their own account a sign-in name without a domain
+level: high
+author: Raven Tait, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_ad_user_suspicious_upn_change.yml
+tags:
+  - attack.t1078.002
+  - attack.t1098
+logsource:
+  service: security
+  product: windows
+detection:
+  selection:
+    EventID: 4738
+    UserPrincipalName|re: '[^\s-]'
+  usual:
+    UserPrincipalName|re: '@|^%%\d+$'
+  own_account:
+    SubjectUserSid|fieldref: TargetSid
+  system:
+    SubjectUserSid:
+      - S-1-5-18
+      - S-1-5-7
+  condition: selection and own_account and not usual and not system
+tests:
+  match:
+    - EventID: 4738
+      UserPrincipalName: Administrator
+      SubjectUserSid: S-1-5-21-1-2-3-1602
+      TargetSid: S-1-5-21-1-2-3-1602
+  ignore:
+    - EventID: 4738
+      UserPrincipalName: anna@a.local
+      SubjectUserSid: S-1-5-21-1-2-3-1602
+      TargetSid: S-1-5-21-1-2-3-1602
+    - EventID: 4738
+      UserPrincipalName: '-'
+      SubjectUserSid: S-1-5-21-1-2-3-1602
+      TargetSid: S-1-5-21-1-2-3-1602
+    - EventID: 4738
+      UserPrincipalName: svc
+      SubjectUserSid: S-1-5-21-1-2-3-500
+      TargetSid: S-1-5-21-1-2-3-1602

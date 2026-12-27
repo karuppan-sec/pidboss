@@ -29,6 +29,10 @@ detection:
             - ' -O'  # covers the alias for --remote-name and --output
             - '--remote-name'
             - '--output'
+    filter_main_no_file:
+        CommandLine|re|i: '\s(?:-\w*o|--output)[\s=]*["'']?(?:/dev/null|nul|-)(?:$|["''\s])'
+    filter_main_own_machine:
+        CommandLine|re: '://(?:127\.|0\.0\.0\.0)'
     filter_main_ext:
         # Note: This filter exists to avoid duplication with 5cb299fc-5fb1-4d07-b989-0644c68b6043
         CommandLine|endswith:
@@ -79,3 +83,15 @@ falsepositives:
     - Unknown
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_curl_download_direct_ip_exec/info.yml
+changed:
+  why: The rule ignores upper and lower case, so '-o nul' counted as a download. Asking a service on this very machine is no download from the internet either.
+  was: 'd59b42271394dac2'
+tests:
+  match:
+    - Image: C:\Windows\System32\curl.exe
+      CommandLine: curl http://203.0.113.5/a -o a
+  ignore:
+    - Image: C:\Windows\System32\curl.exe
+      CommandLine: curl -s http://10.0.0.5/health -o nul
+    - Image: C:\Windows\System32\curl.exe
+      CommandLine: curl http://127.0.0.1:8080/a -o a

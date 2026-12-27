@@ -30,4 +30,14 @@ detection:
     condition: 1 of selection_*
 falsepositives:
     - Unknown
-level: medium
+level: low
+changed:
+  why: Developers debug websites like this every day, and since version 136 Chrome refuses it for the profile that a person uses. Another rule reports the use against a real profile.
+  was: '30d19d6ec3759a95'
+tests:
+  match:
+    - CommandLine: '"C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir=C:\Users\anna\AppData\Roaming\Code\User\workspaceStorage\4e7be9a4cbd0a3ce3a1cfa5b1ad4fbcd\ms-vscode.js-debug\.profile --remote-debugging-pipe --no-first-run --no-default-browser-check http://localhost:3001/'
+      Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+  ignore:
+    - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+      CommandLine: chrome.exe --profile-directory=Default

@@ -1,12 +1,15 @@
-//! What an analyst can do to this machine from the portal: stop a program,
-//! quarantine a file, cut the machine off the network, and undo the last two.
+//! What an analyst can do to this machine from the portal: stop or freeze a
+//! program, quarantine a file, keep a program from starting, cut the machine
+//! off the network, undo all but the first, and look around with commands.
 //!
 //! Nothing here decides by itself. Each order is one click in the portal, and
 //! each checks its target again on this machine, because by the time it arrives
 //! the process may have ended or the file may have been replaced.
 
 pub mod isolate;
+pub mod kernel;
 pub mod quarantine;
+pub mod remote;
 pub mod stop;
 
 use crate::report::{client, get, post, Membership};
@@ -22,6 +25,9 @@ const MAX_PAUSE: Duration = Duration::from_secs(60);
 /// If the server cannot be told by then, isolation is undone: it must never
 /// cut off the only way to end it.
 const CONFIRM: Duration = Duration::from_secs(120);
+/// How often the filters of an isolation are checked. Without an isolation,
+/// that is one look for a file.
+const GUARD: Duration = Duration::from_secs(2);
 /// Answers kept in case the server missed them and asks again.
 const REMEMBERED: usize = 50;
 
@@ -41,6 +47,18 @@ struct Orders {
 
 /// Waits for orders in the background, for as long as this program runs.
 pub fn start(member: Membership) {
+    if let Err(e) = kernel::begin() {
+        eprintln!("warning: kernel mode does not work, so this PC runs in user mode: {e:#}");
+    }
+    let server = member.address.clone();
+    std::thread::spawn(move || loop {
+        match isolate::guard(&server) {
+            Ok(true) => eprintln!("warning: {} someone removed the isolation; it is back in force", jiff::Zoned::now()),
+            Ok(false) => {}
+            Err(e) => eprintln!("warning: the isolation could not be checked: {e:#}"),
+        }
+        std::thread::sleep(GUARD);
+    });
     std::thread::spawn(move || {
         if let Err(e) = work(&member) {
             eprintln!("warning: this PC cannot take orders from the portal: {e:#}");
@@ -66,6 +84,19 @@ fn work(member: &Membership) -> Result<()> {
         };
         pause = PAUSE;
         for order in orders.actions {
+            // These may take a minute, and an order to isolate must not wait
+            // for them. The server never gives the same one out twice.
+            if order.kind == "command" {
+                let (http, url, key) = (http.clone(), format!("{ask}/{}", order.id), member.key.clone());
+                std::thread::spawn(move || {
+                    let line = order.target["line"].as_str().unwrap_or("");
+                    eprintln!("{} portal typed: {line}", jiff::Zoned::now());
+                    let answer = remote::carry_out(line)
+                        .unwrap_or_else(|e| json!({ "ok": false, "text": format!("{e:#}") }));
+                    deliver(|| post(&http, &url, Some(&key), &answer).is_ok());
+                });
+                continue;
+            }
             let known = done.iter().find(|(id, _)| *id == order.id).map(|(_, answer)| answer.clone());
             let answer = known.unwrap_or_else(|| {
                 let answer = match carry_out(&order, &member.address) {
@@ -109,11 +140,36 @@ fn deliver(mut send: impl FnMut() -> bool) -> bool {
 
 fn carry_out(order: &Order, server: &str) -> Result<Value> {
     let text = |name: &str| order.target[name].as_str().with_context(|| format!("the order lacks \"{name}\""));
+    let process = || -> Result<(u32, u64, bool)> {
+        let pid = order.target["pid"].as_u64().and_then(|p| u32::try_from(p).ok()).context("no process ID")?;
+        Ok((pid, order.target["seen"].as_u64().context("no time")?, order.target["children"] == true))
+    };
     Ok(match order.kind.as_str() {
+        "freeze" => {
+            let (pid, seen, children) = process()?;
+            let frozen = stop::freeze(pid, text("image")?, seen, children)?;
+            let what = match frozen.len() {
+                1 => "Frozen.".to_string(),
+                n => format!("Frozen, with {} more that it had started.", n - 1),
+            };
+            json!({ "ok": true, "text": what, "frozen": frozen })
+        }
+        "thaw" => {
+            let frozen: Vec<stop::Frozen> = serde_json::from_value(order.target["processes"].clone())?;
+            stop::thaw(&frozen)?;
+            json!({ "ok": true, "text": "It goes on." })
+        }
+        "block" => {
+            let item = kernel::block(text("path")?)?;
+            json!({ "ok": true, "text": "Blocked. It cannot start any more, whatever its name.", "item": item })
+        }
+        "unblock" => {
+            let item = kernel::unblock(text("sha256")?)?;
+            json!({ "ok": true, "text": "It may start again.", "item": item })
+        }
         "stop" => {
-            let pid = order.target["pid"].as_u64().and_then(|p| u32::try_from(p).ok()).context("no process ID")?;
-            let seen = order.target["seen"].as_u64().context("no time")?;
-            let stopped = stop::stop(pid, text("image")?, seen, order.target["children"] == true)?;
+            let (pid, seen, children) = process()?;
+            let stopped = stop::stop(pid, text("image")?, seen, children)?;
             let what = match stopped.len() {
                 1 => "Stopped.".to_string(),
                 n => format!("Stopped, with {} more that it had started.", n - 1),
@@ -144,10 +200,15 @@ fn carry_out(order: &Order, server: &str) -> Result<Value> {
     })
 }
 
-/// Where quarantined files are kept. Only administrators can open it.
+/// Where the sensor keeps what it must not forget. Only administrators can
+/// open it.
+fn home() -> PathBuf {
+    Membership::default_path().parent().map(PathBuf::from).unwrap_or_default()
+}
+
+/// Where quarantined files are kept.
 fn folder() -> PathBuf {
-    let base = Membership::default_path();
-    base.parent().map(|p| p.join("quarantine")).unwrap_or_default()
+    home().join("quarantine")
 }
 
 pub(crate) fn wide(text: &str) -> Vec<u16> {

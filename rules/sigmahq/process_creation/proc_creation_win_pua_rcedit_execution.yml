@@ -38,4 +38,14 @@ detection:
     condition: all of selection_*
 falsepositives:
     - Legitimate use of the tool by administrators or users to update metadata of a binary
-level: medium
+level: low
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: '5ef21fd64c656d49'
+tests:
+  match:
+    - CommandLine: C:\Users\mkowalski\AppData\Local\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0\rcedit-x64.exe "D:\repos\notes-desktop\dist\win-unpacked\Notes Desktop.exe" --set-version-string FileDescription "Notes Desktop" --set-version-string ProductName "Notes Desktop" --set-version-string LegalCopyright "Copyright (c) 2024 M. Kowalski" --set-file-version 1.8.0 --set-product-version 1.8.0.0 --set-version-string InternalName "Notes Desktop" --set-version-string OriginalFilename "" --set-icon D:\repos\notes-desktop\dist\.icon-ico\icon.ico
+      Image: C:\Users\mkowalski\AppData\Local\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0\rcedit-x64.exe
+  ignore:
+    - Image: D:\tools\rcedit-x64.exe
+      CommandLine: rcedit-x64.exe --help

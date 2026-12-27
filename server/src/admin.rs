@@ -1,5 +1,6 @@
 //! The portal's rule management: which rules run, exceptions, history.
 
+use crate::attack;
 use crate::rules::{describe, suggestions, Change, Known, Setting, WINDOW_MS};
 use crate::store::now;
 use crate::web::{ok, refuse, Answer, App, Shared};
@@ -21,6 +22,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/api/rules", get(list).post(change))
         .route("/api/rules/{id}", get(detail))
+        .route("/api/attack", get(|| async { ok(attack::matrix()) }))
         .route("/api/exceptions", get(exceptions).post(add_exception))
         .route("/api/exceptions/preview", post(preview))
         .route("/api/exceptions/{id}/remove", post(remove_exception))
@@ -50,19 +52,20 @@ async fn list(State(app): Shared) -> Answer {
     let machines = app.store.machines()?;
     let blind: Vec<&Vec<Value>> = machines.iter().filter_map(|m| m.status["blind"].as_array()).collect();
     let unseen = |category: &str| !blind.is_empty() && blind.iter().all(|b| b.iter().any(|c| c == category));
-    let rules: Vec<Value> = app
-        .catalog
+    let catalog = app.catalog();
+    let rules: Vec<Value> = catalog
         .rules
         .iter()
         .map(|(id, entry)| {
             let set = settings.get(id);
-            let mut rule = json!(entry);
+            let mut rule = json!(**entry);
             rule["id"] = json!(id);
             rule["mode"] = json!(set.mode.unwrap_or(entry.default));
             rule["chosen_level"] = json!(set.level);
             rule["counts"] = json!(counts.get(id.as_str()));
             rule["exceptions"] = json!(exceptions.get(id));
             rule["unseen"] = json!(unseen(&entry.category));
+            rule["techniques"] = json!(attack::techniques(id, entry).0);
             rule
         })
         .collect();
@@ -75,11 +78,19 @@ async fn list(State(app): Shared) -> Answer {
 fn brief(app: &App, change: Change, only: Option<&str>) -> Option<Value> {
     const NAMED: usize = 20;
     let about = |s: &Value| only.is_none_or(|id| s["rule"] == id);
-    let count = change.after.as_array().map(|list| list.iter().filter(|s| about(s)).count());
+    let size = |side: &Value| side.as_array().map(|list| list.iter().filter(|s| about(s)).count());
+    // After a removal, only the side before it says what this was about.
+    let count = size(&change.after).max(size(&change.before));
+    let slim = |s: &Value| {
+        let mut s = s.clone();
+        s.as_object_mut().map(|s| s.remove("text"));
+        s
+    };
     let part = |side: &Value| match side {
-        Value::Array(list) => Value::Array(list.iter().filter(|s| about(s)).take(NAMED).cloned().collect()),
+        Value::Array(list) => Value::Array(list.iter().filter(|s| about(s)).take(NAMED).map(slim).collect()),
         one => one.clone(),
     };
+    let catalog = app.catalog();
     let (before, after) = (part(&change.before), part(&change.after));
     let relevant = count.map_or_else(|| about(&before) || about(&after), |n| n > 0);
     let mut rules = BTreeMap::new();
@@ -87,9 +98,9 @@ fn brief(app: &App, change: Change, only: Option<&str>) -> Option<Value> {
         let one = side.get("rule").into_iter();
         let many = side.as_array().into_iter().flatten().filter_map(|s| s.get("rule"));
         for id in one.chain(many).filter_map(Value::as_str) {
-            let entry = app.catalog.rules.get(id);
+            let entry = catalog.rules.get(id);
             let mode = entry.map(|e| e.default);
-            let about = json!({ "title": app.catalog.title(id), "mode": mode, "level": entry.map(|e| e.level) });
+            let about = json!({ "title": catalog.title(id), "mode": mode, "level": entry.map(|e| e.level) });
             rules.insert(id.to_string(), about);
         }
     }
@@ -102,11 +113,12 @@ fn brief(app: &App, change: Change, only: Option<&str>) -> Option<Value> {
 }
 
 async fn detail(State(app): Shared, Path(id): Path<String>) -> Answer {
-    let Some(entry) = app.catalog.rules.get(&id) else {
+    let catalog = app.catalog();
+    let Some(entry) = catalog.rules.get(&id) else {
         return Ok(refuse(StatusCode::NOT_FOUND, "There is no such rule."));
     };
     let set = app.store.settings()?.get(&id);
-    let mut rule = json!(entry);
+    let mut rule = json!(**entry);
     let about = describe(&entry.text);
     for (name, value) in about.as_object().into_iter().flatten() {
         rule[name] = value.clone();
@@ -116,7 +128,8 @@ async fn detail(State(app): Shared, Path(id): Path<String>) -> Answer {
     let exceptions: Vec<_> =
         app.store.exceptions()?.into_iter().filter(|k| k.exception.rule.as_deref().is_none_or(|r| r == id)).collect();
     let groups: Vec<_> = app.store.groups(now() - WINDOW_MS)?.into_iter().filter(|g| g.rule == id).collect();
-    let delivered: Vec<_> = app.catalog.harmless.iter().filter(|h| h.rule == id).collect();
+    let (techniques, placed) = attack::techniques(&id, entry);
+    let delivered: Vec<_> = catalog.harmless.iter().filter(|h| h.rule == id).collect();
     for (name, value) in [
         ("id", json!(id)),
         ("text", json!(entry.text)),
@@ -126,6 +139,8 @@ async fn detail(State(app): Shared, Path(id): Path<String>) -> Answer {
         ("exceptions", json!(exceptions)),
         ("delivered_exceptions", json!(delivered)),
         ("groups", json!(groups)),
+        ("techniques", json!(techniques)),
+        ("placed", json!(placed)),
     ] {
         rule[name] = value;
     }
@@ -150,9 +165,10 @@ fn given<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<Level>>
 
 async fn change(State(app): Shared, Json(d): Json<Decision>) -> Answer {
     let settings = app.store.settings()?;
+    let catalog = app.catalog();
     let mut after = Vec::new();
     for id in &d.rules {
-        let Some(entry) = app.catalog.rules.get(id) else {
+        let Some(entry) = catalog.rules.get(id) else {
             return Ok(refuse(StatusCode::NOT_FOUND, "There is no such rule."));
         };
         let mut set: Setting = settings.get(id);
@@ -262,19 +278,19 @@ async fn add_exception(State(app): Shared, Json(e): Json<NewException>) -> Answe
 }
 
 async fn exceptions(State(app): Shared) -> Answer {
+    let catalog = app.catalog();
     let with_risks = |k: Known| {
         let mut e = json!(k);
         e["risks"] = json!(k.exception.risks());
-        e["title"] = json!(k.exception.rule.as_deref().map(|r| app.catalog.title(r)));
+        e["title"] = json!(k.exception.rule.as_deref().map(|r| catalog.title(r)));
         e["expired"] = json!(k.expired());
         e
     };
     let own: Vec<Value> = app.store.exceptions()?.into_iter().map(with_risks).collect();
-    let delivered: Vec<Value> = app
-        .catalog
+    let delivered: Vec<Value> = catalog
         .harmless
         .iter()
-        .map(|h| json!({ "rule": h.rule, "title": app.catalog.title(&h.rule), "reason": h.reason, "when": h.when }))
+        .map(|h| json!({ "rule": h.rule, "title": catalog.title(&h.rule), "reason": h.reason, "when": h.when }))
         .collect();
     ok(json!({ "own": own, "delivered": delivered }))
 }
@@ -303,7 +319,7 @@ async fn dismissed(State(app): Shared) -> Answer {
         .filter(|g| g.state == "false_alarm")
         .map(|g| {
             let mut group = json!(g);
-            group["title"] = json!(app.catalog.title(&g.rule));
+            group["title"] = json!(app.catalog().title(&g.rule));
             group["real"] = json!(real(&g.rule));
             group["covered"] = json!(g.covered(&exceptions));
             group
@@ -313,7 +329,7 @@ async fn dismissed(State(app): Shared) -> Answer {
 }
 
 async fn suggest(State(app): Shared) -> Answer {
-    ok(json!(suggestions(&app.catalog, &app.store)?))
+    ok(json!(suggestions(&app.catalog(), &app.store)?))
 }
 
 #[derive(Deserialize)]
@@ -328,7 +344,7 @@ async fn changes(State(app): Shared, Query(q): Query<Before>) -> Answer {
 
 async fn undo(State(app): Shared, Path(id): Path<i64>) -> Answer {
     let done = app.store.undo(id)?;
-    app.forget_bundle();
+    app.reload_rules()?;
     if done {
         ok(json!({}))
     } else {

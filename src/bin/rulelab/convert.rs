@@ -3,6 +3,7 @@
 
 use super::expr::{self, literal, Expr, Op, Part, Result};
 use super::fields::{self, *};
+use super::keep::Corrections;
 use super::{kql, spl};
 use anyhow::Context;
 use edr::sigma::{self, Rule, RuleSet};
@@ -453,46 +454,12 @@ fn about_microsoft(y: &Yaml, path: &str) -> About {
     }
 }
 
-/// Rules we changed after converting them, by their id. The key `changed` says
-/// why, and holds the fingerprint of the conversion that the change replaced.
-type Changed = BTreeMap<String, Mapping>;
-
-fn changed_rules(dir: &Path) -> anyhow::Result<Changed> {
-    let mut out = Changed::new();
-    for path in sigma::rule_files(dir)? {
-        let rule: Mapping = serde_yaml_ng::from_str(&fs::read_to_string(&path)?)?;
-        if let Some(id) = rule.get("id").and_then(Yaml::as_str).filter(|_| rule.contains_key("changed")) {
-            out.insert(id.to_string(), rule.clone());
-        }
-    }
-    Ok(out)
-}
-
-/// Short and the same everywhere, unlike the hashes of the standard library.
-fn fingerprint(detection: &Yaml) -> anyhow::Result<String> {
-    let text = serde_yaml_ng::to_string(detection)?;
-    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-    Ok(format!("{hash:016x}"))
-}
-
-/// Puts our changes into a fresh conversion. Tells whether its source is still
-/// the one they were made for.
-fn keep_changes(rule: &mut Mapping, ours: &Mapping) -> anyhow::Result<bool> {
-    let now = fingerprint(rule.get("detection").context("no detection")?)?;
-    for key in ["changed", "detection", "level", "tests"] {
-        if let Some(value) = ours.get(key) {
-            rule.insert(key.into(), value.clone());
-        }
-    }
-    Ok(ours.get("changed").and_then(|c| c.get("was")).and_then(Yaml::as_str) == Some(now.as_str()))
-}
-
 fn rule_text(
     a: &About,
     n: usize,
     source: &str,
     detection: Mapping,
-    changed: &Changed,
+    ours: &Corrections,
 ) -> anyhow::Result<String> {
     let strings = |v: &[String]| Yaml::Sequence(v.iter().map(|s| s.as_str().into()).collect());
     let number = if n == 0 { String::new() } else { format!(" ({})", n + 1) };
@@ -522,13 +489,8 @@ fn rule_text(
             rule.insert(key.into(), value);
         }
     }
-    if let Some(ours) = rule.get("id").and_then(Yaml::as_str).and_then(|id| changed.get(id)) {
-        if !keep_changes(&mut rule, ours)? {
-            println!("look at our change again, its source is different now: {}", a.title);
-        }
-    }
     let body = serde_yaml_ng::to_string(&rule)?;
-    Ok(format!("# Converted to Sigma by rulelab from the query linked first under references.\n{body}"))
+    ours.apply(format!("# Converted to Sigma by rulelab from the query linked first under references.\n{body}"))
 }
 
 fn macros(dir: &Path) -> anyhow::Result<spl::Macros> {
@@ -558,7 +520,7 @@ struct Converter {
     macros: spl::Macros,
     words: Vocabulary,
     taken: Taken,
-    changed: Changed,
+    ours: Corrections,
     out: PathBuf,
 }
 
@@ -602,7 +564,7 @@ impl Converter {
                 return Ok(Err(NOT_COLLECTED.into()));
             }
             let same = (source.clone(), serde_yaml_ng::to_string(&detection)?);
-            let text = rule_text(about, texts.len(), &source, detection, &self.changed)?;
+            let text = rule_text(about, texts.len(), &source, detection, &self.ours)?;
             if let Err(e) = Rule::parse(&text) {
                 let e = format!("{e:#}");
                 let pattern = e.contains("regex");
@@ -639,7 +601,7 @@ pub fn run(
     out: &Path,
     rules: &[PathBuf],
     known: &RuleSet,
-    keep: Option<&Path>,
+    ours: Corrections,
 ) -> anyhow::Result<()> {
     let splunk = match kind {
         "splunk" => true,
@@ -655,7 +617,7 @@ pub fn run(
             titles: known.rules().iter().map(|r| r.title.to_lowercase()).collect(),
             detections: BTreeSet::new(),
         },
-        changed: keep.map(changed_rules).transpose()?.unwrap_or_default(),
+        ours,
         out: out.to_path_buf(),
     };
     let folders: &[&str] = if splunk { &["detections"] } else { &["Detections", "Hunting Queries", "Solutions"] };
@@ -712,23 +674,6 @@ mod tests {
         let (source, detection) = pieces.remove(0).finish(&Vocabulary::new()).unwrap();
         assert_eq!(source, "process_creation");
         assert_eq!(detection["selection"]["Image|endswith"], Yaml::from(r"\x.exe"));
-    }
-
-    #[test]
-    fn our_changes_survive_a_new_conversion() {
-        let rule = |detection: &str| -> Mapping {
-            serde_yaml_ng::from_str(&format!("{{id: a, level: high, detection: {{a: {detection}}}}}")).unwrap()
-        };
-        let mut ours = rule("better");
-        let was = fingerprint(&rule("loose")["detection"]).unwrap();
-        ours.insert("changed".into(), serde_yaml_ng::from_str(&format!("{{why: x, was: {was}}}")).unwrap());
-        ours.insert("level".into(), "medium".into());
-        for (source, same) in [("loose", true), ("new", false)] {
-            let mut fresh = rule(source);
-            assert_eq!(keep_changes(&mut fresh, &ours).unwrap(), same);
-            assert_eq!((&fresh["detection"], &fresh["level"]), (&ours["detection"], &"medium".into()));
-            assert!(fresh.contains_key("changed"));
-        }
     }
 
     #[test]

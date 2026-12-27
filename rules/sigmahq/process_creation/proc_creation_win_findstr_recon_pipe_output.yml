@@ -22,16 +22,7 @@ logsource:
     product: windows
 detection:
     selection:
-        CommandLine|contains:
-            # Note: Add additional CLI to increase and enhance coverage
-            # Note: We use wildcards in this instance to avoid writing a lot of variations that can be avoided easily. You can switch to regex if its supported by your backend.
-            - 'ipconfig*|*find'
-            - 'net*|*find'
-            - 'netstat*|*find'
-            - 'ping*|*find'
-            - 'systeminfo*|*find'
-            - 'tasklist*|*find'
-            - 'whoami*|*find'
+        CommandLine|re|i: '(?:^|[^\w.-])(?:ipconfig|net1?|netstat|ping|systeminfo|tasklist|whoami)(?:\.exe)?["'']?(?:\s[^|&;]*)?\|\s*["'']?(?:[^\s|"'']*\\)?find(?:str)?(?:\.exe)?(?:$|[\s"''])'
     filter_optional_xampp:
         CommandLine|contains|all:
             - 'cmd.exe /c TASKLIST /V |'
@@ -43,3 +34,13 @@ falsepositives:
     - Unknown
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_findstr_recon_pipe_output/info.yml
+changed:
+  why: '''net*|*find'' matched every command with ''net'' in some word and a later ''find''. Now the output of one of the programs has to go straight into find or findstr.'
+  was: '27a6ec47a8bb67b5'
+tests:
+  match:
+    - CommandLine: cmd /c tasklist | findstr lsass
+    - CommandLine: cmd /c ipconfig /all|find "DNS"
+    - CommandLine: cmd.exe /c net localgroup administrators | findstr anna
+  ignore:
+    - CommandLine: bash -c "cat internet.txt | sort; find . -name x"

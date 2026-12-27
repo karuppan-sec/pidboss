@@ -36,8 +36,9 @@ detection:
             - 'call terminate'
     selection_cli_3:
         CommandLine|contains|all:
-            - 'process '
             - 'where '
+            - 'wmic'
+            - 'process '
             - 'delete'
     selection_product:
         CommandLine|contains:
@@ -83,3 +84,11 @@ falsepositives:
     - Legitimate administration
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_wmic_uninstall_security_products/info.yml
+changed:
+  why: '''process where ... delete'' counted without wmic, which is the tool that this is about.'
+  was: '8f4a714f2dd3c0b4'
+tests:
+  match:
+    - CommandLine: wmic process where "name like '%Sophos%'" delete
+  ignore:
+    - CommandLine: node cleanup.js --process queue --where Antivirus --delete

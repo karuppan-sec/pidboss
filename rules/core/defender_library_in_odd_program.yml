@@ -1,0 +1,27 @@
+id: defender-library-in-odd-program
+title: Program from a drop folder loads the library that controls Defender
+level: medium
+author: Onur Mustafa Erdogan, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_defender_mpclient_dll_loaded_by_non_defender_process.yml
+tags:
+  - attack.t1562.001
+logsource:
+  category: image_load
+  product: windows
+detection:
+  # Installers load it when Windows scans what they unpack, so Downloads and folders below
+  # Temp are left out.
+  selection:
+    ImageLoaded|endswith: \MpClient.dll
+    Image|re|i: ^[a-z]:\\(?:temp|perflogs|users\\public|\$recycle\.bin|windows\\(?:fonts|debug|media|tasks)|users\\[^\\]+\\(?:desktop|documents|music|pictures|videos))\\[^\\]+\.(?:exe|scr|com|pif)$
+  condition: selection
+tests:
+  match:
+    - Image: C:\Users\anna\Desktop\ShieldBreak.exe
+      ImageLoaded: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MpClient.dll
+  ignore:
+    - Image: C:\Users\anna\AppData\Local\Temp\is-1.tmp\a.tmp
+      ImageLoaded: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\X86\MpClient.dll
+    - Image: C:\Windows\System32\msiexec.exe
+      ImageLoaded: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MpClient.dll

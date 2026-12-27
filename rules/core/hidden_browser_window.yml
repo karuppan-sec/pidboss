@@ -1,0 +1,31 @@
+id: hidden-browser-window
+title: Browser started in a window that nobody can see
+level: medium
+author: Teoderick Contreras, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_chromium_browser_launched_with_small_window_size.yml
+tags:
+  - attack.t1497
+  - attack.t1564.003
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  # A second screen on the left has positions such as -1920, so only more than one screen
+  # away counts.
+  browser:
+    Image|re|i: \\(?:brave|chrome|msedge|opera|vivaldi)\.exe$
+  tiny:
+    CommandLine|re|i: --window-size=\d{1,2}\s*,\s*\d{1,2}(?:\D|$)
+  outside:
+    CommandLine|re|i: --window-position=(?:-\d{5,}|-[4-9]\d{3}|-?\d+\s*,\s*-(?:\d{5,}|[4-9]\d{3}))
+  condition: browser and (tiny or outside)
+tests:
+  match:
+    - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+      CommandLine: chrome.exe --window-position=-10000,-10000 --window-size=1,1 --disable-popup-blocking
+  ignore:
+    - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+      CommandLine: chrome.exe --headless --window-size=1280,720
+    - Image: C:\Program Files\Google\Chrome\Application\chrome.exe
+      CommandLine: chrome.exe --window-position=-1920,0 --window-size=1920,1080 --app=https://a.example

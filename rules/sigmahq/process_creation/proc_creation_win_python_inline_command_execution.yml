@@ -23,7 +23,9 @@ detection:
               - 'python3.exe'
               - 'python2.exe'
     selection_cli:
-        CommandLine|contains: ' -c'
+        CommandLine|re|i: '\s-\w*c[\s"'']'
+    selection_code:
+        CommandLine|re|i: '(?:exec|eval|compile|__import__)\s*\(|base64|b64decode|zlib|marshal|ctypes|socket|urllib|urlopen|requests\.|http\.client|subprocess|os\.(?:system|popen|exec|spawn|startfile)|pty\.|winreg|win32'
     filter_main_python_1: # Based on baseline
         ParentImage|startswith:
             - 'C:\Program Files\Python'
@@ -53,3 +55,17 @@ falsepositives:
     - Python libraries that use a flag starting with "-c". Filter according to your environment
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_python_inline_command_execution/info.yml
+changed:
+  why: '''python -c'' is what developers type all day. Now the code has to do what makes it interesting: decode, load, start programs or use the network.'
+  was: '592cd0dba0885676'
+tests:
+  match:
+    - Image: C:\Python312\python.exe
+      CommandLine: python -c "import socket,os;s=socket.socket()"
+    - Image: C:\Python312\python.exe
+      CommandLine: python.exe -c "exec(__import__('base64').b64decode('cHJpbnQoMSk='))"
+  ignore:
+    - Image: C:\Python312\python.exe
+      CommandLine: python -c "import sys; print(sys.version)"
+    - Image: C:\Python312\python.exe
+      CommandLine: python x.py --config a.json

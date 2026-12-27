@@ -35,5 +35,15 @@ detection:
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - Legitimate use by third party tools in order to investigate installed drivers
-level: medium # Level could be reduced to low if this utility is often used in your environment
+level: low # Level could be reduced to low if this utility is often used in your environment
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_driverquery_usage/info.yml
+changed:
+  why: One such command is ordinary work of administrators, installers or developers. It says something only together with others, and the story of an alert still shows it.
+  was: 'e2015b73f355a6b1'
+tests:
+  match:
+    - Image: C:\Windows\System32\driverquery.exe
+      ParentImage: C:\Windows\System32\cmd.exe
+  ignore:
+    - Image: C:\Windows\System32\ipconfig.exe
+      ParentImage: C:\Windows\System32\cmd.exe

@@ -25,8 +25,17 @@ detection:
             - ' /FO CSV'
             - ' -FO CSV'
     selection_special:
-        CommandLine|contains: 'whoami*>'
+        CommandLine|re|i: '(?:^|[^\w-])whoami(?:\.exe)?["'']?(?:\s[^|&;>]*>\s*[^&\s]|>\s*[^&\s]|\s.*>\s*["'']?(?:[a-z]:\\|\\\\|%))'
     condition: all of selection_main_* or selection_special
 falsepositives:
     - Unknown
 level: medium
+changed:
+  why: '''whoami'' and ''>'' anywhere in the command were enough.'
+  was: '7f12edf37316b441'
+tests:
+  match:
+    - CommandLine: cmd.exe /c whoami /all > C:\Users\Public\w.txt
+    - CommandLine: cmd.exe /c whoami>>out.txt
+  ignore:
+    - CommandLine: bash -c "whoami; ls 2>/dev/null"

@@ -14,30 +14,16 @@ logsource:
     product: windows
 detection:
     selection:
-        CommandLine:
-            - '*rundll32*.html,DllRegisterServer*'
-            - '*rundll32*.htm,DllRegisterServer*'
-            - '*rundll32*.txt,DllRegisterServer*'
-            - '*rundll32*.png,DllRegisterServer*'
-            - '*rundll32*.jpeg,DllRegisterServer*'
-            - '*rundll32*.jpg,DllRegisterServer*'
-            - '*rundll32 c:\programdata\\*.pdf*'
-            - '*rundll32 c:\programdata\\*.txt*'
-            - '*rundll32 c:\programdata\\*.jpg*'
-            - '*rundll32 c:\programdata\\*.png*'
-            - '*rundll32 c:\programdata\\*.jpeg*'
-            - '*rundll32 c:\users\public\\*.pdf*'
-            - '*rundll32 c:\users\public\\*.txt*'
-            - '*rundll32 c:\users\public\\*.jpg*'
-            - '*rundll32 c:\users\public\\*.png*'
-            - '*rundll32 c:\users\public\\*.jpeg*'
-            - '*rundll32*\\*.pdf*'
-            - '*rundll32*\\*.txt*'
-            - '*rundll32*\\*.jpg*'
-            - '*rundll32*\\*.png*'
-            - '*rundll32*\\*.jpeg*'
-            - '*rundll32*\\*.dat*'
-    selection1:
-            - '*rundll32*.Data*'
-    condition: selection and not selection1
-level: critical
+      CommandLine|re|i: rundll32(?:\.exe)?["']?\s+["']?[^"',&|]*\.(?:html?|txt|png|jpe?g|pdf|dat)["']?(?:\s*,|\s+#?\w)
+    condition: selection
+level: high
+changed:
+  why: Any rundll32 with a backslash and '.dat', '.txt' or '.png' somewhere later counted, also when that was only an argument. Now the library itself has to have such a name.
+  was: '625cb28214bd1bc0'
+tests:
+  match:
+    - CommandLine: rundll32 C:\ProgramData\a.jpg,DllRegisterServer
+    - CommandLine: rundll32.exe "C:\Users\Public\a.dat",#1
+    - CommandLine: rundll32 c:\users\public\a.pdf Start
+  ignore:
+    - CommandLine: rundll32.exe C:\app\tool.dll,Open C:\app\list.txt

@@ -1,0 +1,42 @@
+[package]
+name = "pidboss"
+version = "0.1.0"
+edition = "2021"
+description = "PIDboss: a small Windows kernel driver that blocks programs and guards the sensor"
+license = "Apache-2.0"
+publish = false
+
+# Apart from the sensor: it is built for the kernel, without Rust's standard library.
+[workspace]
+
+[[bin]]
+name = "pidboss"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+# In plain instructions: the kernel does not save the large registers that the
+# faster versions use.
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }
+windows-sys = { version = "0.61", features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Wdk_System_SystemServices",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
+    "Win32_System_Power",
+    "Win32_System_WindowsProgramming",
+] }
+
+[profile.dev]
+panic = "abort"
+opt-level = 1
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1

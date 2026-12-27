@@ -1,0 +1,25 @@
+id: installer-rollback-deleted
+title: Installer rollback file deleted by another program
+level: high
+author: Raven Tait, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_msi_rollback_script_deleted_by_non_msiexec_process.yml
+tags:
+  - attack.t1218.007
+  - attack.t1068
+logsource:
+  category: file_delete
+  product: windows
+detection:
+  selection:
+    TargetFilename|re|i: ^[a-z]:\\config\.msi\\[^\\]+\.rbs$
+  installer:
+    Image|endswith: \msiexec.exe
+  condition: selection and not installer
+tests:
+  match:
+    - Image: C:\Users\anna\FolderOrFileDeleteToSystem.exe
+      TargetFilename: C:\Config.Msi\1a6db9.rbs
+  ignore:
+    - Image: C:\Windows\system32\msiexec.exe
+      TargetFilename: C:\Config.Msi\70167.rbs

@@ -2,7 +2,7 @@
 
 `rules/core` was written for this project and is under its Apache License 2.0.
 
-`rules/sigmahq` and `rules-trial` are unmodified copies of detection rules from
+`rules/sigmahq` and `rules-trial` are copies of detection rules from
 the [SigmaHQ repository](https://github.com/SigmaHQ/sigma), commit
 `7e5653f48a85fd2e12f79f2ead7451776e49dce0` (2026-12-22). They are licensed under
 the [Detection Rule License 1.1](https://github.com/SigmaHQ/Detection-Rule-License),
@@ -16,7 +16,14 @@ that:
   in the `author` field, and any future console or export must keep it.
 
 `rules/exceptions.yml` and `rules/demoted.txt` hold this project's own tuning,
-kept apart so the public rules stay unmodified.
+kept apart from the public rules. On 2026-12-26 we also corrected 64 rules in
+`rules/sigmahq` that matched ordinary work. Each of these says under `changed` what we
+changed and why. All others are unmodified.
+
+24 rules in `rules/core` follow the idea of a public rule or query that did not fit as it
+was. Each names its author and links it. The names of the drivers in
+`vulnerable_driver_installed.yml` are from a SigmaHQ rule, so the Detection Rule License
+covers that list.
 
 ## Community rules
 
@@ -36,7 +43,7 @@ identifier were given one.
 
 `splunk` and `microsoft` were not written as Sigma. `rulelab convert` translated
 them from Splunk's and Microsoft's own query languages, so they are changed copies.
-We also corrected 184 of them that matched ordinary work. Each of these says under
+We also corrected 205 of them that matched ordinary work or could not match at all. Each of these says under
 `changed` what was wrong with the original.
 Each rule links its original first under `references`, keeps its author, and the
 license text is in its folder. `rules-trial/community/reasons.tsv` says why each of
@@ -52,11 +59,13 @@ object to, without letting it touch them:
 
 The folders `tsale` and `joesecurity` are under the GPL-3.0, not this project's Apache
 License. Each holds the license text. Their rules are copies that `rulelab adopt` changed
-on 2026-12-25 as described above. Passing them on, changed or not, means keeping their
+on 2026-12-25 as described above. On 2026-12-26 we also corrected two rules in
+`joesecurity`, and five in `mdecrevoisier` and one in `hayabusa`, which say so under `changed`. Passing them on, changed or not, means keeping their
 authors, that text and the GPL-3.0. They are separate files that the program only reads,
 so they can be left out without changing it.
 
 A community rule is active only if it is medium level or higher, stayed silent on
 every set of clean logs, caught at least one recorded attack, and does not
 repeat what another active rule says. Converted rules that match ordinary work, such
-as any use of one Windows tool, stay in trial even if they passed.
+as any use of one Windows tool, stay in trial even if they passed. We switched on 24 more
+after correcting them, because each then caught a recorded attack that nothing else did.

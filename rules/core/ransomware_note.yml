@@ -1,0 +1,24 @@
+id: ransomware-note
+title: File named like the note of known ransomware
+level: high
+author: David Dorsey, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/common_ransomware_notes.yml
+tags:
+  - attack.t1486
+logsource:
+  category: file_event
+  product: windows
+detection:
+  # A list of our own, only names that nobody gives to an ordinary file.
+  selection:
+    TargetFilename|re|i: \\(?:@?please_read_me@?|akira_readme|criticalbreachdetected|decrypt_instructions?|getyoufiles|how[ _]to[ _](?:back[ _]files|decrypt(?:[ _](?:my|your))?(?:[ _]files)?|recover(?:[ _](?:my|your))?[ _]files|restore(?:[ _](?:my|your))?[ _]files)|_?(?:help|howdo_text)_instructions?_?|!+_?read_?me_medusa_?!+|recover-[a-z0-9]{4,}-files|readme_for_decrypt|restore-my-files|ryukreadme)\.(?:txt|html?|hta|pdf)$
+  condition: selection
+tests:
+  match:
+    - TargetFilename: C:\Users\anna\Downloads\GetYouFiles.txt
+    - TargetFilename: C:\Data\Restore-My-Files.txt
+    - TargetFilename: C:\Data\HOW TO RESTORE YOUR FILES.txt
+  ignore:
+    - TargetFilename: C:\Program Files\PuTTY\README.txt
+    - TargetFilename: C:\Docs\how to restore a backup.txt

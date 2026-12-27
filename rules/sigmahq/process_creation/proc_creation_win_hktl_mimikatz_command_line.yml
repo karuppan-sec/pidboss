@@ -38,18 +38,25 @@ detection:
             - '::multirdp'  # ts module
     selection_module_names:
         CommandLine|contains:
-            - 'rpc::'
-            - 'token::'
-            - 'crypto::'
             - 'dpapi::'
             - 'sekurlsa::'
-            - 'kerberos::'
             - 'lsadump::'
             - 'privilege::'
-            - 'process::'
-            - 'vault::'
+    selection_common_names:
+        CommandLine|re|i: '(?:^|[^\w:])(?:rpc::(?:server|connect|enum|close)|token::(?:whoami|list|elevate|run|revert)|crypto::(?:capi|cng|certificates|certtostore|keys|scauth|sc|hash|system|providers|stores|extract|kutil|tpminfo)|kerberos::(?:ptt|ptc|golden|silver|list|tgt|purge|hash|clist|ask)|process::(?:list|exports|imports|start|stop|suspend|resume|runp?)|vault::(?:cred|list))(?:$|[^\w:(])'
     condition: 1 of selection_*
 falsepositives:
     - Unlikely
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_hktl_mimikatz_command_line/info.yml
+changed:
+  why: '''process::'', ''token::'', ''crypto::'' and others are also names in C++ and Rust code. They count only with a command that mimikatz has.'
+  was: 'e5e9080eede79d53'
+tests:
+  match:
+    - CommandLine: m.exe token::elevate "lsadump::sam" exit
+    - CommandLine: x.exe "kerberos::golden /user:a /domain:b"
+    - CommandLine: x.exe "vault::cred /patch"
+  ignore:
+    - CommandLine: rg -n "std::process::exit" src/main.rs
+    - CommandLine: rg "token::Token" src

@@ -1,0 +1,35 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows MSC EvilTwin Directory Path Manipulation
+id: 7f6b8a95-3fb7-429a-8c53-e5d4f8d92a10
+status: test
+description: The following analytic detects potential MSC EvilTwin loader exploitation, which manipulates directory paths with spaces to bypass security controls. The technique, described as CVE-2025-26633, involves crafting malicious MSC files that leverage MUIPath parameter manipulation. This detection focuses on suspicious MSC file execution patterns with unconventional command-line parameters, particularly those containing unusual spaces in Windows System32 paths or suspicious additional parameters after the MSC file. If confirmed malicious, this behavior could allow an attacker to execute arbitrary code with elevated privileges through DLL side-loading or path traversal techniques.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_msc_eviltwin_directory_path_manipulation.yml
+- https://securityintelligence.com/posts/new-threat-actor-water-gamayun-targets-telecom-finance/
+- https://www.ncsc.gov.uk/report/weekly-threat-report-12th-april-2024
+author: Michael Haag, Splunk
+date: 2025-04-17
+license: Apache-2.0
+tags:
+- attack.t1218
+- attack.t1036.005
+- attack.t1203
+logsource:
+  product: windows
+  category: process_creation
+detection:
+    selection:
+      Image|endswith: \mmc.exe
+      CommandLine|re|i: mmc\.exe.*(?:Windows\s+\\?System32|Program\s+Files\s+\\|Program\s+Files\s+\(\w+\)\s+\\|Progra~1\s+\\)
+    condition: selection
+level: high
+changed:
+  why: Our conversion doubled the backslashes in the pattern, so it never matched.
+  was: '2ccdf77a3793da96'
+tests:
+  match:
+    - Image: C:\Windows\System32\mmc.exe
+      CommandLine: '"C:\Windows\system32\mmc.exe" C:\Windows \System32\mock\WmiMgmt.msc '
+  ignore:
+    - Image: C:\Windows\System32\mmc.exe
+      CommandLine: '"C:\Windows\system32\mmc.exe" "C:\Windows\System32\WmiMgmt.msc" '

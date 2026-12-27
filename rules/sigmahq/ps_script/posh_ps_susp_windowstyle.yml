@@ -18,10 +18,8 @@ logsource:
     definition: 'Requirements: Script Block Logging must be enabled'
 detection:
     selection:
-        ScriptBlockText|contains|all:
-            - 'powershell'
-            - 'WindowStyle'
-            - 'Hidden'
+        ScriptBlockText|contains: 'powershell'
+        ScriptBlockText|re|i: '-w(?:in(?:dowstyle)?)?["'':=\s,]{1,6}h(?:idden)?(?:$|\W)|WindowStyle["'']?\s*[=,]\s*[^\s=]{0,60}Hidden'
     filter:
         ScriptBlockText|contains|all:
             - ':\Program Files\Amazon\WorkSpacesConfig\Scripts\'
@@ -31,3 +29,13 @@ falsepositives:
     - Unknown
 level: medium
 regression_tests_path: regression_data/rules/windows/powershell/powershell_script/posh_ps_susp_windowstyle/info.yml
+changed:
+  why: The three words anywhere in a script were enough. Now a window has to be told to stay hidden.
+  was: 'dce6bb80d436491c'
+tests:
+  match:
+    - ScriptBlockText: Start-Process powershell -WindowStyle Hidden -ArgumentList x
+  ignore:
+    - ScriptBlockText: '# powershell and hidden files
+
+        $s.WindowStyle = "Normal"'

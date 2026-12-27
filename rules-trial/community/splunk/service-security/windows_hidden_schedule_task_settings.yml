@@ -18,6 +18,6 @@ logsource:
 detection:
   selection:
     EventID: 4698
-    TaskContent|contains: '&lt;Hidden&gt;true&lt;/Hidden&gt;'
+    TaskContent|contains: <Hidden>true</Hidden>
   condition: selection
 level: high

@@ -269,4 +269,16 @@ detection:
 falsepositives:
     - One might need to exclude other internet browsers found in it's network or other applications like ones mentioned above from Microsoft Defender.
     - Ninite contacting githubusercontent.com
-level: high
+level: medium
+changed:
+  why: Many programs fetch their updates from GitHub, Cloudflare or Google's storage, and these sites are on the list. Worth a look, not an emergency.
+  was: '4930c5293e914c7b'
+tests:
+  match:
+    - DestinationHostname: datagroup.ddns.net
+      Image: C:\Temp\dcrat.exe
+      Initiated: 'true'
+  ignore:
+    - Image: C:\Program Files\Mozilla Firefox\firefox.exe
+      Initiated: 'true'
+      DestinationHostname: raw.githubusercontent.com

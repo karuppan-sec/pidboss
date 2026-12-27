@@ -4,6 +4,7 @@
 mod convert;
 mod expr;
 mod fields;
+mod keep;
 mod kql;
 mod spl;
 
@@ -11,6 +12,7 @@ use anyhow::{bail, Context, Result};
 use edr::engine::{Alert, Engine, Kind};
 use edr::sigma::{self, Level, Rule, RuleSet};
 use edr::{live, winlog};
+use keep::Corrections;
 use serde_yaml_ng::Value as Yaml;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -20,14 +22,13 @@ use std::{fs, thread};
 
 const USAGE: &str = "\
 Usage:
-  rulelab import <sigma-repo> <out-dir> [--demote <ids.txt>]
+  rulelab import <sigma-repo> <out-dir> [--demote <ids.txt>] [--keep <dir>]
       Copies loadable Windows rules into <out-dir>/active and <out-dir>/trial.
-  rulelab adopt <any-sigma-dir> <out-dir> --rules <dir>...
+  rulelab adopt <any-sigma-dir> <out-dir> --rules <dir>... [--keep <dir>]
       Copies loadable rules that --rules does not hold yet.
   rulelab convert <splunk | microsoft> <their-repo> <out-dir> --rules <dir>... [--keep <dir>]
       Converts their queries to Sigma and lists in report.tsv what cannot be.
       --rules says which rules we have and which fields our events know.
-      --keep <dir> names rules converted earlier. Those we changed stay changed.
   rulelab samples <sigma-repo> --rules <dir>...
       Checks rules against SigmaHQ's recorded attacks.
   rulelab baseline <evtx-dir> --rules <dir>...
@@ -45,7 +46,9 @@ Usage:
   rulelab events <file.evtx>
       Prints a log as JSON lines, the format `edr replay` reads.
   rulelab coverage --rules <dir>...
-      Lists MITRE ATT&CK techniques covered.";
+      Lists MITRE ATT&CK techniques covered.
+
+--keep <dir> names the present rules. Those we corrected stay corrected.";
 
 fn main() -> Result<()> {
     let mut words = Vec::new();
@@ -63,12 +66,13 @@ fn main() -> Result<()> {
             _ => words.push(arg),
         }
     }
+    let ours = keep.as_deref().map(Corrections::load).transpose()?.unwrap_or_default();
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["import", repo, out] => import(Path::new(repo), Path::new(out), demote.as_deref()),
-        ["adopt", dir, out] => adopt(Path::new(dir), Path::new(out), load(&rules)?),
+        ["import", repo, out] => import(Path::new(repo), Path::new(out), demote.as_deref(), &ours),
+        ["adopt", dir, out] => adopt(Path::new(dir), Path::new(out), load(&rules)?, &ours),
         ["convert", kind, repo, out] => {
             let known = load(&rules)?;
-            convert::run(kind, Path::new(repo), Path::new(out), &rules, &known, keep.as_deref())
+            convert::run(kind, Path::new(repo), Path::new(out), &rules, &known, ours)
         }
         #[cfg(windows)]
         ["compare-logs", dir] => compare_logs(Path::new(dir)),
@@ -101,7 +105,7 @@ fn load(dirs: &[PathBuf]) -> Result<Arc<RuleSet>> {
     Ok(Arc::new(RuleSet::new(all)))
 }
 
-fn import(repo: &Path, out: &Path, demote: Option<&str>) -> Result<()> {
+fn import(repo: &Path, out: &Path, demote: Option<&str>, ours: &Corrections) -> Result<()> {
     let demoted: BTreeSet<String> = match demote {
         Some(file) => fs::read_to_string(file)?
             .lines()
@@ -119,7 +123,7 @@ fn import(repo: &Path, out: &Path, demote: Option<&str>) -> Result<()> {
         ("rules-threat-hunting/windows", true),
     ] {
         for path in sigma::rule_files(&repo.join(folder))? {
-            let text = fs::read_to_string(&path)?;
+            let text = ours.apply(fs::read_to_string(&path)?)?;
             let rule = match Rule::parse(&text) {
                 Ok(r) => r,
                 Err(e) => {
@@ -136,11 +140,13 @@ fn import(repo: &Path, out: &Path, demote: Option<&str>) -> Result<()> {
                 bail!("duplicate id {} in {}", rule.id, path.display());
             }
             // Only settled, meaningful rules alert by default. The rest are
-            // kept for hunting and for promotion once they prove quiet.
-            let active = !hunting
-                && matches!(rule.status.as_str(), "stable" | "test")
-                && rule.level >= Level::Medium
-                && !demoted.contains(&rule.id);
+            // kept for hunting and for promotion once they prove quiet. What we
+            // corrected stays on, whatever its authors say about it.
+            let active = ours.has(&rule.id)
+                || !hunting
+                    && matches!(rule.status.as_str(), "stable" | "test")
+                    && rule.level >= Level::Medium
+                    && !demoted.contains(&rule.id);
             let tier = if active { "active" } else { "trial" };
             let to = out.join(tier).join(rule.category.replace(':', "-"));
             fs::create_dir_all(&to)?;
@@ -164,7 +170,7 @@ const PROCESS_FIELDS: [(&str, &str); 4] = [
 ];
 
 /// Takes over the usable rules of any Sigma collection that `known` lacks.
-fn adopt(dir: &Path, out: &Path, known: Arc<RuleSet>) -> Result<()> {
+fn adopt(dir: &Path, out: &Path, known: Arc<RuleSet>, ours: &Corrections) -> Result<()> {
     let mut ids: BTreeSet<String> = known.rules().iter().map(|r| r.id.clone()).collect();
     let mut titles: BTreeSet<String> = known.rules().iter().map(|r| r.title.to_lowercase()).collect();
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -190,6 +196,7 @@ fn adopt(dir: &Path, out: &Path, known: Arc<RuleSet>) -> Result<()> {
             let source = out.file_name().and_then(|s| s.to_str()).unwrap_or("adopted");
             text = format!("id: {source}-{name}\n{text}");
         }
+        let text = ours.apply(text)?;
         let outcome = match Rule::parse(&text) {
             Err(e) => format!("skipped: {}", e.root_cause()),
             Ok(r) if !winlog::supplies(&r.category) && !live::supplies(&r.category) => {

@@ -1,0 +1,25 @@
+id: fake-error-report
+title: Windows error report written by a program outside Windows
+level: high
+author: Onur Mustafa Erdogan, Splunk (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_error_report_created_in_reportqueue_manually.yml
+tags:
+  - attack.t1068
+  - attack.t1036
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    TargetFilename|re|i: \\ReportQueue\\.*\.wer$
+  usual:
+    Image|re|i: '^[a-z]:\\(?:windows|program files(?: \(x86\))?|programdata\\microsoft\\windows defender)\\'
+  condition: selection and not usual
+tests:
+  match:
+    - Image: C:\Users\anna\Desktop\ShieldBreak.exe
+      TargetFilename: C:\ProgramData\Microsoft\Windows\WER\ReportQueue\Kernel_c0000000_A\Report.wer
+  ignore:
+    - Image: C:\Windows\System32\WerFault.exe
+      TargetFilename: C:\ProgramData\Microsoft\Windows\WER\ReportQueue\AppCrash_a.exe_1\Report.wer

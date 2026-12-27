@@ -1,0 +1,33 @@
+id: injection-into-windows-tool
+title: Program copies rights out of a Windows tool that malware hides in
+level: medium
+author: 0xC0FFEEEE, Github Community (query); rewritten for PIDboss
+references:
+  - https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_process_injection_into_commonly_abused_processes.yml
+tags:
+  - attack.t1055
+logsource:
+  category: process_access
+  product: windows
+detection:
+  # Full access says nothing: every program gets it to what it starts itself. Services
+  # such as svchost.exe are left out, because security scanners look at them this way.
+  target:
+    TargetImage|re|i: \\(?:calc|calculatorapp|mspaint|notepad|regsvr32|werfault|win32calc|wordpad|wuauclt)\.exe$
+  duplicate:
+    GrantedAccess: '0x40'
+  installed:
+    SourceImage|re|i: '^[a-z]:\\(?:windows|program files(?: \(x86\))?|programdata\\microsoft)\\'
+  condition: target and duplicate and not installed
+tests:
+  match:
+    - SourceImage: C:\Users\anna\Downloads\a.exe
+      TargetImage: C:\Windows\System32\notepad.exe
+      GrantedAccess: '0x40'
+  ignore:
+    - SourceImage: C:\Users\anna\AppData\Local\Temp\is-1.tmp\a.tmp
+      TargetImage: C:\Windows\SysWOW64\regsvr32.exe
+      GrantedAccess: '0x1fffff'
+    - SourceImage: C:\scanner\scan64.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      GrantedAccess: '0x40'

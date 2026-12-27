@@ -23,14 +23,12 @@ detection:
     selection_pe:
         OriginalFileName: 'FX_VER_INTERNALNAME_STR'
     selection_cli:
+        - CommandLine|contains: ' -u '
+          CommandLine|re|i: '\s-f\s+\S.*\.dmp["'']?(?:\s.*)?\s\d+\s*$'
         - CommandLine|contains|all:
-              - ' -u ' # Short version of '--full'
-              - ' -f ' # Short version of '--name'
-              - '.dmp'
-        - CommandLine|contains|all:
-              - ' --full ' # Short version of '--full'
-              - ' --name ' # Short version of '--name'
-              - '.dmp'
+            - ' --full '
+            - ' --name '
+            - '.dmp'
     filter:
         Image|endswith: '\createdump.exe'
     condition: 1 of selection_* and not filter
@@ -38,3 +36,11 @@ falsepositives:
     - Command lines that use the same flags
 level: high
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_renamed_createdump/info.yml
+changed:
+  why: 'Database tools use the same switches: ''pg_restore -U postgres -f backup.dmp''. createdump ends with the number of the process.'
+  was: 'c17e36975ef70c4f'
+tests:
+  match:
+    - CommandLine: C:\Users\Public\c.exe -u -f C:\Users\Public\a.dmp 1234
+  ignore:
+    - CommandLine: '"C:\Program Files\PostgreSQL\16\bin\pg_restore.exe" -U postgres -d shop -f D:\backup\shop.dmp'

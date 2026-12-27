@@ -1,0 +1,45 @@
+# Converted to Sigma by rulelab from the query linked first under references.
+title: Windows Unusual Process Load Mozilla NSS-Mozglue Module
+id: 1a7e7650-b81d-492e-99d4-d5ab633afbdd
+status: test
+description: |-
+  The following analytic identifies an unusual or uncommon process loading Mozilla NSS-Mozglue libraries such as mozglue.dll and nss3.dll.
+  It leverages Sysmon Event logs, specifically monitoring EventCode 7, which tracks image loaded events.
+  Attackers may load these DLLs in order to decrypt browser-stored credentials without raising typical AV signatures.
+  Malware and stealers such as Vidar Stealer and Quasar RAT have been observed loading these DLLs.
+references:
+- https://github.com/splunk/security_content/blob/develop/detections/endpoint/windows_unusual_process_load_mozilla_nss_mozglue_module.yml
+- https://www.trendmicro.com/vinfo/nz/threat-encyclopedia/malware/trojanspy.win32.vidar.yxdftz
+author: Teoderick Contreras, Splunk
+date: 2021-05-13
+license: Apache-2.0
+tags:
+- attack.t1218.003
+logsource:
+  product: windows
+  category: image_load
+detection:
+    selection:
+      ImageLoaded|endswith:
+        - \mozglue.dll
+        - \nss3.dll
+    windows:
+      Image|re|i: ^[a-z]:\\windows\\
+    odd:
+      Image|re|i: ^[a-z]:\\(?:temp|perflogs|users\\public|\$recycle\.bin|windows\\(?:fonts|debug|media|tasks)|users\\[^\\]+\\(?:music|pictures|videos))\\[^\\]+\.(?:exe|scr|com|pif)$
+    filter:
+      Image|endswith: \csrss.exe
+    condition: selection and (windows or odd) and not filter
+level: high
+changed:
+  why: Every program that brings its own copy of these libraries matched, such as LibreOffice. Programs of Windows have no use for them, nor do single programs in drop folders.
+  was: 'e59974063d58204e'
+tests:
+  match:
+    - Image: C:\Windows\System32\regsvr32.exe
+      ImageLoaded: C:\Program Files\Mozilla Firefox\nss3.dll
+  ignore:
+    - Image: C:\Program Files\LibreOffice\program\soffice.bin
+      ImageLoaded: C:\Program Files\LibreOffice\program\nss3.dll
+    - Image: C:\Windows\System32\csrss.exe
+      ImageLoaded: C:\Program Files\Mozilla Firefox\mozglue.dll
