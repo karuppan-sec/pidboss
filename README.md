@@ -538,6 +538,9 @@ seconds, lost none even before.
   and by ordinary use in one virtual machine with Windows 10: installing, updating, refusing to stop,
   stopping with permission, coming back, restarting Windows and uninstalling. We did not try it against
   someone who attacks it.
+- The setup of version 0.1.0-alpha.1 was tried in one virtual machine with Windows 10 22H2 and one with
+  Windows 11 26H2, with Defender on: installing, updating and removing. After removing, only the data
+  folder was left.
 - We tried Sysmon next to PIDboss for one evening, in one virtual machine with Windows 11 26H2 and in
   ordinary use: installing, updating, restarting Windows, opening programs. While 17 programs were opened
   in a row, the sensor took 2.8% of one processor core and Sysmon 1.5%. That Sysmon names an attacker is
