@@ -4,6 +4,14 @@
 // page as text through el(), never as HTML.
 
 const LEVELS = ["informational", "low", "medium", "high", "critical"];
+const LEVEL_MEANS = {
+  critical: "Rarely harmless. Look at it right away.",
+  high: "Often an attack, sometimes an administrator's work. Look at it today.",
+  medium: "Unusual, but there are ordinary reasons too. Look at it when there is time.",
+  low: "A small sign. It matters mostly together with others.",
+  informational: "Good to know. Not a warning by itself.",
+};
+const INCIDENT_MEANS = "Several signs in one chain of programs that together look like an attack.";
 const ONLINE_MS = 90_000;
 const REFRESH_MS = 5_000;
 
@@ -61,7 +69,7 @@ function levelLabel(alert) {
   const incident = alert.kind === "incident";
   const level = LEVELS.includes(alert.level) ? alert.level : "informational";
   const label = incident ? "Incident" : level === "informational" ? "Info" : level;
-  return el("span", { class: `level ${level}` }, label);
+  return el("span", { class: `level ${level}`, title: incident ? INCIDENT_MEANS : LEVEL_MEANS[level] }, label);
 }
 
 function dialog(...content) {
@@ -234,7 +242,50 @@ async function alertsView(view) {
 
 // --- overview
 
+// What the numbers on the first page mean, for whoever has not built this.
+const TILES = {
+  incidents: ["Open incidents", "critical", "PIDboss adds up the alerts in one chain of programs on one machine: critical counts 100 points, high 60, medium 30, low 10, and each attack technique counts once. At 100 points they become one incident. Look here first."],
+  critical: ["Critical alerts", "critical", "One finding that is rarely harmless, such as passwords being copied from memory. Look at these right away. Incidents are counted on their own."],
+  high: ["High alerts", "high", "Often an attack, sometimes an administrator's work. Look at these today. A click shows critical ones, too."],
+  medium: ["Medium alerts", "medium", "Unusual, but there are ordinary reasons too. Look at these when there is time, or when they belong to an incident. A click shows everything from medium up."],
+  suggested: ["Suggestions for your rules", null, "Decisions that would make PIDboss quieter or sharper: rules that you keep dismissing, rules that flood you, rules on trial that proved quiet, and exceptions nobody needs any more."],
+  online: ["Machines online", null, "Machines that reported within the last 90 seconds, of all that you added. One that is missing is switched off, has no connection to this server, or its sensor does not run."],
+};
+const OPEN_MEANS = "Open means that nobody has marked it as resolved or as a false alarm yet.";
+
+/// Something with an explanation that shows when the mouse or the keyboard
+/// gets there. The Escape key hides it again.
+function explained(node, id, text) {
+  node.setAttribute("aria-describedby", `tip-${id}`);
+  const tip = el("div", { class: "tip", role: "tooltip", id: `tip-${id}` }, text);
+  const again = () => box.classList.remove("hushed");
+  // Where there is no room to the right, it opens to the left.
+  const turn = () => box.classList.toggle("leftward", box.getBoundingClientRect().left + tip.offsetWidth > document.documentElement.clientWidth - 8);
+  const box = el("div", { class: "explained", onmouseenter: turn, onfocusin: turn, onmouseleave: again, onfocusout: again }, node, tip);
+  return box;
+}
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") for (const box of document.querySelectorAll(".explained")) box.classList.add("hushed");
+});
+
 async function overviewView(view) {
+  // The tiles stay in place while their numbers change. Otherwise an
+  // explanation would vanish under the mouse every few seconds.
+  const tiles = Object.fromEntries(Object.entries(TILES).map(([name, [title, , means]]) => {
+    const preset = { incidents: { kind: "incident" }, critical: { level: "4" }, high: { level: "3" }, medium: { level: "2" } }[name];
+    const number = el("b");
+    const open = () => { if (preset) Object.assign(filter, { state: "open", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset); };
+    const link = el("a", { class: "tile", href: { suggested: "#rules/suggestions", online: "#machines" }[name] ?? "#alerts", onclick: open }, number, title);
+    return [name, { number, box: explained(link, name, el("p", {}, means, preset && ` ${OPEN_MEANS}`)) }];
+  }));
+  const lists = { incidents: el("div"), alerts: el("div") };
+  const put = (name, value) => {
+    const { number, box } = tiles[name];
+    number.textContent = value;
+    number.className = value > 0 && TILES[name][1] ? TILES[name][1] : "plain-number";
+    if (name === "suggested") box.hidden = !value;
+  };
   const draw = async () => {
     const [state, suggested, incidents, alerts] = await Promise.all([
       api("/api/overview"),
@@ -243,27 +294,27 @@ async function overviewView(view) {
       api(query({ state: "open", level: 3 })),
     ]);
     const online = state.machines.filter((m) => state.now - m.last_seen < ONLINE_MS).length;
-    const open = (preset) => () => { Object.assign(filter, { state: "open", kind: "", level: "", machine: "", search: "", rule: "", program: "" }, preset); };
-    const tile = (count, text, preset, colour) =>
-      el("a", { class: "tile", href: "#alerts", onclick: open(preset) }, el("b", { class: count > 0 ? colour : null }, count), text);
     const go = (alert) => () => { location.hash = `alert/${alert.id}`; };
-    const list = (items, none) =>
-      el("div", { class: "list" }, items.length ? items.slice(0, 8).map((a) => row(a, state.now, go(a))) : el("p", { class: "empty" }, none));
-    view.replaceChildren(
-      el("div", { class: "tiles" },
-        tile(state.incidents, "Open incidents", { kind: "incident" }, "critical"),
-        tile(state.levels[4], "Critical alerts", { level: "4" }, "critical"),
-        tile(state.levels[3], "High alerts", { level: "3" }, "high"),
-        tile(state.levels[2], "Medium alerts", { level: "2" }, "medium"),
-        suggested.length > 0 && el("a", { class: "tile", href: "#rules/suggestions" }, el("b", {}, suggested.length), "Suggestions for your rules"),
-        el("a", { class: "tile", href: "#machines" }, el("b", {}, `${online} of ${state.machines.length}`), "Machines online")),
-      el("h2", {}, "Open incidents"),
-      list(incidents, "No open incidents."),
-      el("h2", {}, "Latest serious alerts"),
-      list(alerts.filter((a) => a.body.kind !== "incident"), "No open alerts at high or critical level."),
-    );
+    const list = (name, items, none) => {
+      const fresh = el("div", { class: "list" }, items.length ? items.slice(0, 8).map((a) => row(a, state.now, go(a))) : el("p", { class: "empty" }, none));
+      if (!lists[name].firstChild?.isEqualNode(fresh)) lists[name].replaceChildren(fresh);
+    };
+    put("incidents", state.incidents);
+    put("critical", state.levels[4]);
+    put("high", state.levels[3]);
+    put("medium", state.levels[2]);
+    put("suggested", suggested.length);
+    put("online", `${online} of ${state.machines.length}`);
+    list("incidents", incidents, "No open incidents.");
+    list("alerts", alerts.filter((a) => a.body.kind !== "incident"), "No open alerts at high or critical level.");
   };
   await draw();
+  view.append(
+    el("div", { class: "tiles" }, Object.values(tiles).map((t) => t.box)),
+    el("details", { class: "touch-help" }, el("summary", {}, "What do these numbers mean?"),
+      el("dl", {}, Object.values(TILES).map(([title, , means]) => [el("dt", {}, title), el("dd", {}, means)]))),
+    el("h2", {}, "Open incidents"), lists.incidents,
+    el("h2", {}, "Latest serious alerts"), lists.alerts);
   return draw;
 }
 
@@ -271,26 +322,26 @@ async function overviewView(view) {
 
 async function addMachine() {
   const { code } = await api("/api/enrollment", {});
-  const command = `.\\edr.exe enroll ${code}`;
   const copy = el("button", {
     class: "main",
     onclick: async () => {
       // Only pages on this machine or over https may use the clipboard API.
-      if (navigator.clipboard) await navigator.clipboard.writeText(command);
+      if (navigator.clipboard) await navigator.clipboard.writeText(code);
       else {
         getSelection().selectAllChildren(text);
         document.execCommand("copy");
       }
       copy.textContent = "Copied";
     },
-  }, "Copy command");
-  const text = el("pre", {}, command);
+  }, "Copy code");
+  const text = el("pre", {}, code);
   dialog(
     el("h1", {}, "Add a machine"),
-    el("p", {}, "On that machine, open PowerShell as administrator in the folder with edr.exe and run this. It works once, within the next hour."),
+    el("p", {}, "On that machine, start PIDboss-Setup.exe and paste this code. It works once, within the next hour."),
     text,
-    el("p", {}, "Then run this. Choose user mode, which works on every PC. Kernel mode is an experiment, just for fun: do not turn off Windows' driver signature checks for it."),
-    el("pre", {}, ".\\edr.exe install"),
+    el("details", {}, el("summary", {}, "Without the installer"),
+      el("p", {}, "Open PowerShell as administrator in the folder with edr.exe and the rules. Run these, with the code in place of <code>. Choose user mode, which works on every PC. Kernel mode is an experiment, just for fun: do not turn off Windows' driver signature checks for it."),
+      el("pre", {}, ".\\edr.exe enroll <code>\n.\\edr.exe install")),
     el("div", { class: "actions" }, copy, el("button", { onclick: () => $("dialog").close() }, "Close")),
   );
 }
@@ -325,6 +376,20 @@ function modeLine(s) {
   return "kernel" in s && el("div", { class: "dim", title: "Works on every PC. Programs cannot be blocked before they start." }, "user mode");
 }
 
+// Sensors from before the guard, or installed without it, say nothing here.
+function guardLine(m, now) {
+  const g = m.status?.guard;
+  if (!g) return null;
+  const online = now - m.last_seen < ONLINE_MS;
+  const silent = now - m.guard_seen >= ONLINE_MS;
+  return [
+    m.open_until > now && el("div", { class: "high" }, `can be stopped until ${new Date(m.open_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`),
+    silent && online && el("div", { class: "high", title: "The sensor runs, but the service that looks after it has not reported." }, "its guard is silent"),
+    !silent && !online && el("div", { class: "critical", title: "The guard on this machine still reports, but the sensor does not." }, "only its guard reports"),
+    !silent && online && el("div", { class: "dim", title: g.witness ? "The sensor, a second service and a check every minute keep each other running. Sysmon records who reaches for them." : "The sensor, a second service and a check every minute keep each other running. With Sysmon next to them, PIDboss could also say who tried to stop it." }, g.witness ? "guarded, Sysmon watches" : "guarded"),
+  ];
+}
+
 async function machinesView(view) {
   const draw = async () => {
     const { machines, now } = await api("/api/overview");
@@ -338,6 +403,7 @@ async function machinesView(view) {
           s.isolated && el("div", { class: "high" }, "isolated"),
           s.isolation_restored > 0 && el("div", { class: "critical", title: "The sensor found the filters gone and put them back." }, `someone broke the isolation ${plural(s.isolation_restored, "time")}`),
           modeLine(s),
+          guardLine(m, now),
           !online && el("div", { class: "dim" }, `last seen ${ago(m.last_seen, now)}`)),
         el("td", {}, m.open),
         el("td", {}, number(s.rules), typeof s.rules === "number" && el("div", { class: m.current ? "good" : "dim" },
@@ -347,6 +413,7 @@ async function machinesView(view) {
         el("td", {},
           s.responds === true && el("button", { class: s.isolated ? "main" : "plain", onclick: () => orderIsolation(m, s.isolated === true, null, async () => { await draw(); hurryWhile(() => true, draw); }) }, s.isolated ? "Reconnect…" : "Isolate…"),
           s.responds === true && el("button", { class: "plain", onclick: () => { location.hash = `remote/${m.id}`; } }, "Commands"),
+          s.guard && el("button", { class: "plain", onclick: () => orderUnlock(m, m.open_until > now, async () => { await draw(); hurryWhile(() => true, draw); }) }, m.open_until > now ? "Protect again…" : "Allow stopping…"),
           el("button", { class: "plain", onclick: () => removeMachine(m, draw) }, "Remove")));
     };
     view.replaceChildren(

@@ -1,0 +1,24 @@
+id: kerberos-many-computers
+title: One user reached for many computers at once
+level: medium
+description: >
+  Tools that search a network for open shares or for signed-in administrators ask for a
+  ticket to each computer. So do some tools of administrators.
+tags: [attack.discovery, attack.t1135, attack.t1018]
+logsource: {service: security, product: windows}
+detection:
+  ticket:
+    EventID: 4769
+    Status: '0x0'
+    ServiceName|endswith: '$'
+  filter_computers:
+    TargetUserName|contains: '$@'
+  timeframe: 5m
+  condition: ticket and not filter_computers | count(ServiceName) by TargetUserName >= 30
+falsepositives:
+  - Administrators who install software or make an inventory over the network
+tests:
+  match:
+    - {EventID: 4769, Status: '0x0', ServiceName: 'PC-7$', TargetUserName: anna@EXAMPLE.ORG}
+  ignore:
+    - {EventID: 4769, Status: '0x0', ServiceName: 'PC-7$', TargetUserName: 'PC-8$@EXAMPLE.ORG'}

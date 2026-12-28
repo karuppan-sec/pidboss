@@ -46,8 +46,23 @@ detection:
             - '\net1.exe'
             - '\netsh.exe'
             - '\InstallUtil.exe'
-    condition: selection and not filter
+    filter_winrar_setup:
+        OriginalFileName: 'WinRAR.exe'
+        Image|re|i: '\\winrar-x(?:32|64)-[0-9]{3}[a-z]{0,4}\.exe$'
+    condition: selection and not filter and not filter_winrar_setup
 falsepositives:
     - Custom applications use renamed binaries adding slight change to binary name. Typically this is easy to spot and add to whitelist
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_renamed_binary/info.yml
+changed:
+  why: 'The setup program of WinRAR says that it is WinRAR.'
+  was: '58c4e4344296829f'
+tests:
+  match:
+    - OriginalFileName: 'WinRAR.exe'
+      Image: 'C:\Users\Public\svchost.exe'
+    - OriginalFileName: 'Cmd.Exe'
+      Image: 'C:\Users\Public\winrar-x64-611.exe'
+  ignore:
+    - OriginalFileName: 'WinRAR.exe'
+      Image: 'C:\Users\anna\Downloads\winrar-x32-611d.exe'

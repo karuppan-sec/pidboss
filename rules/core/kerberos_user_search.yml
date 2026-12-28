@@ -1,0 +1,22 @@
+id: kerberos-user-search
+title: Somebody searches for account names that exist
+level: high
+description: >
+  A domain controller was asked for many accounts that do not exist. The answers tell
+  an attacker which names are real, without a single failed sign-in.
+tags: [attack.reconnaissance, attack.t1589.002, attack.discovery, attack.t1087.002]
+logsource: {service: security, product: windows}
+detection:
+  unknown_account:
+    EventID: 4768
+    # KDC_ERR_C_PRINCIPAL_UNKNOWN
+    Status: '0x6'
+  filter_computers:
+    TargetUserName|endswith: '$'
+  timeframe: 5m
+  condition: unknown_account and not filter_computers | count(TargetUserName) by IpAddress >= 10
+tests:
+  match:
+    - {EventID: 4768, Status: '0x6', TargetUserName: admin1, IpAddress: '::ffff:10.0.1.15'}
+  ignore:
+    - {EventID: 4768, Status: '0x0', TargetUserName: anna, IpAddress: '::ffff:10.0.1.15'}

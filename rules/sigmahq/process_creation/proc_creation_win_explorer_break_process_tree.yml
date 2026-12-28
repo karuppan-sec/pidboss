@@ -30,4 +30,14 @@ detection:
     condition: 1 of selection_*
 falsepositives:
     - Unknown
-level: medium
+level: low
+changed:
+  why: 'Windows itself starts the desktop this way for every folder window in a process of its own, and whenever an administrator opens one. On its own, this says little.'
+  was: '7a5bcda59cc27492'
+tests:
+  match:
+    - Image: 'C:\Windows\explorer.exe'
+      CommandLine: 'explorer.exe /root,"C:\Users\Public\x.exe"'
+  ignore:
+    - Image: 'C:\Windows\explorer.exe'
+      CommandLine: 'C:\Windows\explorer.exe'

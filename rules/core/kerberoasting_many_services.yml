@@ -1,0 +1,26 @@
+id: kerberoasting-many-services
+title: One user asked for weakly protected tickets of many services
+level: high
+description: >
+  Such tickets can be taken away and the passwords of the service accounts guessed at
+  leisure. Give these accounts long random passwords, and switch RC4 off.
+tags: [attack.credential-access, attack.t1558.003]
+logsource: {service: security, product: windows}
+detection:
+  weak_ticket:
+    EventID: 4769
+    Status: '0x0'
+    TicketEncryptionType: ['0x17', '0x18']
+  filter_computers:
+    - ServiceName|endswith: '$'
+    - ServiceName: krbtgt
+  timeframe: 10m
+  condition: weak_ticket and not filter_computers | count(ServiceName) by TargetUserName >= 5
+tests:
+  match:
+    - {EventID: 4769, Status: '0x0', TicketEncryptionType: '0x17', ServiceName: sql-service, TargetUserName: anna@EXAMPLE.ORG}
+    # Attackers can get a computer account, too.
+    - {EventID: 4769, Status: '0x0', TicketEncryptionType: '0x17', ServiceName: sql-service, TargetUserName: 'PC-7$@EXAMPLE.ORG'}
+  ignore:
+    - {EventID: 4769, Status: '0x0', TicketEncryptionType: '0x12', ServiceName: sql-service, TargetUserName: anna@EXAMPLE.ORG}
+    - {EventID: 4769, Status: '0x0', TicketEncryptionType: '0x17', ServiceName: 'PC-7$', TargetUserName: anna@EXAMPLE.ORG}

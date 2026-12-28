@@ -20,7 +20,8 @@ server reads them when it starts, so restart it after updating them. Without
 
 On first start it writes a setup code to `data/setup-code`. The portal asks for it
 before you choose the password, so nobody else on the network can claim the
-server. To add a machine, choose Machines, then Add a machine, in the portal.
+server. To add a machine, choose Machines, then Add a machine, in the portal. The steps from the
+download to the first alert are in [INSTALL.md](../INSTALL.md).
 
 ## Managing rules
 

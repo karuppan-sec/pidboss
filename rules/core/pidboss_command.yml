@@ -1,0 +1,44 @@
+id: pidboss-command
+title: Command aims at switching off PIDboss
+level: high
+description: >
+  Someone typed or ran a command that stops, changes or deletes the services or
+  the check of PIDboss, or ends its programs. It shows who tried, even though
+  the guard repairs it.
+tags: [attack.defense-evasion, attack.t1562.001]
+logsource: {category: process_creation, product: windows}
+detection:
+  services:
+    CommandLine|contains: ['EdrSensor', 'EdrGuard']
+  services_deed:
+    CommandLine|contains: [' stop ', ' config ', ' delete ', ' sdset ', ' failure ', ' pause ', 'Stop-Service', 'Set-Service', 'Remove-Service', 'reg add', 'reg delete', 'reg.exe']
+  programs:
+    CommandLine|contains: ['taskkill', 'Stop-Process', 'wmic process', 'Image File Execution Options']
+  programs_name:
+    CommandLine|contains: ['edr.exe', 'edr-guard', ' edr', 'EdrSensor', 'EdrGuard']
+  task:
+    # Looking at it with /query harms nobody.
+    CommandLine|contains: ['/delete', '-delete', '/change', '-change', '/end', '-end', '/create', '-create', 'Unregister-ScheduledTask', 'Disable-ScheduledTask', 'Stop-ScheduledTask', 'Set-ScheduledTask']
+  task_name:
+    CommandLine|contains: 'PIDboss check'
+  filter_ours:
+    ParentImage|endswith: ['\edr.exe', '\edr-guard.exe']
+    CommandLine|contains: 'schtasks'
+  condition: ((services and services_deed) or (programs and programs_name) or (task and task_name)) and not filter_ours
+falsepositives:
+  - Someone who updates or removes PIDboss after allowing it in the portal
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\sc.exe', CommandLine: 'sc  stop EdrSensor', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\sc.exe', CommandLine: 'sc.exe config EdrGuard start= disabled', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\taskkill.exe', CommandLine: 'taskkill /f /im edr.exe /im edr-guard.exe', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /delete /tn "PIDboss check" /f', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe', CommandLine: 'powershell Stop-Service EdrSensor -Force', ParentImage: 'C:\Windows\explorer.exe'}
+    - {Image: 'C:\Windows\System32\reg.exe', CommandLine: 'reg add HKLM\SYSTEM\CurrentControlSet\Services\EdrSensor /v Start /t REG_DWORD /d 4 /f', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\cmd.exe', CommandLine: 'cmd /c schtasks /query /tn "PIDboss check" & schtasks -change /tn "PIDboss check" /disable', ParentImage: 'C:\Windows\explorer.exe'}
+  ignore:
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: 'schtasks /query /tn "PIDboss check" /xml', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\sc.exe', CommandLine: 'sc query EdrSensor', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Windows\System32\schtasks.exe', CommandLine: '"C:\Windows\System32\schtasks.exe" /create /tn "PIDboss check" /xml C:\ProgramData\edr\check.xml /f', ParentImage: 'C:\Program Files\edr\edr-guard.exe'}
+    - {Image: 'C:\Windows\System32\taskkill.exe', CommandLine: 'taskkill /im notepad.exe', ParentImage: 'C:\Windows\System32\cmd.exe'}
+    - {Image: 'C:\Program Files\edr\edr-guard.exe', CommandLine: '"C:\Program Files\edr\edr-guard.exe" check', ParentImage: 'C:\Windows\System32\svchost.exe'}

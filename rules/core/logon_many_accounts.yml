@@ -1,0 +1,23 @@
+id: logon-many-accounts
+title: One address tried to sign in to many accounts
+level: high
+description: >
+  Somebody tries a few common passwords on every account, one by one, so that no
+  single account is locked. Look whether a sign-in from the same address worked.
+tags: [attack.credential-access, attack.t1110.003]
+logsource: {service: security, product: windows}
+detection:
+  failed:
+    EventID: 4625
+  filter_computers:
+    TargetUserName|endswith: '$'
+  timeframe: 10m
+  condition: failed and not filter_computers | count(TargetUserName) by IpAddress >= 8
+falsepositives:
+  - A terminal server or gateway through which many people sign in on a bad morning
+tests:
+  match:
+    - {EventID: 4625, TargetUserName: anna, IpAddress: 192.0.2.7}
+  ignore:
+    - {EventID: 4625, TargetUserName: 'PC-7$', IpAddress: 192.0.2.7}
+    - {EventID: 4624, TargetUserName: anna, IpAddress: 192.0.2.7}

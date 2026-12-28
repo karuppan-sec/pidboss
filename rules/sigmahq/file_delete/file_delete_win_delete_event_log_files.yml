@@ -16,7 +16,34 @@ detection:
     selection:
         TargetFilename|startswith: 'C:\Windows\System32\winevt\Logs\'
         TargetFilename|endswith: '.evtx'
-    condition: selection
+    service:
+        Image: 'C:\Windows\System32\svchost.exe'
+        TargetFilename|contains: '\Microsoft-Windows-'
+    important:
+        TargetFilename|contains:
+            - 'PowerShell'
+            - 'RemoteDesktop'
+            - 'Sysmon'
+            - 'TaskScheduler'
+            - 'TerminalServices'
+            - 'Windows Defender'
+            - 'WinRM'
+            - 'WMI-Activity'
+    condition: selection and (important or not service)
 falsepositives:
     - Unknown
 level: medium
+changed:
+  why: 'The event log service replaces the files of minor logs by itself. Whoever has it empty a log is reported by that log.'
+  was: '2dc4b547effe68e0'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Windows\System32\winevt\Logs\Security.evtx'
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Windows\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx'
+    - Image: 'C:\Windows\System32\cmd.exe'
+      TargetFilename: 'C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeploymentServer%4Operational.evtx'
+  ignore:
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeploymentServer%4Operational.evtx'

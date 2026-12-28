@@ -22,8 +22,26 @@ detection:
             - 19
             - 20
             - 21
-    condition: selection
+    filter_main_removed:
+        Operation: 'Deleted'
+    condition: selection and not 1 of filter_main_*
 falsepositives:
     - Exclude legitimate (vetted) use of WMI event subscription in your network
 level: medium
 regression_tests_path: regression_data/rules/windows/wmi_event/sysmon_wmi_event_subscription/info.yml
+changed:
+  why: 'Taking a subscription away is no attack. Only new and changed ones count now.'
+  was: '25e6f744173f293d'
+tests:
+  match:
+    - EventID: 19
+      Operation: 'Created'
+      Name: '"x"'
+    - EventID: 21
+      Operation: 'Created'
+    - EventID: 20
+      Operation: 'Modified'
+  ignore:
+    - EventID: 19
+      Operation: 'Deleted'
+      Name: '"BVTFilter"'

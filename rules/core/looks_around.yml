@@ -1,0 +1,44 @@
+id: looks-around
+title: Many tools that show who and what is here, one after another
+level: medium
+description: >
+  Each of these commands is ordinary. Right after breaking in, attackers run many of them
+  to learn where they are, which rights they have and what else is in the network.
+tags: [attack.discovery, attack.t1033, attack.t1082, attack.t1087, attack.t1016, attack.t1049]
+logsource: {category: process_creation, product: windows}
+detection:
+  tool:
+    Image|endswith:
+      - '\whoami.exe'
+      - '\systeminfo.exe'
+      - '\hostname.exe'
+      - '\ipconfig.exe'
+      - '\arp.exe'
+      - '\route.exe'
+      - '\netstat.exe'
+      - '\nbtstat.exe'
+      - '\nltest.exe'
+      - '\quser.exe'
+      - '\qwinsta.exe'
+      - '\query.exe'
+      - '\tasklist.exe'
+      - '\klist.exe'
+      - '\cmdkey.exe'
+      - '\gpresult.exe'
+      - '\dsquery.exe'
+      - '\dsget.exe'
+      - '\driverquery.exe'
+  accounts:
+    Image|endswith: '\net.exe'
+    CommandLine|re|i: '\s(?:user|group|localgroup|accounts|view|share|use|session|config)\b'
+  timeframe: 5m
+  condition: tool or accounts | count(Image) by ProcessTree >= 5
+falsepositives:
+  - Somebody who looks for a fault in the network, and programs that make an inventory
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\whoami.exe', CommandLine: whoami /all, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\net.exe', CommandLine: net group "domain admins" /domain, ProcessTree: 100-1}
+  ignore:
+    - {Image: 'C:\Windows\System32\net.exe', CommandLine: net start spooler, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\ping.exe', CommandLine: ping 192.0.2.1, ProcessTree: 100-1}

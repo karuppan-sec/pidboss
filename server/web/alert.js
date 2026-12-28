@@ -7,9 +7,9 @@ const SVG = "http://www.w3.org/2000/svg";
 const NODE = { width: 188, height: 56, gapX: 18, gapY: 44 };
 const GROUP_FROM = 4;
 const WAITING = ["waiting", "sent"];
-const DOING = { connected: "Connected to", accepted: "Accepted from", looked_up: "Looked up", wrote: "Wrote", deleted: "Deleted", renamed: "Renamed", registry: "Changed in the registry" };
+const DOING = { connected: "Connected to", accepted: "Accepted from", looked_up: "Looked up", wrote: "Wrote", deleted: "Deleted", renamed: "Renamed", registry: "Changed in the registry", opened: "Reached into other programs", injected: "Started code in other programs" };
 const DOING_ORDER = Object.keys(DOING);
-const ACTION = { stop: "Stop program", freeze: "Freeze program", thaw: "Let program go on", block: "Block program", unblock: "Allow program again", command: "Command", quarantine: "Quarantine file", restore: "Put file back", isolate: "Isolate machine", release: "Reconnect machine", fingerprint: "Read file details" };
+const ACTION = { stop: "Stop program", freeze: "Freeze program", thaw: "Let program go on", block: "Block program", unblock: "Allow program again", command: "Command", quarantine: "Quarantine file", restore: "Put file back", isolate: "Isolate machine", release: "Reconnect machine", unlock: "Allow stopping PIDboss", lock: "Keep PIDboss running", fingerprint: "Read file details" };
 const OUTCOME = { waiting: "Waiting for the machine", sent: "Sent, waiting for the answer", done: "Done", failed: "Failed", cancelled: "Cancelled", expired: "Expired, the machine did not answer" };
 
 const exact = (ms) => `${new Date(ms).toLocaleTimeString()}.${String(ms % 1000).padStart(3, "0")}`;
@@ -273,6 +273,23 @@ function orderIsolation(machine, isolated, alertId, done) {
   }, done);
 }
 
+// The machine asks this server whether its services may be stopped. Someone who
+// has taken it over could click nothing here, and that is the point.
+function orderUnlock(machine, open, done) {
+  askThenOrder(open ? {
+    title: `Protect PIDboss on ${machine.name} again?`,
+    text: "Its services cannot be stopped any more, and start again if they were.",
+    button: "Protect",
+    orders: () => [{ machine: machine.id, alert: null, kind: "lock", target: {} }],
+  } : {
+    title: `Allow stopping PIDboss on ${machine.name}?`,
+    text: "For 15 minutes, an administrator of that machine can stop, update or uninstall it. After that it protects itself again, and starts again if it was only stopped.",
+    warning: "Do this only if you, or someone you know, is about to work on it.",
+    button: "Allow for 15 minutes",
+    orders: () => [{ machine: machine.id, alert: null, kind: "unlock", target: {} }],
+  }, done);
+}
+
 function actionTarget(a) {
   const t = a.target;
   if (a.kind === "command") return t.line;
@@ -435,7 +452,7 @@ function processPanel(p, data, page) {
       doings.map((kind) => {
         const latest = p.doings.latest.filter((d) => d.kind === kind);
         return el("details", { open: kind === "connected" || kind === "looked_up" },
-          el("summary", {}, `${DOING[kind]} (${p.doings.counts[kind].toLocaleString()})`),
+          el("summary", {}, `${DOING[kind] ?? kind} (${p.doings.counts[kind].toLocaleString()})`),
           el("ul", { class: "doings" }, latest.map((d) => el("li", { title: time(d.ts) }, d.what,
             kind === "wrote" && page.canAct && el("button", { class: "plain small", onclick: () => orderQuarantine(data.alert, d.what, null, page.reload) }, "Quarantine…")))),
           p.doings.counts[kind] > latest.length && el("p", { class: "dim" }, "Only the latest, without repeats."));
@@ -675,6 +692,7 @@ async function alertPage(view) {
         alert.state === "open" && [set("resolved", "Resolve", true), set("false_alarm", "False alarm"), set("open", "Save note")],
         ["resolved", "false_alarm"].includes(alert.state) && [set("open", "Reopen", true), set(alert.state, "Save note")],
         b.kind !== "incident" && el("button", { onclick: run(() => exceptionEditor({ rule: b.rule_id, title: b.title, alert: b }, load)) }, "Ignore from now on…"),
+        b.kind !== "incident" && (b.image || b.why?.length > 0) && el("a", { class: "aside", href: `#rules/new/alert/${id}`, title: "Opens the rule maker with what this alert says." }, "Make a rule from this"),
         el("button", { class: "plain", onclick: () => dialog(el("div", { class: "headed" }, el("h1", {}, "Everything the sensor sent"), copyButton(JSON.stringify(b, null, 2))), el("pre", { class: "tall" }, JSON.stringify(b, null, 2)), el("div", { class: "actions" }, el("button", { onclick: () => $("dialog").close() }, "Close"))) }, "Raw data")),
       b.kind === "incident" && el("p", { class: "dim" }, "To keep harmless incidents away, make exceptions for the alerts in it.")));
   };

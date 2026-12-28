@@ -1,5 +1,5 @@
 use edr::engine::{Alert, Engine, Kind};
-use edr::event::Event;
+use edr::event::{Event, Gaps};
 use edr::sigma::{self, Level, Rule, RuleSet};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -161,6 +161,95 @@ fn a_rule_off_trial_alerts_at_once() {
 }
 
 #[test]
+fn harmless_events_do_not_use_up_a_count() {
+    let mut engine = engine(shipped_rules());
+    let mut ts = 1_700_000_000_000_u64;
+    let mut stop = |engine: &mut Engine, what: &str| {
+        ts += 1_000;
+        let alerts = engine.process(event(json!({
+            "ts": ts, "category": "process_creation", "ProcessId": ts % 100_000, "ParentProcessId": 4711,
+            "ParentImage": r"C:\Users\Public\x.exe", "Image": r"C:\Windows\System32\net.exe", "CommandLine": format!("net stop {what}"),
+        })));
+        alerts.into_iter().filter(|a| a.rule_id == "stops-many-programs").collect::<Vec<_>>()
+    };
+    let when = json!([{"field": "command", "how": "contains", "value": "our-own"}]);
+    let tuning = json!({"exceptions": [{"id": 3, "rule": "stops-many-programs", "when": when}], "quiet": ["stops-many-programs"]});
+    engine.set_tuning(serde_json::from_value(tuning).unwrap());
+    assert!((0..20).all(|i| stop(&mut engine, &format!("our-own-backup-{i}")).is_empty()));
+    assert_eq!(engine.excepted.get(&3), Some(&20));
+    assert!((0..3).all(|i| stop(&mut engine, &format!("backup-{i}")).is_empty()));
+    let alerts = stop(&mut engine, "backup-3");
+    assert!(alerts.len() == 1 && alerts[0].quiet, "{alerts:?}");
+    assert!(alerts[0].why[0].starts_with("4 different values of CommandLine within 5 minutes, such as net stop backup-0"));
+    assert!(alerts[0].why.iter().all(|w| !w.contains("ProcessTree")), "{:?}", alerts[0].why);
+    // Off trial, it tells at the next chance.
+    engine.set_tuning(Default::default());
+    assert!((0..3).all(|i| stop(&mut engine, &format!("sql-{i}")).is_empty()));
+    assert!(stop(&mut engine, "sql-3").iter().any(|a| !a.quiet));
+}
+
+#[test]
+fn exceptions_on_a_log_record_hold_before_counting() {
+    let mut engine = engine(shipped_rules());
+    let when = json!([{"field": "detail", "how": "is", "value": "TargetUserName = kiosk"}]);
+    let tuning = json!({"exceptions": [{"id": 5, "rule": "accounts-locked", "when": when}]});
+    engine.set_tuning(serde_json::from_value(tuning).unwrap());
+    let mut locked = |user: &str, ts: u64| {
+        let alerts = engine.process(event(json!({
+            "ts": 1_700_000_000_000 + ts, "category": "service:security", "EventID": 4740, "TargetUserName": user,
+        })));
+        alerts.iter().filter(|a| a.rule_id == "accounts-locked").count()
+    };
+    let fired: Vec<usize> = ["anna", "bert", "carl", "dora", "kiosk", "kiosk", "emil"].iter().zip(1..).map(|(u, i)| locked(u, i * 1_000)).collect();
+    assert_eq!(fired, [0, 0, 0, 0, 0, 0, 1]);
+    assert_eq!(engine.excepted.get(&5), Some(&2));
+}
+
+/// All incoming connections belong to the same service, but not to the same
+/// attacker.
+#[test]
+fn each_group_that_was_counted_is_told() {
+    let mut engine = engine(shipped_rules());
+    let mut connect = |ts: u64, address: &str| {
+        let alerts = engine.process(event(json!({
+            "ts": 1_700_000_000_000 + ts, "category": "network_connection", "ProcessId": 900, "ParentProcessId": 700,
+            "Image": r"C:\Windows\System32\svchost.exe", "Initiated": "false", "SourceIp": address, "SourcePort": 40_000 + ts,
+            "DestinationIp": "192.0.2.1", "DestinationPort": 3389,
+        })));
+        let told = alerts.iter().filter(|a| a.rule_id == "rdp-guessing");
+        told.map(|a| a.why.join("\n")).collect::<Vec<_>>()
+    };
+    let mut told = Vec::new();
+    for i in 0..60 {
+        told.extend(connect(i * 100, "203.0.113.9"));
+        told.extend(connect(i * 100 + 50, "198.51.100.7"));
+    }
+    assert_eq!(told.len(), 2, "{told:#?}");
+    assert!(told[0].contains("SourceIp = 203.0.113.9") && told[1].contains("SourceIp = 198.51.100.7"));
+}
+
+#[test]
+fn a_changed_rule_counts_anew() {
+    let rule = |count: &str| {
+        let text = format!(
+            "title: T\nid: t\nlevel: low\nlogsource: {{service: security}}\ndetection: {{s: {{EventID: 4625}}, timeframe: 10m, condition: s | {count}}}"
+        );
+        Arc::new(RuleSet::new(vec![Rule::parse(&text).unwrap()]))
+    };
+    let mut engine = Engine::new(rule("count() by IpAddress >= 20"));
+    let mut ts = 1_700_000_000_000_u64;
+    let mut fail = |engine: &mut Engine| {
+        ts += 1_000;
+        engine.process(event(json!({"ts": ts, "category": "service:security", "EventID": 4625, "IpAddress": "192.0.2.7", "TargetUserName": "anna"}))).len()
+    };
+    assert!((0..12).all(|_| fail(&mut engine) == 0));
+    engine.set_rules(rule("count() by IpAddress >= 20"));
+    assert!((0..7).all(|_| fail(&mut engine) == 0) && fail(&mut engine) == 1, "the same rule goes on");
+    engine.set_rules(rule("count() by IpAddress >= 3"));
+    assert!((0..2).all(|_| fail(&mut engine) == 0) && fail(&mut engine) == 1, "another one starts at zero");
+}
+
+#[test]
 fn rules_survive_being_shortened_for_sensors() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     for folder in ["rules", "rules-trial"] {
@@ -197,7 +286,8 @@ fn converted_rules_stay_quiet_on_ordinary_work() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
         for line in std::fs::read_to_string(path).unwrap().lines() {
             let event = serde_json::from_str(line).unwrap();
-            fired.extend(rules.matching(&event).iter().map(|(rule, _)| rule.title.clone()));
+            let hits = rules.matching(&event).into_iter().filter(|(rule, _)| rule.count.is_none());
+            fired.extend(hits.map(|(rule, _)| rule.title.clone()));
         }
     }
     let wanted = [
@@ -220,7 +310,7 @@ fn ordinary_work_raises_few_high_alerts() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
         for line in std::fs::read_to_string(path).unwrap().lines() {
             let event = serde_json::from_str(line).unwrap();
-            let high = rules.matching(&event).into_iter().filter(|(rule, _)| rule.level >= Level::High);
+            let high = rules.matching(&event).into_iter().filter(|(rule, _)| rule.level >= Level::High && rule.count.is_none());
             fired.extend(high.map(|(rule, _)| rule.title.clone()));
         }
     }
@@ -308,15 +398,152 @@ fn programs_renaming_their_own_files_are_not_ransomware() {
 
 #[test]
 fn repeats_are_suppressed_then_reported_again() {
-    let mut engine = engine(shipped_rules());
+    let text = "{title: t, id: x, level: high, logsource: {product: windows, category: file_event},
+                detection: {s: {TargetFilename|endswith: .x}, condition: s}}";
+    let mut engine = engine(vec![Rule::parse(text).unwrap()]);
     let mut count = |ts: u64| {
-        engine
-            .process(event(json!({
-                "ts": ts, "category": "process_access", "SourceProcessId": 10,
-                "SourceImage": r"C:\Temp\x.exe",
-                "TargetImage": r"C:\Windows\System32\lsass.exe", "GrantedAccess": "0x1010",
-            })))
-            .len()
+        let event = event(json!({
+            "ts": ts, "category": "file_event", "ProcessId": 10, "Image": r"C:\Temp\x.exe", "TargetFilename": "a.x",
+        }));
+        engine.process(event).len()
     };
     assert_eq!([count(1_000), count(2_000), count(70_000)], [1, 0, 1]);
+}
+
+#[test]
+fn ordinary_work_never_adds_up_to_an_alert() {
+    let rules: Vec<_> = rules_in("rules").into_iter().filter(|r| r.count.is_some()).collect();
+    assert!(rules.len() >= 15);
+    let mut engine = engine(rules);
+    for file in ["everyday.jsonl", "ordinary-developer.jsonl", "ordinary-home-office.jsonl"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file);
+        for line in std::fs::read_to_string(path).unwrap().lines() {
+            let alerts = engine.process(serde_json::from_str(line).unwrap());
+            assert!(alerts.is_empty(), "{alerts:?}");
+        }
+    }
+}
+
+/// Examples in a rule are single events. This plays as many as it takes.
+#[test]
+fn rules_that_count_fire_once_there_are_enough() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("rules/core");
+    let mut counting = 0;
+    for path in sigma::rule_files(&dir).unwrap() {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let rule = Rule::parse(&text).unwrap();
+        let Some(count) = rule.count.clone() else { continue };
+        counting += 1;
+        let raw: serde_json::Value = serde_yaml_ng::from_str(&text).unwrap();
+        let play = |number: usize, pause: u64, same: bool| -> usize {
+            let mut engine = engine(vec![Rule::parse(&text).unwrap()]);
+            let play_one = |i: usize| {
+                let mut e = raw["tests"]["match"][0].clone();
+                e["ts"] = json!(1_700_000_000_000 + i as u64 * pause);
+                e["category"] = json!(rule.category);
+                if let Some(of) = count.of.as_ref().filter(|_| !same) {
+                    // Rules look at endings, so another beginning is another value.
+                    e[of] = json!(format!("{i}{}", e[of].as_str().unwrap_or_default()));
+                }
+                engine.process(event(e)).len()
+            };
+            (0..number).map(play_one).sum()
+        };
+        let quick = count.within / (count.at_least as u64 + 1);
+        assert_eq!(play(count.at_least - 1, quick, false), 0, "{} fires too early", rule.id);
+        assert_eq!(play(count.at_least, quick, false), 1, "{} does not fire", rule.id);
+        assert_eq!(play(count.at_least * 3, quick / 4, false), 1, "{} repeats itself", rule.id);
+        assert_eq!(play(count.at_least * 3, count.within, false), 0, "{} counts what is long past", rule.id);
+        if count.of.is_some() {
+            assert_eq!(play(count.at_least * 2, quick / 2, true), 0, "{} counts the same twice", rule.id);
+        }
+    }
+    assert!(counting >= 15);
+}
+
+#[test]
+fn net_and_its_helper_alert_once() {
+    let rule = |id: &str, detection: &str| {
+        let text = format!("title: T\nid: {id}\nlevel: medium\nlogsource: {{category: process_creation}}\ndetection: {{s: {detection}, condition: s}}\n");
+        Rule::parse(&text).unwrap()
+    };
+    let rules = vec![rule("both", "{CommandLine|contains: ' group '}"), rule("helper", r"{Image|endswith: '\net1.exe'}")];
+    let mut engine = engine(rules);
+    let mut start = |ts: u64, pid: u32, parent: u32, image: &str, command: &str| -> Vec<String> {
+        let e = event(json!({"ts": ts, "category": "process_creation", "ProcessId": pid, "ParentProcessId": parent,
+            "Image": format!(r"C:\Windows\System32\{image}"), "CommandLine": command}));
+        engine.process(e).into_iter().map(|a| a.rule_id).collect()
+    };
+    start(1, 10, 1, "cmd.exe", "cmd");
+    assert_eq!(start(2, 20, 10, "net.exe", "net group admins"), ["both"]);
+    assert_eq!(start(3, 30, 20, "net1.exe", r"C:\Windows\system32\net1 group admins"), ["helper"], "only what net did not raise");
+    // Without net in between, it speaks for itself.
+    assert_eq!(start(4, 40, 10, "net1.exe", "net1 group admins"), ["both", "helper"]);
+}
+
+#[test]
+fn a_program_that_keeps_opening_another_is_told_once_an_hour() {
+    const MINUTE: u64 = 60_000;
+    let mut engine = engine(shipped_rules());
+    let mut start = |ts: u64, pid: u32, image: &str, user: &str| {
+        engine.process(event(json!({
+            "ts": ts, "category": "process_running", "ProcessId": pid, "Image": image, "User": user, "CommandLine": "",
+        })))
+    };
+    start(1, 700, r"C:\Windows\System32\lsass.exe", r"NT AUTHORITY\SYSTEM");
+    start(1, 10, r"C:\Temp\x.exe", r"PC\anna");
+    let mut open = |minute: u64, rights: &str| {
+        let alerts = engine.process(event(json!({
+            "ts": minute * MINUTE, "category": "process_access", "SourceProcessId": 10, "TargetProcessId": 700,
+            "GrantedAccess": rights,
+        })));
+        // Live events only name process IDs. The engine knows the rest.
+        assert!(alerts.iter().all(|a| a.image == r"C:\Temp\x.exe" && a.why.iter().any(|w| w.contains("lsass.exe"))));
+        alerts.len()
+    };
+    assert_eq!([open(1, "0x1010"), open(3, "0x1010"), open(50, "0x1010"), open(62, "0x1010")], [1, 0, 0, 1]);
+    assert_eq!([open(64, "0x1FFFFF"), open(66, "0x1FFFFF")], [1, 0], "other rights are news");
+    assert_eq!(open(67, "0x1fffff"), 0, "Sysmon writes the same in small letters");
+
+    // The same goes for a process that we cannot place, here because the log
+    // says that it started only later.
+    engine.process(event(json!({
+        "ts": 200 * MINUTE, "category": "process_creation", "ProcessId": 20, "Image": r"C:\Temp\y.exe", "CommandLine": "",
+    })));
+    let mut late = |minute: u64, record: u32| {
+        let alerts = engine.process(event(json!({
+            "ts": minute * MINUTE, "category": "process_access", "SourceProcessId": 20, "RecordNumber": record,
+            "SourceImage": r"C:\Temp\y.exe", "TargetImage": r"C:\Windows\System32\lsass.exe", "GrantedAccess": "0x1010",
+        })));
+        assert!(alerts.iter().all(|a| a.tree.is_none() && a.image == r"C:\Temp\y.exe"));
+        alerts.len()
+    };
+    assert_eq!([late(100, 1), late(100, 2), late(102, 3), late(161, 4)], [1, 0, 0, 1]);
+}
+
+#[test]
+fn a_rule_gets_what_it_needs_to_know() {
+    let text = "{title: t, id: x, level: high, logsource: {product: windows, category: image_load},
+                detection: {s: {ImageLoaded|endswith: .dll, Signed: 'false'}, condition: s}}";
+    let mut engine = engine(vec![Rule::parse(text).unwrap()]);
+    let mut looks = 0;
+    let mut load = |ts: u64, path: &str| {
+        let mut event = event(json!({
+            "ts": ts, "category": "image_load", "ProcessId": 10, "Image": "a.exe", "ImageLoaded": path,
+        }));
+        event.gaps = Gaps::VERSION.with(Gaps::SIGNATURE);
+        let found = engine.process_with(event, |e| {
+            looks += 1;
+            // First what costs little, then the rest.
+            if e.gaps.has(Gaps::VERSION) {
+                e.gaps = e.gaps.without(Gaps::VERSION);
+                return true;
+            }
+            e.fields.insert("Signed".into(), json!(path.contains("good").to_string()));
+            !std::mem::replace(&mut e.gaps, Gaps::NONE).is_empty()
+        });
+        found.len()
+    };
+    assert_eq!([load(1, "bad.dll"), load(200_000, "good.dll"), load(400_000, "bad.exe")], [1, 0, 0]);
+    assert_eq!(looks, 4, "nobody looks at a file that no rule cares about");
 }

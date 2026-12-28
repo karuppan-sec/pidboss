@@ -20,8 +20,20 @@ detection:
         Hash|contains: 'IMPHASH='
     filter_main_null:
         Hash|contains: 'IMPHASH=00000000000000000000000000000000'
+    filter_main_file_itself:
+        TargetFilename|re: '^[A-Za-z]:\\[^:]*$'
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - This rule isn't looking for any particular binary characteristics. As legitimate installers and programs were seen embedding hidden binaries in their ADS. Some false positives are expected from browser processes and similar.
 level: medium
 regression_tests_path: regression_data/rules/windows/create_stream_hash/create_stream_hash_ads_executable/info.yml
+changed:
+  why: 'Sysmon reports the file itself, too, whenever something is attached to it. Only a name with a second colon is hidden behind a file.'
+  was: '1e6f1f128e328d23'
+tests:
+  match:
+    - TargetFilename: 'C:\Users\anna\notes.txt:x.exe'
+      Hash: 'SHA256=01,IMPHASH=D60B77062898DC6BFAE7FE11A0F8806C'
+  ignore:
+    - TargetFilename: 'C:\Users\anna\Downloads\setup.exe'
+      Hash: 'SHA256=01,IMPHASH=D60B77062898DC6BFAE7FE11A0F8806C'

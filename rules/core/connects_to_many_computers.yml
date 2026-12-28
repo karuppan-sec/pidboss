@@ -1,0 +1,24 @@
+id: connects-to-many-computers
+title: Program connects to many computers in search of a way in
+level: medium
+description: >
+  The program tried ports for file sharing, remote control or administration on many
+  computers within minutes. That is how a network is searched for the next victim.
+tags: [attack.discovery, attack.t1046, attack.t1018, attack.lateral-movement, attack.t1021]
+logsource: {category: network_connection, product: windows}
+detection:
+  outgoing:
+    Initiated: 'true'
+    # SSH, RPC, file sharing, SQL Server, Remote Desktop, VNC, remote management
+    # and Active Directory's web service.
+    DestinationPort: [22, 135, 139, 445, 1433, 3389, 5900, 5985, 5986, 9389]
+  timeframe: 5m
+  condition: outgoing | count(DestinationIp) by ProcessId >= 20
+falsepositives:
+  - Programs that monitor or manage a network
+tests:
+  match:
+    - {Initiated: 'true', DestinationPort: 445, DestinationIp: 192.0.2.7, ProcessId: 4711, Image: 'C:\Users\Public\x.exe'}
+  ignore:
+    - {Initiated: 'true', DestinationPort: 443, DestinationIp: 192.0.2.7, ProcessId: 4711, Image: 'C:\Users\Public\x.exe'}
+    - {Initiated: 'false', DestinationPort: 445, DestinationIp: 192.0.2.7, ProcessId: 4, Image: System}

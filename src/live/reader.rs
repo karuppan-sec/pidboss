@@ -2,41 +2,109 @@
 //! throws away everything no detection needs. It sees tens of thousands of
 //! events per second, so it asks Windows nothing; see [`super::complete`].
 
-use super::etw::{self, Fields, Value};
-use crate::event::Event;
+use super::etw::{self, Fields};
+use super::kinds;
+use crate::event::{Event, Gaps};
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 use windows_sys::core::GUID;
+use windows_sys::Win32::Foundation::{GENERIC_ALL, GENERIC_EXECUTE, GENERIC_READ, GENERIC_WRITE};
+use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
+use windows_sys::Win32::System::Diagnostics::Etw::{EVENT_TRACE_FLAG_PROCESS, EVENT_TRACE_FLAG_THREAD};
+use windows_sys::Win32::System::SystemServices::MAXIMUM_ALLOWED;
+use windows_sys::Win32::System::Threading::*;
 
 pub const PROCESS: GUID = GUID::from_u128(0x22fb2cd6_0e7b_422b_a0c7_2fad1fd0e716);
-pub const NETWORK: GUID = GUID::from_u128(0x7dd42a49_5329_4832_8dfd_43d979153a88);
+/// Windows' TCP/IP itself. `Microsoft-Windows-Kernel-Network` would be the
+/// obvious source, but says nothing at all on Windows 11 26H2 (build 26300).
+pub const NETWORK: GUID = GUID::from_u128(0x2f07e2ee_15db_40f1_90ef_9d7ba282188a);
+const ACCEPTED: u16 = 1017;
+const CONNECTED: u16 = 1033;
+const DATAGRAM: u16 = 1169;
 pub const FILE: GUID = GUID::from_u128(0xedd08927_9cc4_4e65_b970_c2560fb5c289);
 pub const REGISTRY: GUID = GUID::from_u128(0x70eb4f03_c1de_4f73_a051_33d13d5413bd);
 pub const DNS: GUID = GUID::from_u128(0x1c95126e_7eea_49a9_a3fe_a378b03ddb4d);
+/// Reports calls that attackers like, such as one program opening another.
+pub const API_CALLS: GUID = GUID::from_u128(0xe02a841c_75a3_4fa7_afc8_ae09cf9b7f23);
 /// Classic kernel process events. Only these carry the command line.
 const CLASSIC_PROCESS: u128 = 0x3d6fa8d0_fe05_11d0_9dda_00c04fd7ba7c;
+/// Classic kernel thread events. `PROCESS` reports threads too, but Windows
+/// loses some of those, even when it has nothing else to do.
+const CLASSIC_THREAD: u128 = 0x3d6fa8d1_fe05_11d0_9dda_00c04fd7ba7c;
 
 const PROCESS_ID: u128 = etw::guid_u128(&PROCESS);
 const NETWORK_ID: u128 = etw::guid_u128(&NETWORK);
 const FILE_ID: u128 = etw::guid_u128(&FILE);
 const REGISTRY_ID: u128 = etw::guid_u128(&REGISTRY);
 const DNS_ID: u128 = etw::guid_u128(&DNS);
+const API_CALLS_ID: u128 = etw::guid_u128(&API_CALLS);
+
+/// Kinds of events that cost something, so only if some rule needs them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Extras {
+    /// Ordinary opens of existing files, not just new files.
+    pub file_access: bool,
+    /// Libraries that programs load.
+    pub image_load: bool,
+    /// Programs that open other programs.
+    pub process_access: bool,
+    /// Threads that programs start in other programs.
+    pub remote_thread: bool,
+}
+
+impl Extras {
+    pub fn of(wanted: &HashSet<String>) -> Extras {
+        Extras {
+            file_access: wanted.contains("file_access"),
+            image_load: wanted.contains("image_load"),
+            process_access: wanted.contains("process_access"),
+            remote_thread: wanted.contains("create_remote_thread"),
+        }
+    }
+
+    /// Whether these hold everything that `other` asks for.
+    pub fn cover(self, other: Extras) -> bool {
+        self.file_access >= other.file_access
+            && self.image_load >= other.image_load
+            && self.process_access >= other.process_access
+            && self.remote_thread >= other.remote_thread
+    }
+}
+
+/// Which classic kernel events to ask for.
+pub fn classic(extras: Extras) -> u32 {
+    EVENT_TRACE_FLAG_PROCESS | if extras.remote_thread { EVENT_TRACE_FLAG_THREAD } else { 0 }
+}
 
 /// Which events to ask each provider for: keywords and event IDs.
-pub const SOURCES: [(&GUID, u64, &[u16]); 5] = [
-    (&PROCESS, 0x10, &[1]),
-    (&NETWORK, 0x30, &[12, 15, 28, 31, 42, 58]),
-    (&FILE, 0x1c80, &[12, 26, 27, 30]),
-    (&REGISTRY, 0x7300, &[1, 2, 3, 5, 6]),
-    (&DNS, u64::MAX, &[3008]),
-];
+pub fn sources(extras: Extras) -> Vec<(&'static GUID, u64, Vec<u16>)> {
+    let process = if extras.image_load { (&PROCESS, 0x50, vec![1, 5]) } else { (&PROCESS, 0x10, vec![1]) };
+    let mut out = vec![
+        process,
+        // Beginnings and ends of connections, and what gets sent.
+        (&NETWORK, 0x1_0000_0004, vec![ACCEPTED, CONNECTED, DATAGRAM]),
+        (&FILE, 0x1c80, vec![12, 26, 27, 30]),
+        (&REGISTRY, 0x7300, vec![1, 2, 3, 5, 6]),
+        (&DNS, u64::MAX, vec![3008]),
+    ];
+    if extras.process_access {
+        // Its events have no keywords. Zero stands for all events.
+        out.push((&API_CALLS, 0, vec![5]));
+    }
+    out
+}
 
 const DIRECTORY_FILE: u64 = 1;
 const CREATED_NEW_KEY: u64 = 1;
+/// Windows' kernel acts as this process.
+const SYSTEM: u32 = 4;
+/// Programs cannot use addresses from here on.
+const KERNEL_SPACE: u64 = 1 << 63;
 /// A datagram flow is reported once in this time.
 const FLOW_MS: u64 = 60_000;
-/// A program opening the same file again is reported once in this time.
+/// A program doing the same to the same file or program again is reported once
+/// in this time.
 const REOPEN_MS: u64 = 600_000;
 /// After we fell behind, this long each process gets only so many events a
 /// second. File opens get less: they are the bulk, and few rules need them.
@@ -86,8 +154,7 @@ impl<K: std::hash::Hash + Eq, V> Recent<K, V> {
 
 pub struct Reader {
     own_pid: u32,
-    /// Report ordinary opens of existing files, not just new files.
-    file_access: bool,
+    extras: Extras,
     /// Until when each program gets only its share, so that one that does
     /// something over and over cannot make us lose what others do.
     busy_until: u64,
@@ -100,8 +167,12 @@ pub struct Reader {
     starting: HashMap<u32, Event>,
     /// How many processes each PID has stood for, to tell them apart.
     uses: HashMap<u32, u32>,
+    /// Running processes, and whether they have their first thread already.
+    /// That one always comes from outside.
+    threaded: HashMap<u32, bool>,
     /// Paths by kernel file object, as raw UTF-16.
     files: Recent<u64, Box<[u8]>>,
+    /// What programs opened or loaded lately, as fingerprints.
     reopened: HashSet<u64>,
     reopened_since: u64,
     hasher: RandomState,
@@ -118,16 +189,17 @@ pub struct Reader {
 }
 
 impl Reader {
-    pub fn new(own_pid: u32, file_access: bool, open_keys: fn() -> Vec<(u64, String)>) -> Self {
+    pub fn new(own_pid: u32, extras: Extras, open_keys: fn() -> Vec<(u64, String)>) -> Self {
         Reader {
             own_pid,
-            file_access,
+            extras,
             busy_until: 0,
             used: HashMap::new(),
             used_in: 0,
             skipped: 0,
             starting: HashMap::new(),
             uses: HashMap::new(),
+            threaded: HashMap::new(),
             files: Recent::new(MAX_OPEN_FILES),
             reopened: HashSet::new(),
             reopened_since: 0,
@@ -142,18 +214,23 @@ impl Reader {
 
     pub fn read(&mut self, from: Origin, f: &Fields) -> Option<Event> {
         let event = match from.provider {
+            // Counts first threads, which others can start on our behalf.
+            CLASSIC_THREAD => self.thread(from, f),
+            PROCESS_ID if from.id == 5 => self.library(from, f),
             // Without these, nothing else can be understood.
             PROCESS_ID | CLASSIC_PROCESS => return self.process(from, f),
+            // Windows notes a connection while any program runs, perhaps ours.
+            NETWORK_ID => self.network(from, f),
             // What we do ourselves is not news, and reporting it could loop.
             _ if from.pid == self.own_pid => None,
-            NETWORK_ID => self.network(from, f),
+            API_CALLS_ID => self.access(from, f),
             FILE_ID => self.file(from, f),
             REGISTRY_ID => self.registry(from, f),
             DNS_ID => self.dns(from, f),
             _ => None,
         }?;
         // Not always the process that was running when this was logged.
-        let pid = event.number("ProcessId")?;
+        let pid = event.number("ProcessId").or_else(|| event.number("SourceProcessId"))?;
         if self.over_share(pid, from.ts, SHARE) {
             return None;
         }
@@ -186,6 +263,7 @@ impl Reader {
     fn process(&mut self, from: Origin, f: &Fields) -> Option<Event> {
         if from.provider == PROCESS_ID {
             let pid = f.number("ProcessID")? as u32;
+            self.threaded.insert(pid, false);
             let mut e = event(from.ts, "process_creation", pid);
             put(&mut e, "ParentProcessId", f.number("ParentProcessID")?);
             // Who really asked for it. A program can name any other process
@@ -209,12 +287,16 @@ impl Reader {
                     put(&mut e, "User", sid);
                 }
                 if from.opcode == 3 {
+                    self.threaded.insert(pid, true);
                     put(&mut e, "Image", f.text("ImageFileName")?);
                     return Some(e);
                 }
                 self.half(pid, e)
             }
-            2 => Some(event(from.ts, "process_termination", pid)),
+            2 => {
+                self.threaded.remove(&pid);
+                Some(event(from.ts, "process_termination", pid))
+            }
             _ => None,
         }
     }
@@ -236,17 +318,87 @@ impl Reader {
         }
     }
 
+    fn library(&mut self, from: Origin, f: &Fields) -> Option<Event> {
+        // Not always the running process: the first ones are loaded for it.
+        let pid = f.number("ProcessID")? as u32;
+        if pid <= SYSTEM || pid == self.own_pid {
+            return None;
+        }
+        let path = f.wide("ImageName")?;
+        if !self.is_first(from.ts, pid, SHARE, ("library", self.uses_of(pid), path)) {
+            return None;
+        }
+        let mut e = event(from.ts, "image_load", pid);
+        put(&mut e, "ImageLoaded", etw::utf16(path));
+        e.gaps = kinds::NEVER_FOR_LIBRARIES.with(Gaps::VERSION).with(Gaps::SIGNATURE);
+        Some(e)
+    }
+
+    /// One program opened another, successfully.
+    fn access(&mut self, from: Origin, f: &Fields) -> Option<Event> {
+        let (pid, target) = (from.pid, f.number("TargetProcessId")? as u32);
+        if f.number("ReturnCode")? != 0 || pid == target || pid <= SYSTEM {
+            return None;
+        }
+        let rights = granted(f.number("DesiredAccess")? as u32);
+        let what = ("access", self.uses_of(pid), target, self.uses_of(target), rights);
+        if !self.is_first(from.ts, pid, SHARE, what) {
+            return None;
+        }
+        let mut e = between(from.ts, "process_access", pid, target);
+        put(&mut e, "GrantedAccess", format!("0x{rights:X}"));
+        e.gaps = kinds::NEVER_FOR_ACCESS;
+        Some(e)
+    }
+
+    fn thread(&mut self, from: Origin, f: &Fields) -> Option<Event> {
+        // Start. The others are ends, and threads from before our time.
+        if from.opcode != 1 {
+            return None;
+        }
+        let (pid, target) = (from.pid, f.number("ProcessId")? as u32);
+        // Unknown if we missed the start. Then this may be the first thread.
+        let threaded = self.threaded.get_mut(&target)?;
+        let first = !std::mem::replace(threaded, true);
+        if first || pid == target || pid <= SYSTEM || pid == self.own_pid {
+            return None;
+        }
+        let start = f.number("Win32StartAddr")?;
+        // A driver may start threads anywhere, whichever program is running.
+        if start >= KERNEL_SPACE {
+            return None;
+        }
+        let what = ("thread", self.uses_of(pid), target, self.uses_of(target), start);
+        if !self.is_first(from.ts, pid, SHARE, what) {
+            return None;
+        }
+        let mut e = between(from.ts, "create_remote_thread", pid, target);
+        put(&mut e, "NewThreadId", f.number("TThreadId")?);
+        put(&mut e, "StartAddress", format!("0x{start:016X}"));
+        Some(e)
+    }
+
+    fn uses_of(&self, pid: u32) -> u32 {
+        self.uses.get(&pid).copied().unwrap_or(0)
+    }
+
     fn network(&mut self, from: Origin, f: &Fields) -> Option<Event> {
-        let pid = f.number("PID")? as u32;
-        let (local, remote) = (address(f.get("saddr")?)?, address(f.get("daddr")?)?);
-        let port = |name| f.number(name).map(|p| (p as u16).swap_bytes());
-        let (local_port, remote_port) = (port("sport")?, port("dport")?);
         let (protocol, outgoing) = match from.id {
-            12 | 28 => ("tcp", true),
-            15 | 31 => ("tcp", false),
-            42 | 58 => ("udp", true),
+            CONNECTED => ("tcp", true),
+            ACCEPTED => ("tcp", false),
+            DATAGRAM => ("udp", true),
             _ => return None,
         };
+        let [pid, local, remote] = match protocol {
+            "tcp" => ["ProcessId", "LocalAddress", "RemoteAddress"],
+            _ => ["Pid", "LocalSockAddr", "RemoteSockAddr"],
+        };
+        let pid = f.number(pid)? as u32;
+        if pid == self.own_pid {
+            return None;
+        }
+        let (local, local_port) = end(f.bytes(local)?)?;
+        let (remote, remote_port) = end(f.bytes(remote)?)?;
         if protocol == "udp" {
             let flow = (pid, remote, remote_port);
             if self.flows.get(&flow).is_some_and(|last| from.ts < last + FLOW_MS) {
@@ -264,11 +416,17 @@ impl Reader {
         } else {
             ((remote, remote_port), (local, local_port))
         };
+        // A program that sends datagrams need not say from which address. To
+        // this PC itself, it can only be the same one.
+        let from_there = source.0.is_unspecified() && destination.0.is_loopback();
+        let source = if from_there { (destination.0, source.1) } else { source };
         let mut e = event(from.ts, "network_connection", pid);
         put(&mut e, "Protocol", protocol);
         put(&mut e, "Initiated", if outgoing { "true" } else { "false" });
         put(&mut e, "SourceIsIpv6", if source.0.is_ipv6() { "true" } else { "false" });
-        put(&mut e, "SourceIp", source.0.to_string());
+        if !source.0.is_unspecified() {
+            put(&mut e, "SourceIp", source.0.to_string());
+        }
         put(&mut e, "SourcePort", source.1);
         put(&mut e, "DestinationIp", destination.0.to_string());
         put(&mut e, "DestinationPort", destination.1);
@@ -301,10 +459,10 @@ impl Reader {
                 let path = f.wide("FileName")?;
                 self.files.insert(object, path.into());
                 let directory = f.number("CreateOptions")? & DIRECTORY_FILE != 0;
-                if directory || !self.file_access {
+                if directory || !self.extras.file_access {
                     return None;
                 }
-                if !self.first_open(from, path) {
+                if !self.is_first(from.ts, from.pid, OPENS_SHARE, (self.uses_of(from.pid), path)) {
                     return None;
                 }
                 let mut e = event(from.ts, "file_access", from.pid);
@@ -329,19 +487,18 @@ impl Reader {
         }
     }
 
-    /// Whether this process has not opened this file lately. Most opens are
-    /// repeats, and a repeat tells the rules nothing new.
-    fn first_open(&mut self, from: Origin, path: &[u8]) -> bool {
-        if from.ts > self.reopened_since + REOPEN_MS || self.reopened.len() > MAX_REOPENS {
+    /// Whether this process has not done this lately. Most opens are repeats,
+    /// and a repeat tells the rules nothing new.
+    fn is_first(&mut self, ts: u64, pid: u32, share: u32, what: impl std::hash::Hash) -> bool {
+        if ts > self.reopened_since + REOPEN_MS || self.reopened.len() > MAX_REOPENS {
             self.reopened.clear();
-            self.reopened_since = from.ts;
+            self.reopened_since = ts;
         }
-        let uses = self.uses.get(&from.pid).copied().unwrap_or(0);
-        let open = self.hasher.hash_one((from.pid, uses, path));
-        if self.reopened.contains(&open) || self.over_share(from.pid, from.ts, OPENS_SHARE) {
+        let print = self.hasher.hash_one((pid, what));
+        if self.reopened.contains(&print) || self.over_share(pid, ts, share) {
             return false;
         }
-        self.reopened.insert(open)
+        self.reopened.insert(print)
     }
 
     fn registry(&mut self, from: Origin, f: &Fields) -> Option<Event> {
@@ -392,9 +549,47 @@ impl Reader {
 }
 
 fn event(ts: u64, category: &str, pid: u32) -> Event {
-    let mut e = Event { ts, category: category.into(), fields: Default::default() };
+    let mut e = Event { ts, category: category.into(), gaps: Gaps::NONE, fields: Default::default() };
     put(&mut e, "ProcessId", pid);
     e
+}
+
+/// Something one process did to another.
+fn between(ts: u64, category: &str, pid: u32, target: u32) -> Event {
+    let mut e = Event { ts, category: category.into(), gaps: Gaps::NONE, fields: Default::default() };
+    put(&mut e, "SourceProcessId", pid);
+    put(&mut e, "TargetProcessId", target);
+    e
+}
+
+/// The rights Windows gives to whoever asks for these. We see only the
+/// question, while rules are written for the answer.
+pub fn granted(asked: u32) -> u32 {
+    const ALL: u32 = 0x1F_FFFF;
+    const GENERIC: [(u32, u32); 3] = [
+        (GENERIC_READ, 0x2_0410),
+        (GENERIC_WRITE, 0x2_3BEA),
+        (GENERIC_EXECUTE, 0x12_1001),
+    ];
+    // Whoever asks for as much as possible gets to know only what it got. We
+    // assume the worst.
+    if asked & (GENERIC_ALL | MAXIMUM_ALLOWED) != 0 {
+        return ALL;
+    }
+    let mut out = asked & ALL;
+    for (generic, rights) in GENERIC {
+        if asked & generic != 0 {
+            out |= rights;
+        }
+    }
+    // The larger right to ask or change brings the smaller one with it.
+    if out & PROCESS_QUERY_INFORMATION != 0 {
+        out |= PROCESS_QUERY_LIMITED_INFORMATION;
+    }
+    if out & PROCESS_SET_INFORMATION != 0 {
+        out |= PROCESS_SET_LIMITED_INFORMATION;
+    }
+    out
 }
 
 fn put(e: &mut Event, field: &str, value: impl Into<serde_json::Value>) {
@@ -412,12 +607,15 @@ fn change(from: Origin, category: &str, what: &str, key: &str, value: Option<Str
     e
 }
 
-fn address(value: Value) -> Option<IpAddr> {
-    match value {
-        Value::Number(n) => Some(Ipv4Addr::from((n as u32).to_le_bytes()).into()),
-        Value::Bytes(b) => Some(IpAddr::from(Ipv6Addr::from(<[u8; 16]>::try_from(b).ok()?)).to_canonical()),
-        _ => None,
-    }
+/// Address and port from a `SOCKADDR_IN` or `SOCKADDR_IN6`.
+fn end(raw: &[u8]) -> Option<(IpAddr, u16)> {
+    let port = u16::from_be_bytes([*raw.get(2)?, *raw.get(3)?]);
+    let address = match u16::from_le_bytes([raw[0], raw[1]]) {
+        AF_INET => IpAddr::from(<[u8; 4]>::try_from(raw.get(4..8)?).ok()?),
+        AF_INET6 => IpAddr::from(<[u8; 16]>::try_from(raw.get(8..24)?).ok()?).to_canonical(),
+        _ => return None,
+    };
+    Some((address, port))
 }
 
 fn integrity(sid: &str) -> String {
@@ -440,6 +638,15 @@ mod tests {
     use std::rc::Rc;
     use windows_sys::Win32::System::Diagnostics::Etw::*;
 
+    /// A `SOCKADDR_IN`.
+    fn v4(address: [u8; 4], port: u16) -> [u8; 16] {
+        let mut raw = [0; 16];
+        raw[0] = AF_INET as u8;
+        raw[2..4].copy_from_slice(&port.to_be_bytes());
+        raw[4..8].copy_from_slice(&address);
+        raw
+    }
+
     enum In<'a> {
         N(u64),
         S(&'a str),
@@ -453,9 +660,16 @@ mod tests {
     /// Lays out event data the way Windows does. Fields not given are zero.
     fn encode(schema: &Schema, given: &[(&str, In)]) -> Vec<u8> {
         let mut out = Vec::new();
-        for p in schema {
-            let value = given.iter().find(|(name, _)| *name == p.name).map(|(_, v)| v);
-            let number = if let Some(N(n)) = value { *n } else { 0 };
+        let value_of = |p: &Property| given.iter().find(|(name, _)| *name == p.name).map(|(_, v)| v);
+        for (i, p) in schema.iter().enumerate() {
+            let value = value_of(p);
+            // Some fields only say how long another one is.
+            let measured = schema.iter().find(|q| q.length == Length::Field(i)).and_then(value_of);
+            let number = match (value, measured) {
+                (Some(N(n)), _) => *n,
+                (_, Some(B(bytes))) => bytes.len() as u64,
+                _ => 0,
+            };
             let size = match p.kind {
                 TDH_INTYPE_UINT8 => 1,
                 TDH_INTYPE_UINT16 => 2,
@@ -486,7 +700,8 @@ mod tests {
     impl Player {
         fn new() -> Player {
             let open = || vec![(0xAA, r"\REGISTRY\USER\S-1-5-21-1".to_string())];
-            Player(Reader::new(999, true, open))
+            let all = Extras { file_access: true, image_load: true, process_access: true, remote_thread: true };
+            Player(Reader::new(999, all, open))
         }
 
         /// Uses the layouts of the Windows version the test runs on, so an
@@ -519,6 +734,18 @@ mod tests {
             let values = decode(&schema, &data, 8);
             assert_eq!(values.len(), schema.len());
             self.0.read(from, &Fields::new(Rc::new(schema), values))
+        }
+
+        fn thread(&mut self, opcode: u8, running: u32, target: u32, start: u64) -> Option<Event> {
+            let field = |name: &str, kind| Property { name: name.into(), kind, length: Length::Natural };
+            let schema = vec![
+                field("ProcessId", TDH_INTYPE_UINT32),
+                field("TThreadId", TDH_INTYPE_UINT32),
+                field("Win32StartAddr", TDH_INTYPE_POINTER),
+            ];
+            let from = Origin { provider: CLASSIC_THREAD, id: 0, opcode, pid: running, ts: 1_000_001 };
+            let given = [("ProcessId", N(target as u64)), ("TThreadId", N(5)), ("Win32StartAddr", N(start))];
+            self.feed(from, schema, &given)
         }
 
         fn classic(&mut self, opcode: u8, pid: u32, command: &str) -> Option<Event> {
@@ -588,21 +815,118 @@ mod tests {
     }
 
     #[test]
+    fn libraries_are_told_once_per_process() {
+        let mut p = Player::new();
+        let load = |pid, path| [("ProcessID", N(pid)), ("ImageName", S(path))];
+        let path = r"\Device\HarddiskVolume3\Windows\System32\a.dll";
+        // The first libraries are loaded by whoever starts the program.
+        let e = p.play(&PROCESS, 5, 50, &load(100, path));
+        assert!(e.as_ref().is_some_and(|e| ["Signed", "Company", "Hashes"].iter().all(|f| e.gaps.hide(f))));
+        check(e, "image_load", &[("ProcessId", "100"), ("ImageLoaded", path)]);
+        assert!(p.play(&PROCESS, 5, 100, &load(100, path)).is_none(), "again");
+        assert!(p.play(&PROCESS, 5, 101, &load(101, path)).is_some());
+        assert!(p.play(&PROCESS, 5, 4, &load(4, path)).is_none(), "a driver");
+        assert!(p.play(&PROCESS, 5, 999, &load(999, path)).is_none(), "ourselves");
+    }
+
+    #[test]
+    fn opening_another_program_is_reported_with_the_rights_it_gives() {
+        let mut p = Player::new();
+        let open = |target, rights, code| {
+            [("TargetProcessId", N(target)), ("DesiredAccess", N(rights)), ("ReturnCode", N(code))]
+        };
+        let e = p.play(&API_CALLS, 5, 7, &open(700, 0x410, 0));
+        assert!(e.as_ref().is_some_and(|e| e.gaps.hide("CallTrace")));
+        check(
+            e,
+            "process_access",
+            &[("SourceProcessId", "7"), ("TargetProcessId", "700"), ("GrantedAccess", "0x1410")],
+        );
+        assert!(p.play(&API_CALLS, 5, 7, &open(700, 0x410, 0)).is_none(), "again");
+        assert!(p.play(&API_CALLS, 5, 7, &open(700, 0x1F_FFFF, 0)).is_some(), "with other rights");
+        assert!(p.play(&API_CALLS, 5, 8, &open(700, 0x410, 0xC000_0022)).is_none(), "refused");
+        assert!(p.play(&API_CALLS, 5, 8, &open(8, 0x410, 0)).is_none(), "itself");
+        assert!(p.play(&API_CALLS, 5, 999, &open(700, 0x410, 0)).is_none(), "ourselves");
+    }
+
+    #[test]
+    fn only_later_threads_from_outside_are_injected() {
+        let mut p = Player::new();
+        const PLACE: u64 = 0x7FF8_0000_0B80;
+        assert!(p.thread(1, 50, 100, PLACE).is_none(), "of a process we do not know");
+        p.play(&PROCESS, 1, 50, &[("ProcessID", N(100)), ("ImageName", S("x"))]);
+        assert!(p.thread(1, 50, 100, PLACE).is_none(), "the first one");
+        assert!(p.thread(1, 100, 100, PLACE).is_none(), "its own");
+        assert!(p.thread(1, 4, 100, PLACE).is_none(), "from Windows' kernel");
+        assert!(p.thread(2, 50, 100, PLACE).is_none() && p.thread(3, 50, 100, PLACE).is_none(), "not a start");
+        check(
+            p.thread(1, 50, 100, PLACE),
+            "create_remote_thread",
+            &[
+                ("SourceProcessId", "50"),
+                ("TargetProcessId", "100"),
+                ("StartAddress", "0x00007FF800000B80"),
+                ("NewThreadId", "5"),
+            ],
+        );
+        assert!(p.thread(1, 50, 100, 0xFFFF_F802_4971_5350).is_none(), "by a driver");
+        p.classic(3, 70, "x");
+        assert!(p.thread(1, 50, 70, PLACE).is_some(), "it was running before us");
+        p.classic(2, 70, "");
+        assert!(p.thread(1, 51, 70, PLACE).is_none(), "it has ended");
+    }
+
+    /// Asks Windows for each combination, to see that our answer is the same.
+    #[test]
+    fn granted_rights_are_what_windows_gives() {
+        #[repr(C)]
+        #[derive(Default)]
+        struct Basics {
+            attributes: u32,
+            rights: u32,
+            rest: [u32; 12],
+        }
+        for asked in [
+            0x10, 0x400, 0x410, 0x1010, 0x1000, 0x200, 0x40, 0x0010_0000, 0x1F_0FFF, 0x1F_FFFF, GENERIC_READ,
+            GENERIC_WRITE, GENERIC_EXECUTE, GENERIC_ALL, MAXIMUM_ALLOWED, GENERIC_READ | 0x20,
+        ] {
+            let mut basics = Basics::default();
+            // SAFETY: plain data out, results checked, and the handle is closed.
+            unsafe {
+                let handle = OpenProcess(asked, 0, std::process::id());
+                assert!(!handle.is_null(), "{asked:#x}");
+                let size = size_of::<Basics>() as u32;
+                let to = (&raw mut basics).cast();
+                let code = windows_sys::Wdk::Foundation::NtQueryObject(handle, 0, to, size, std::ptr::null_mut());
+                windows_sys::Win32::Foundation::CloseHandle(handle);
+                assert_eq!(code, 0);
+            }
+            assert_eq!(format!("{:#x}", granted(asked)), format!("{:#x}", basics.rights), "asked for {asked:#x}");
+        }
+    }
+
+    #[test]
+    fn asks_windows_only_for_what_rules_need() {
+        let of = |names: &[&str]| Extras::of(&names.iter().map(|n| n.to_string()).collect());
+        let process = |extras| sources(extras)[0].clone();
+        assert_eq!((process(of(&[])).1, process(of(&[])).2), (0x10, vec![1]));
+        let all = of(&["image_load", "create_remote_thread", "process_access"]);
+        assert_eq!((process(all).1, process(all).2), (0x50, vec![1, 5]));
+        assert_eq!((classic(of(&[])), classic(all)), (1, 3));
+        assert_eq!((sources(of(&[])).len(), sources(all).len()), (5, 6));
+        assert!(all.cover(of(&["image_load"])) && all.cover(all) && !all.cover(of(&["file_access"])));
+    }
+
+    #[test]
     fn connections_have_direction_and_looked_up_name() {
         let mut p = Player::new();
         let answer = [("QueryName", S("example.com")), ("QueryResults", S("type:  5 x.net;::ffff:93.184.216.34;"))];
         check(p.play(&DNS, 3008, 7, &answer), "dns_query", &[("QueryName", "example.com")]);
-        let ends = |pid| {
-            [
-                ("PID", N(pid)),
-                ("saddr", N(u32::from_le_bytes([10, 0, 0, 2]) as u64)),
-                ("sport", N(50_000u16.swap_bytes() as u64)),
-                ("daddr", N(u32::from_le_bytes([93, 184, 216, 34]) as u64)),
-                ("dport", N(443u16.swap_bytes() as u64)),
-            ]
-        };
+        let (here, there) = (v4([10, 0, 0, 2], 50_000), v4([93, 184, 216, 34], 443));
+        let ends = |pid| [("ProcessId", N(pid)), ("LocalAddress", B(&here)), ("RemoteAddress", B(&there))];
+        let sent = |pid| [("Pid", N(pid)), ("LocalSockAddr", B(&here)), ("RemoteSockAddr", B(&there))];
         check(
-            p.play(&NETWORK, 12, 4, &ends(7)),
+            p.play(&NETWORK, CONNECTED, 4, &ends(7)),
             "network_connection",
             &[
                 ("ProcessId", "7"),
@@ -614,22 +938,38 @@ mod tests {
             ],
         );
         check(
-            p.play(&NETWORK, 15, 4, &ends(7)),
+            p.play(&NETWORK, ACCEPTED, 4, &ends(7)),
             "network_connection",
             &[("Initiated", "false"), ("SourceIp", "93.184.216.34"), ("DestinationPort", "50000")],
         );
-        assert!(p.play(&NETWORK, 42, 4, &ends(7)).is_some());
-        assert!(p.play(&NETWORK, 42, 4, &ends(7)).is_none(), "same flow again");
-        assert!(p.play(&NETWORK, 42, 4, &ends(8)).is_some());
+        assert!(p.play(&NETWORK, DATAGRAM, 4, &sent(7)).is_some());
+        assert!(p.play(&NETWORK, DATAGRAM, 4, &sent(7)).is_none(), "same flow again");
+        assert!(p.play(&NETWORK, DATAGRAM, 4, &sent(8)).is_some());
 
-        let mut six = [0; 16];
-        six[15] = 1;
-        let given = [("PID", N(7)), ("saddr", B(&six)), ("daddr", B(&six))];
+        // As Windows 11 recorded it. Whose turn it was does not matter, even if ours.
+        let six = b"\x17\0\xd3\x9e\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0\0";
+        let own = p.0.own_pid;
+        let given = |pid| [("ProcessId", N(pid)), ("LocalAddress", B(six)), ("RemoteAddress", B(six))];
         check(
-            p.play(&NETWORK, 28, 4, &given),
+            p.play(&NETWORK, CONNECTED, own, &given(7)),
             "network_connection",
-            &[("SourceIsIpv6", "true"), ("DestinationIp", "::1")],
+            &[("SourceIsIpv6", "true"), ("DestinationIp", "::1"), ("DestinationPort", "54174")],
         );
+        assert!(p.play(&NETWORK, CONNECTED, 4, &given(own.into())).is_none(), "our own");
+
+        let nowhere = v4([0, 0, 0, 0], 64_457);
+        let given = [("Pid", N(7)), ("LocalSockAddr", B(&nowhere)), ("RemoteSockAddr", B(&v4([10, 0, 2, 2], 5355)))];
+        let event = p.play(&NETWORK, DATAGRAM, 7, &given).unwrap();
+        assert_eq!((event.text("SourceIp"), event.text("SourcePort").as_deref()), (None, Some("64457")));
+        let inside = v4([127, 0, 0, 1], 514);
+        let given = [("Pid", N(7)), ("LocalSockAddr", B(&nowhere)), ("RemoteSockAddr", B(&inside))];
+        check(
+            p.play(&NETWORK, DATAGRAM, 7, &given),
+            "network_connection",
+            &[("SourceIp", "127.0.0.1"), ("SourcePort", "64457"), ("DestinationPort", "514")],
+        );
+        assert_eq!(end(b"\x01\0ab/tmp/x"), None, "another kind of address");
+        assert_eq!(end(b""), None);
     }
 
     #[test]
@@ -684,8 +1024,8 @@ mod tests {
 
         // A connection counts for the process that made it.
         let udp = |p: &mut Player, ts, running, pid| {
-            let ends = [("PID", N(pid)), ("saddr", N(1)), ("sport", N(1)), ("daddr", N(2)), ("dport", N(2))];
-            p.play_at(ts, &NETWORK, 42, running, &ends)
+            let ends = [("Pid", N(pid)), ("LocalSockAddr", B(&v4([1; 4], 1))), ("RemoteSockAddr", B(&v4([2; 4], 2)))];
+            p.play_at(ts, &NETWORK, DATAGRAM, running, &ends)
         };
         assert!(udp(&mut p, 1_000_300, 7, 11).is_some());
         assert!(udp(&mut p, 1_000_300, 9, 7).is_none());

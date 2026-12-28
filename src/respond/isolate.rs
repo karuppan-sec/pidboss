@@ -11,11 +11,12 @@
 
 use super::wide;
 use anyhow::{bail, Context, Result};
+use crate::service::Part;
 use std::io;
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Duration;
 use windows_sys::core::GUID;
 use windows_sys::Win32::Foundation::*;
@@ -39,6 +40,7 @@ const THROUGH: [GUID; 2] = [FWPM_LAYER_IPFORWARD_V4, FWPM_LAYER_IPFORWARD_V6];
 
 /// How often the filters were found damaged and put back since the start.
 static RESTORED: AtomicU64 = AtomicU64::new(0);
+static CHANGED: AtomicBool = AtomicBool::new(false);
 
 /// When a filter counts.
 #[derive(Clone, Copy, PartialEq)]
@@ -223,13 +225,15 @@ impl Platform {
     }
 }
 
-/// Leaves only the connection from this program to the server, and what the
+/// Leaves only the connection from the sensor and its guard to the server, and what the
 /// network itself needs to keep this PC's address.
 pub fn isolate(server: &str) -> Result<()> {
     use Condition::*;
     let servers: Vec<SocketAddr> =
         server.to_socket_addrs().with_context(|| format!("finding the server {server}"))?.collect();
-    let this = program(&std::env::current_exe()?)?;
+    // The guard, too, must be able to say what happens here.
+    let guard = Some(Part::Guard.program()).filter(|p| p.exists());
+    let ours = [Some(std::env::current_exe()?), guard].into_iter().flatten().map(|p| program(&p)).collect::<Result<Vec<_>>>()?;
     let platform = Platform::open()?;
     let mut n = 0;
     let mut lasting = 0;
@@ -250,8 +254,10 @@ pub fn isolate(server: &str) -> Result<()> {
         }
         for address in &servers {
             let layer = OUT[usize::from(address.is_ipv6())];
-            let to_server = [Program(this.clone()), Protocol(TCP), Server(address.ip()), RemotePort(address.port())];
-            platform.add(&mut n, layer, true, &to_server)?;
+            for this in &ours {
+                let to_server = [Program(this.clone()), Protocol(TCP), Server(address.ip()), RemotePort(address.port())];
+                platform.add(&mut n, layer, true, &to_server)?;
+            }
         }
         // Finding neighbours is part of IPv6 itself.
         if servers.iter().any(SocketAddr::is_ipv6) {
@@ -281,6 +287,7 @@ pub fn isolate(server: &str) -> Result<()> {
         release().ok();
         return Err(e).context("noting that this PC is isolated");
     }
+    CHANGED.store(true, Relaxed);
     Ok(())
 }
 
@@ -309,6 +316,12 @@ pub fn guard(server: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// Whether this PC was isolated or reconnected since the last call. What we
+/// told the server before is out of date then.
+pub fn changed() -> bool {
+    CHANGED.swap(false, Relaxed)
+}
+
 pub fn times_restored() -> u64 {
     RESTORED.load(Relaxed)
 }
@@ -327,7 +340,9 @@ pub fn release() -> Result<()> {
         _ => {}
     }
     let platform = Platform::open()?;
-    platform.change(|| platform.remove())
+    platform.change(|| platform.remove())?;
+    CHANGED.store(true, Relaxed);
+    Ok(())
 }
 
 /// Whether this machine is cut off by us.

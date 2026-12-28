@@ -56,8 +56,27 @@ detection:
         TargetObject|contains: '\lnkfile\shellex\ContextMenuHandlers\'
     filter_optional_msoffice:
         Details: '{807583E5-5146-11D5-A672-00B0D022E945}'
+    filter_main_defender:
+        Image|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+        Image|endswith: '\MsMpEng.exe'
+        TargetObject|contains: '\ShellEx\ContextMenuHandlers\EPP'
     condition: all of selection_* and not 1 of filter_main_* and not 1 of filter_optional_*
 falsepositives:
     - Legitimate software automatically (mostly, during installation) sets up autorun keys for legitimate reason
     - Legitimate administrator sets up autorun keys for legitimate reason
 level: medium
+changed:
+  why: 'Defender registers its entry for the right-click menu again whenever it updates itself.'
+  was: '07b210a719151732'
+tests:
+  match:
+    - Image: 'C:\Users\anna\AppData\Local\Temp\x.exe'
+      TargetObject: 'HKLM\SOFTWARE\CLASSES\*\ShellEx\ContextMenuHandlers\EPP\(Default)'
+      Details: '{09A47860-11B0-4DA5-AFA5-26D86198A780}'
+    - Image: 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.25110.5-0\MsMpEng.exe'
+      TargetObject: 'HKLM\SOFTWARE\CLASSES\*\ShellEx\ContextMenuHandlers\Other\(Default)'
+      Details: '{09A47860-11B0-4DA5-AFA5-26D86198A780}'
+  ignore:
+    - Image: 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.25110.5-0\MsMpEng.exe'
+      TargetObject: 'HKLM\SOFTWARE\CLASSES\*\ShellEx\ContextMenuHandlers\EPP\(Default)'
+      Details: '{09A47860-11B0-4DA5-AFA5-26D86198A780}'

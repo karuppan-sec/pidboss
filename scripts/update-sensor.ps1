@@ -3,6 +3,9 @@
 # The new version is checked first, and the old one is kept until the new one
 # has proven itself. Whatever goes wrong, a sensor runs again at the end.
 #
+# If the sensor has a guard, first choose "Allow stopping" for this PC in the
+# portal, under Machines. That lasts 15 minutes, and this takes less than 10.
+#
 #   update-sensor.ps1 -New <edr.exe> -Hash <its SHA-256> -Rules <folder> -Out <report file>
 param(
     [Parameter(Mandatory)] [string]$New,
@@ -17,6 +20,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$PSHOME\Modules"
 $name = 'EdrSensor'
+$guard = 'EdrGuard'
+$check = 'PIDboss check'
 $log = Join-Path $Data 'service.log'
 # Only administrators can change files below $Data.
 $stage = Join-Path $Data ('update-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -64,14 +69,37 @@ function Get-State { "$((Get-Service $name).Status)" }
 
 function Get-SensorId { [int](Get-CimInstance Win32_Service -Filter "Name='$name'").ProcessId }
 
+# The guard goes first, or it would start the sensor again.
+function Get-Parts { @($guard, $name | Where-Object { Get-Service $_ -ErrorAction SilentlyContinue }) }
+
 function Stop-Sensor {
-    if ((Get-State) -ne 'Stopped') { Stop-Service $name -NoWait }
-    if (-not (Wait-Until { (Get-State) -eq 'Stopped' } 60)) { throw 'the sensor does not stop' }
+    foreach ($part in Get-Parts) {
+        if ((Get-Service $part).Status -eq 'Stopped') { continue }
+        if (-not (Wait-Until { (Get-Service $part).CanStop } 15)) {
+            throw 'PIDboss does not let itself be stopped. In the portal, open Machines and choose "Allow stopping" for this PC first'
+        }
+        Stop-Service $part -NoWait
+        if (-not (Wait-Until { (Get-Service $part).Status -eq 'Stopped' } 60)) { throw "$part does not stop" }
+    }
 }
 
 function Start-Sensor {
-    if ((Get-State) -ne 'Running') { Start-Service $name }
-    if (-not (Wait-Until { (Get-State) -eq 'Running' } 30)) { throw 'the sensor does not start' }
+    foreach ($part in $name, $guard | Where-Object { (Get-Parts) -contains $_ }) {
+        if ((Get-Service $part).Status -ne 'Running') { Start-Service $part }
+        if (-not (Wait-Until { (Get-Service $part).Status -eq 'Running' } 30)) { throw "$part does not start" }
+    }
+}
+
+# The guard is the same program under another name. It would put its own
+# version back in place of an older sensor.
+function Restore-Guard {
+    if (Test-Path "$stage\old\edr-guard.exe") {
+        Copy-Item "$stage\old\edr-guard.exe" "$Program\edr-guard.exe" -Force
+        return
+    }
+    if (Get-Service $guard -ErrorAction SilentlyContinue) { & "$env:SystemRoot\System32\sc.exe" delete $guard | Out-Null }
+    Get-ScheduledTask $check -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+    if (Test-Path "$Program\edr-guard.exe") { Remove-Item "$Program\edr-guard.exe" -Force }
 }
 
 # What the service has written since the log had so many lines.
@@ -90,9 +118,10 @@ try {
     if ((Get-FileHash $edr -Algorithm SHA256).Hash -ne $Hash) { throw 'this is not the edr.exe that was tested' }
     New-Item -ItemType Directory "$stage\old" | Out-Null
     Copy-Item "$Program\edr.exe", "$Program\rules" "$stage\old" -Recurse
-    $check = Invoke-Edr "check-rules --rules `"$Rules`"" 60
-    if ($check.Code -ne 0) { throw "the rules are not usable: $($check.Text)" }
-    Say (($check.Text -split "`n") -match 'rules loaded')
+    if (Test-Path "$Program\edr-guard.exe") { Copy-Item "$Program\edr-guard.exe" "$stage\old" }
+    $tried = Invoke-Edr "check-rules --rules `"$Rules`"" 180
+    if ($tried.Code -ne 0) { throw "the rules are not usable: exit code $($tried.Code) $($tried.Text)" }
+    Say (($tried.Text -split "`n") -match 'rules loaded')
 
     Say 'stopping the installed sensor'
     Stop-Sensor
@@ -130,6 +159,7 @@ try {
                 Stop-Sensor
                 # A program that has just ended can still hold its file.
                 Copy-Item "$stage\old\edr.exe" "$Program\edr.exe" -Force
+                Restore-Guard
                 if (Test-Path "$Program\rules") { Remove-Item "$Program\rules" -Recurse -Force }
                 Copy-Item "$stage\old\rules" "$Program\rules" -Recurse
                 # Windows may have started it meanwhile, with half of its rules.
@@ -152,7 +182,8 @@ foreach ($n in 1..5) {
 try {
     $id = Get-SensorId
     $process = Get-Process -Id $id
-    Say ("service: $(Get-State), process $id, {0:n0} MB, {1:n1} s of processor time" -f ($process.WorkingSet64 / 1MB), $process.CPU)
+    foreach ($part in Get-Parts) { Say "${part}: $((Get-Service $part).Status)" }
+    Say ("process $id, {0:n0} MB, {1:n1} s of processor time" -f ($process.WorkingSet64 / 1MB), $process.CPU)
     Say "program: $((Get-FileHash "$Program\edr.exe" -Algorithm SHA256).Hash)"
     Say "rule files: $(@(Get-ChildItem "$Program\rules" -Recurse -File).Count)"
     Say "data folder:`r`n$((Get-ChildItem $Data | ForEach-Object { "  $($_.Name)  $($_.Length)" }) -join "`r`n")"

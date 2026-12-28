@@ -12,7 +12,9 @@ pub mod quarantine;
 pub mod remote;
 pub mod stop;
 
+use crate::guard;
 use crate::report::{client, get, post, Membership};
+use crate::service::{self, Part};
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -191,6 +193,20 @@ fn carry_out(order: &Order, server: &str) -> Result<Value> {
         "isolate" => {
             isolate::isolate(server)?;
             json!({ "ok": true, "text": "Isolated. Only the connection to this server is left.", "isolated": true })
+        }
+        // Only a sign to ask the server. What it answers counts, not this order.
+        "unlock" | "lock" => {
+            let open = order.kind == "unlock";
+            guard::permit::news();
+            service::control(Part::Guard, guard::NEWS).ok();
+            let give_up = Instant::now() + Duration::from_secs(10);
+            while guard::may_stop() != open {
+                if Instant::now() > give_up {
+                    bail!("The sensor did not hear that from the server.");
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            json!({ "ok": true, "text": if open { "PIDboss can be stopped now." } else { "PIDboss cannot be stopped any more." } })
         }
         "release" => {
             isolate::release()?;

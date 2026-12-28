@@ -59,9 +59,30 @@ detection:
     filter_optional_symantec:
         Image|startswith: 'C:\Program Files\Symantec\Symantec Endpoint Protection\'
         Image|endswith: '\sepWscSvc64.exe'
-    condition: selection_main and 1 of selection_dword_* and not 1 of filter_optional_*
+    filter_main_never_set:
+        Image|startswith:
+            - 'C:\Program Files\Windows Defender\'
+            - 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+        Image|endswith: '\MsMpEng.exe'
+        TargetObject|endswith: '\Features\TamperProtection'
+    condition: selection_main and 1 of selection_dword_* and not 1 of filter_optional_* and not filter_main_never_set
 falsepositives:
     - Administrator actions via the Windows Defender interface
     - Third party Antivirus
 level: high
 regression_tests_path: regression_data/rules/windows/registry/registry_set/registry_set_windows_defender_tamper/info.yml
+changed:
+  why: 'Defender itself writes 0 for its protection against changes where nobody ever set it up, as on servers. What counts is another program doing so.'
+  was: '09494072437d328a'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\reg.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows Defender\Features\TamperProtection'
+      Details: 'DWORD (0x00000000)'
+    - Image: 'C:\Program Files\Windows Defender\MsMpEng.exe'
+      TargetObject: 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection\DisableRealtimeMonitoring'
+      Details: 'DWORD (0x00000001)'
+  ignore:
+    - Image: 'C:\Program Files\Windows Defender\MsMpEng.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\Windows Defender\Features\TamperProtection'
+      Details: 'DWORD (0x00000000)'

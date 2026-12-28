@@ -1,6 +1,7 @@
 //! Conditions: how a rule's selections combine.
 
-use super::selection::{name_matches, Selection, View};
+use super::selection::{all, any, name_matches, Outcomes, Selection, Verdict, View};
+use crate::event::Gaps;
 use anyhow::{bail, ensure, Context, Result};
 
 #[derive(Debug)]
@@ -16,7 +17,6 @@ impl Expr {
     /// Parses a condition. `names` holds the selection names, in the order the
     /// resulting indexes refer to.
     pub fn parse(text: &str, names: &[String]) -> Result<Expr> {
-        ensure!(!text.contains('|'), "aggregations are not supported");
         let spaced = text.replace('(', " ( ").replace(')', " ) ");
         let tokens = spaced.split_whitespace().map(str::to_string).collect();
         let mut p = Parser { tokens, pos: 0, names };
@@ -27,14 +27,39 @@ impl Expr {
         Ok(expr)
     }
 
-    pub fn eval(&self, sels: &[Selection], view: &View) -> bool {
+    pub fn eval(&self, sels: &[Selection], view: &View) -> Verdict {
         match self {
             Expr::Selection(i) => sels[*i].eval(view),
-            Expr::Not(e) => !e.eval(sels, view),
-            Expr::And(es) => es.iter().all(|e| e.eval(sels, view)),
-            Expr::Or(es) => es.iter().any(|e| e.eval(sels, view)),
+            Expr::Not(e) => e.eval(sels, view).map(|v| !v),
+            Expr::And(es) => all(es.iter().map(|e| e.eval(sels, view))),
+            Expr::Or(es) => any(es.iter().map(|e| e.eval(sels, view))),
             Expr::AtLeast(n, ids) => {
-                ids.iter().filter(|i| sels[**i].eval(view)).take(*n).count() == *n
+                let (mut hits, mut unknown) = (0, 0);
+                for i in ids {
+                    match sels[*i].eval(view) {
+                        Some(true) => hits += 1,
+                        Some(false) => {}
+                        None => unknown += 1,
+                    }
+                    if hits == *n {
+                        return Some(true);
+                    }
+                }
+                if hits + unknown < *n { Some(false) } else { None }
+            }
+        }
+    }
+
+    /// What can come out for events with these gaps.
+    pub fn outcomes(&self, sels: &[Selection], gaps: Gaps) -> Outcomes {
+        match self {
+            Expr::Selection(i) => sels[*i].outcomes(gaps),
+            Expr::Not(e) => e.outcomes(sels, gaps).not(),
+            Expr::And(es) => Outcomes::all(es.iter().map(|e| e.outcomes(sels, gaps))),
+            Expr::Or(es) => Outcomes::any(es.iter().map(|e| e.outcomes(sels, gaps))),
+            Expr::AtLeast(n, ids) => {
+                let each: Vec<_> = ids.iter().map(|i| sels[*i].outcomes(gaps)).collect();
+                Outcomes::at_least(*n, &each)
             }
         }
     }
@@ -45,7 +70,7 @@ impl Expr {
             Expr::Selection(i) => sels[*i].explain(view, out),
             Expr::Not(_) => {}
             Expr::And(es) | Expr::Or(es) => {
-                es.iter().filter(|e| e.eval(sels, view)).for_each(|e| e.explain(sels, view, out))
+                es.iter().filter(|e| e.eval(sels, view) == Some(true)).for_each(|e| e.explain(sels, view, out))
             }
             Expr::AtLeast(_, ids) => ids.iter().for_each(|i| sels[*i].explain(view, out)),
         }

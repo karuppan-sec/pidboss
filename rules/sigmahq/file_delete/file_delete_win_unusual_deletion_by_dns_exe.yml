@@ -22,7 +22,21 @@ detection:
         Image|endswith: '\dns.exe'
     filter:
         TargetFilename|endswith: '\dns.log'
-    condition: selection and not filter
+    filter_zones:
+        TargetFilename|re|i: '^[a-z]:\\windows\\system32\\dns\\(?:backup\\)?[^\\]+\.dns(?:\.old)?$'
+    condition: selection and not filter and not filter_zones
 falsepositives:
     - Unknown
 level: high
+changed:
+  why: 'The DNS server replaces its zone files and removes the old ones.'
+  was: 'e659563792a45865'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\dns.exe'
+      TargetFilename: 'C:\Windows\System32\drivers\etc\hosts'
+    - Image: 'C:\Windows\System32\dns.exe'
+      TargetFilename: 'C:\Windows\System32\dns\x.exe'
+  ignore:
+    - Image: 'C:\Windows\System32\dns.exe'
+      TargetFilename: 'C:\Windows\System32\dns\example.com.dns.old'

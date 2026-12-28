@@ -17,8 +17,20 @@ detection:
     selection:
         EventID: 1033
         Provider_Name: MsiInstaller
-        Message|contains: AteraAgent
+        Data|contains: AteraAgent
     condition: selection
 falsepositives:
     - Legitimate Atera agent installation
-level: high
+level: medium
+changed:
+  why: 'The records of the installer carry their texts without names. The field Message exists only in what other tools make of them, so the rule could never fire here. The program is a tool for remote help that companies use, too, like others that are at this level.'
+  was: '78927fd8873d5b8a'
+tests:
+  match:
+    - EventID: 1033
+      Provider_Name: 'MsiInstaller'
+      Data: 'AteraAgent; 1.8.7.2; 1033; 0; Atera networks'
+  ignore:
+    - EventID: 1033
+      Provider_Name: 'MsiInstaller'
+      Data: '7-Zip 24.09 (x64 edition); 24.09.00.0; 1033; 0; Igor Pavlov'

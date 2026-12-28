@@ -48,8 +48,34 @@ detection:
               - '\SYSTEM.out'
               - '\test.pwd'
               - '\wceaux.dll'
-    condition: selection
+    filter_main_store:
+        Image: 'C:\Windows\System32\svchost.exe'
+        TargetFilename|startswith: 'C:\Program Files\WindowsApps\Microsoft.SysinternalsSuite_'
+    filter_main_store_shortcut:
+        Image: 'C:\Windows\System32\svchost.exe'
+        CommandLine|contains: ' -k wsappx '
+        TargetFilename|contains: '\AppData\Local\Microsoft\WindowsApps\'
+    condition: selection and not 1 of filter_main_*
 falsepositives:
     - Legitimate Administrator using tool for password recovery
 level: high
 regression_tests_path: regression_data/rules/windows/file/file_event/file_event_win_cred_dump_tools_dropped_files/info.yml
+changed:
+  why: 'The Microsoft Store has the tools of Sysinternals, and ProcDump is one of them.'
+  was: '33af919fa31888c8'
+tests:
+  match:
+    # Windows' download service writes for anybody.
+    - Image: 'C:\Windows\System32\svchost.exe'
+      CommandLine: 'C:\Windows\System32\svchost.exe -k netsvcs -p -s BITS'
+      TargetFilename: 'C:\Users\anna\AppData\Local\Microsoft\WindowsApps\procdump.exe'
+    - Image: 'C:\Windows\explorer.exe'
+      TargetFilename: 'C:\Users\Public\procdump.exe'
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Windows\Temp\procdump.exe'
+  ignore:
+    - Image: 'C:\Windows\System32\svchost.exe'
+      CommandLine: 'C:\Windows\system32\svchost.exe -k wsappx -p -s AppXSvc'
+      TargetFilename: 'C:\Users\anna\AppData\Local\Microsoft\WindowsApps\procdump.exe'
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Program Files\WindowsApps\Microsoft.SysinternalsSuite_2023.10.0.0_x64__8wekyb3d8bbwe\Tools\procdump.exe'

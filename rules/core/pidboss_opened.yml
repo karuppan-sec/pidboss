@@ -1,0 +1,65 @@
+id: pidboss-opened
+title: Program can end or freeze PIDboss
+level: high
+description: >
+  A program opened the PIDboss sensor or its guard with the right to end it,
+  freeze it or write into its memory. That is the step before switching it off.
+tags: [attack.defense-evasion, attack.t1562.001]
+logsource: {category: process_access, product: windows}
+detection:
+  ours:
+    TargetImage|endswith: ['\Program Files\edr\edr.exe', '\Program Files\edr\edr-guard.exe']
+  # The last digit has 0x1, PROCESS_TERMINATE, or 0x2 or 0x8, starting threads
+  # and changing memory. All but 0 and 4 do.
+  rights_low:
+    GrantedAccess|re|i: '^0x[0-9a-f]*[1-35-9a-f]$'
+  # The third digit from the end has 0x8: 0x800, PROCESS_SUSPEND_RESUME.
+  rights_freeze:
+    GrantedAccess|re|i: '^0x[0-9a-f]*[89a-f][0-9a-f]{2}$'
+  # The second one has 0x2: 0x20, PROCESS_VM_WRITE.
+  rights_write:
+    GrantedAccess|re|i: '^0x[0-9a-f]*[2367abef][0-9a-f]$'
+  filter_ours:
+    SourceImage|endswith: ['\Program Files\edr\edr.exe', '\Program Files\edr\edr-guard.exe']
+  # These start, end and look after every program.
+  filter_windows:
+    SourceImage:
+      - 'C:\Windows\System32\csrss.exe'
+      - 'C:\Windows\System32\services.exe'
+      - 'C:\Windows\System32\svchost.exe'
+      - 'C:\Windows\System32\lsass.exe'
+      - 'C:\Windows\System32\wininit.exe'
+      - 'C:\Windows\System32\smss.exe'
+      - 'C:\Windows\System32\wbem\WmiPrvSE.exe'
+      # Gives every text program its window, also the check that starts each minute.
+      - 'C:\Windows\System32\conhost.exe'
+      # Lists the libraries of every program, and asks for as much as it can get.
+      - 'C:\Windows\System32\tasklist.exe'
+  filter_terminal:
+    SourceImage|startswith: 'C:\Program Files\WindowsApps\Microsoft.WindowsTerminal'
+    SourceImage|endswith: '\OpenConsole.exe'
+  filter_defender:
+    SourceImage|startswith:
+      - 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+      - 'C:\Program Files\Windows Defender\'
+    SourceImage|endswith: '\MsMpEng.exe'
+  condition: ours and 1 of rights_* and not 1 of filter_*
+falsepositives:
+  - Someone who ends or examines PIDboss with Task Manager or Process Explorer
+tests:
+  match:
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Program Files\edr\edr-guard.exe', GrantedAccess: '0x800'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Windows\System32\taskkill.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1001'}
+    - {SourceImage: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x102A'}
+    - {SourceImage: 'C:\Users\Public\conhost.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x801'}
+    - {SourceImage: 'C:\Temp\svchost.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1FFFFF'}
+  ignore:
+    - {SourceImage: 'C:\Windows\System32\Taskmgr.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1000'}
+    - {SourceImage: 'C:\Program Files\edr\edr-guard.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x100E01'}
+    - {SourceImage: 'C:\Windows\System32\csrss.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Windows\explorer.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Windows\System32\conhost.exe', TargetImage: 'C:\Program Files\edr\edr-guard.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Program Files\Windows Defender\MsMpEng.exe', TargetImage: 'C:\Program Files\edr\edr.exe', GrantedAccess: '0x101478'}

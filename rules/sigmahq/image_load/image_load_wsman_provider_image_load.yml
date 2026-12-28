@@ -39,6 +39,9 @@ detection:
             - 'C:\Program Files\PowerShell\7\pwsh.exe'
             - 'C:\Windows\System32\sdiagnhost.exe'
             - 'C:\Windows\System32\services.exe'
+            - 'C:\Windows\System32\dsac.exe'
+            - 'C:\Windows\System32\wsmprovhost.exe'
+            - 'C:\Windows\System32\WSManHTTPConfig.exe'
             - 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe'
             - 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
     filter_svchost: # not available in Sysmon data, but Aurora logs
@@ -46,6 +49,7 @@ detection:
             - 'svchost.exe -k netsvcs -p -s BITS'
             - 'svchost.exe -k GraphicsPerfSvcGroup -s GraphicsPerfSvc'
             - 'svchost.exe -k NetworkService -p -s Wecsvc'
+            - 'svchost.exe -k NetworkService -p -s WinRM'
             - 'svchost.exe -k netsvcs'
     filter_mscorsvw: # Image: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe
         Image|startswith:
@@ -77,3 +81,21 @@ detection:
 falsepositives:
     - Unknown
 level: medium
+changed:
+  why: 'The program that carries a remote PowerShell session needs this library by design, and there is a rule of its own for it. The Active Directory console of Windows uses it, too.'
+  was: '44395220d3ccded6'
+tests:
+  match:
+    - OriginalFileName: 'WsmSvc.dll'
+      ImageLoaded: 'C:\Windows\System32\WsmSvc.dll'
+      Image: 'C:\Users\Public\x.exe'
+      CommandLine: 'x.exe'
+  ignore:
+    - OriginalFileName: 'WsmSvc.dll'
+      ImageLoaded: 'C:\Windows\System32\WsmSvc.dll'
+      Image: 'C:\Windows\System32\wsmprovhost.exe'
+      CommandLine: 'C:\Windows\System32\wsmprovhost.exe -Embedding'
+    - OriginalFileName: 'WsmSvc.dll'
+      ImageLoaded: 'C:\Windows\System32\WsmSvc.dll'
+      Image: 'C:\Windows\System32\dsac.exe'
+      CommandLine: 'dsac.exe'

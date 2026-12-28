@@ -1,0 +1,22 @@
+id: kerberos-many-accounts
+title: One address tried passwords of many accounts over Kerberos
+level: high
+description: >
+  A domain controller refused wrong passwords for many accounts from the same address.
+  This leaves no failed sign-in on any other computer.
+tags: [attack.credential-access, attack.t1110.003]
+logsource: {service: security, product: windows}
+detection:
+  wrong_password:
+    EventID: 4771
+    # KDC_ERR_PREAUTH_FAILED
+    Status: '0x18'
+  filter_computers:
+    TargetUserName|endswith: '$'
+  timeframe: 10m
+  condition: wrong_password and not filter_computers | count(TargetUserName) by IpAddress >= 8
+tests:
+  match:
+    - {EventID: 4771, Status: '0x18', TargetUserName: anna, IpAddress: '::ffff:10.0.1.15'}
+  ignore:
+    - {EventID: 4771, Status: '0x12', TargetUserName: anna, IpAddress: '::ffff:10.0.1.15'}

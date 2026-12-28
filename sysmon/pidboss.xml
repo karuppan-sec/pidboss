@@ -1,0 +1,154 @@
+<!--
+  Settings for Sysmon next to PIDboss. "edr sysmon <file>" writes them down.
+
+  Two jobs: to witness who reaches for PIDboss itself, and to record what our
+  sensor cannot see without a driver. Whatever the sensor sees anyway, such as
+  program starts and network connections, is left out, so it costs nothing twice.
+  Nothing here blocks or keeps copies of files.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>MD5,SHA1,SHA256,IMPHASH</HashAlgorithms>
+  <EventFiltering>
+
+    <!-- 10: who opens our programs, and openings whose trail of calls gives an attack away. -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">\Program Files\edr\edr.exe</TargetImage>
+        <TargetImage condition="end with">\Program Files\edr\edr-guard.exe</TargetImage>
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+        <TargetImage condition="end with">\verclsid.exe</TargetImage>
+        <CallTrace condition="begin with">UNKNOWN</CallTrace>
+        <CallTrace condition="contains any">cmlua.dll;editionupgrademanagerobj.dll;comsvcs.dll;seclogon.dll;\spool\DRIVERS\</CallTrace>
+        <Rule groupRelation="and">
+          <GrantedAccess condition="is any">0x1028;0x1fffff;0x1f3fff</GrantedAccess>
+          <CallTrace condition="contains">UNKNOWN</CallTrace>
+        </Rule>
+        <Rule groupRelation="and">
+          <SourceImage condition="end with">\winword.exe</SourceImage>
+          <CallTrace condition="contains">UNKNOWN</CallTrace>
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <!-- They look after each other. Without this, the check would call itself again and again. -->
+        <SourceImage condition="end with">\Program Files\edr\edr.exe</SourceImage>
+        <SourceImage condition="end with">\Program Files\edr\edr-guard.exe</SourceImage>
+        <!-- Windows opens every program that starts. -->
+        <Rule groupRelation="and">
+          <TargetImage condition="contains">\Program Files\edr\</TargetImage>
+          <SourceImage condition="is any">C:\Windows\System32\csrss.exe;C:\Windows\System32\services.exe;C:\Windows\System32\wininit.exe;C:\Windows\System32\lsass.exe;C:\Windows\System32\conhost.exe</SourceImage>
+        </Rule>
+        <!-- Only looking: neither ends, freezes nor changes anything. The long list is each mix of the rights
+             to look, to read memory, to wait and to set a priority. Task Manager asks for some every second. -->
+        <GrantedAccess condition="is any">0x400;0x1000;0x1400;0x2000;0x3000;0x100000;0x100400;0x101000;0x101400</GrantedAccess>
+        <Rule groupRelation="and">
+          <TargetImage condition="contains">\Program Files\edr\</TargetImage>
+          <GrantedAccess condition="is any">0x10;0x200;0x210;0x400;0x410;0x600;0x610;0x1000;0x1010;0x1200;0x1210;0x1400;0x1410;0x1600;0x1610;0x2000;0x2010;0x2200;0x2210;0x2400;0x2410;0x2600;0x2610;0x3000;0x3010;0x3200;0x3210;0x3400;0x3410;0x3600;0x3610;0x100000;0x100010;0x100200;0x100210;0x100400;0x100410;0x100600;0x100610;0x101000;0x101010;0x101200;0x101210;0x101400;0x101410;0x101600;0x101610;0x102000;0x102010;0x102200;0x102210;0x102400;0x102410;0x102600;0x102610;0x103000;0x103010;0x103200;0x103210;0x103400;0x103410;0x103600;0x103610</GrantedAccess>
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- 6: drivers. Few, and known bad ones are told by their fingerprint. -->
+    <RuleGroup name="" groupRelation="or">
+      <DriverLoad onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- 7: only the libraries that rules know by their fingerprint, because working that out takes time. -->
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Rule groupRelation="and">
+          <Image condition="end with">\rundll32.exe</Image>
+          <Signed condition="is">true</Signed>
+          <OriginalFileName condition="is">COMSVCS.DLL</OriginalFileName>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="end with">\rundll32.exe</Image>
+          <Signed condition="is">false</Signed>
+        </Rule>
+        <ImageLoaded condition="end with">\ffmpeg.dll</ImageLoaded>
+        <ImageLoaded condition="end with">\d3dcompiler_47.dll</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+
+    <!-- 9: programs that read a disk past its files. -->
+    <RuleGroup name="" groupRelation="or">
+      <RawAccessRead onmatch="include">
+        <Device condition="begin with">\Device\Harddisk0\DR0</Device>
+      </RawAccessRead>
+    </RuleGroup>
+
+    <!-- 15: where a downloaded file came from, and programs hidden behind other files. -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateStreamHash onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- 17, 18: named pipes, which many attack tools use under names of their own. Browsers make thousands. -->
+    <RuleGroup name="" groupRelation="or">
+      <PipeEvent onmatch="exclude">
+        <Image condition="begin with">C:\Program Files\Google\Chrome\</Image>
+        <Image condition="begin with">C:\Program Files (x86)\Google\Chrome\</Image>
+        <Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge</Image>
+        <Image condition="begin with">C:\Program Files\Mozilla Firefox\</Image>
+        <Image condition="begin with">C:\Program Files\BraveSoftware\</Image>
+      </PipeEvent>
+    </RuleGroup>
+
+    <!-- 19 to 21: programs that WMI starts by itself, a way to survive a restart. -->
+    <RuleGroup name="" groupRelation="or">
+      <WmiEvent onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- 25: a program whose content was swapped after its start. -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTampering onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- 2, 11, 29: one or two rules each. -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateTime onmatch="include">
+        <Image condition="end with">\dns.exe</Image>
+      </FileCreateTime>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileExecutableDetected onmatch="include">
+        <TargetFilename condition="end with">.sed</TargetFilename>
+      </FileExecutableDetected>
+    </RuleGroup>
+
+    <!-- The sensor has all of this from Windows. -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTerminate onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <CreateRemoteThread onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileDelete onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="include" />
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <ClipboardChange onmatch="include" />
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

@@ -52,6 +52,9 @@ const EXPIRY_MS: i64 = 60 * 60_000;
 const ISOLATION_EXPIRY_MS: i64 = 7 * 24 * 60 * 60_000;
 /// Someone sits in front of the page and waits for the answer.
 const COMMAND_EXPIRY_MS: i64 = 2 * 60_000;
+/// How long a machine lets itself be stopped after a click. Enough to update
+/// or uninstall it.
+const OPEN_MS: i64 = 15 * 60_000;
 const MAX_RESULT: usize = 64 * 1024;
 
 /// Process trees kept in total, and processes in one of them.
@@ -226,7 +229,7 @@ fn merge(known: Value, story: &Value) -> Value {
 // --- machines
 
 pub fn agent_routes() -> Router<Arc<App>> {
-    Router::new().route("/v1/actions", get(orders)).route("/v1/actions/{id}", post(answer))
+    Router::new().route("/v1/actions", get(orders)).route("/v1/actions/{id}", post(answer)).route("/v1/guard", get(may_stop))
 }
 
 /// Answers as soon as there is an order, so that a click takes effect at once.
@@ -244,6 +247,15 @@ async fn orders(State(app): Shared, headers: HeaderMap) -> Answer {
         if !orders.is_empty() || tokio::time::timeout_at(until, news).await.is_err() {
             return ok(json!({ "actions": orders }));
         }
+    }
+}
+
+/// Whether the services on this machine may be stopped now. They ask us and
+/// not the machine, because on the machine anyone in control could say so.
+async fn may_stop(State(app): Shared, headers: HeaderMap) -> Answer {
+    match app.machine(&headers)? {
+        Some(machine) => ok(json!({ "open_ms": app.store.open_for(machine)? })),
+        None => Ok(refuse(StatusCode::UNAUTHORIZED, STRANGER)),
     }
 }
 
@@ -309,6 +321,9 @@ enum What {
     Fingerprint { path: String },
     Isolate {},
     Release {},
+    /// Lets the machine's services be stopped for a while, or not any more.
+    Unlock {},
+    Lock {},
 }
 
 /// As the machine named it when it froze the process.
@@ -323,6 +338,9 @@ impl What {
     /// Why this machine cannot do it, as far as we can tell.
     fn problem(&self, status: &Value) -> Option<String> {
         match self {
+            What::Unlock {} | What::Lock {} if !status["guard"].is_object() => {
+                Some("That machine has no guard. Anyone with administrator rights there can stop PIDboss.".into())
+            }
             What::Block { .. } | What::Unblock { .. } if !status["kernel"].is_object() => {
                 Some("That machine runs in user mode. Blocking programs needs kernel mode.".into())
             }
@@ -353,6 +371,8 @@ impl What {
             What::Fingerprint { path } => ("fingerprint", json!({ "path": path })),
             What::Isolate {} => ("isolate", json!({})),
             What::Release {} => ("release", json!({})),
+            What::Unlock {} => ("unlock", json!({})),
+            What::Lock {} => ("lock", json!({})),
         }
     }
 }
@@ -381,6 +401,11 @@ async fn order(State(app): Shared, Json(o): Json<NewOrder>) -> Answer {
     let (kind, target) = o.what.split();
     match app.store.add_action(o.machine, o.alert, kind, &target)? {
         Some(id) => {
+            match kind {
+                "unlock" => app.store.open_until(o.machine, now() + OPEN_MS)?,
+                "lock" => app.store.open_until(o.machine, 0)?,
+                _ => {}
+            }
             app.ordered.notify_waiters();
             ok(json!({ "id": id }))
         }
@@ -424,6 +449,33 @@ mod tests {
         assert_eq!(machines.iter().find(|m| m.id == a).unwrap().status["isolated"], true);
         s.remove_machine(a).unwrap();
         assert_eq!(s.add_action(a, None, "release", &json!({})).unwrap(), None);
+    }
+
+    #[test]
+    fn a_machine_can_be_stopped_only_for_a_while() {
+        let s = Store::in_memory();
+        let (a, b) = (machine(&s, "a"), machine(&s, "b"));
+        assert_eq!(s.open_for(a).unwrap(), 0);
+        s.open_until(a, now() + OPEN_MS).unwrap();
+        assert!((OPEN_MS - 5_000..=OPEN_MS).contains(&s.open_for(a).unwrap()));
+        assert_eq!(s.open_for(b).unwrap(), 0, "only that one");
+        s.open_until(a, now() - 1).unwrap();
+        assert_eq!(s.open_for(a).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_guard_that_reports_does_not_make_the_sensor_look_alive() {
+        let s = Store::in_memory();
+        let m = machine(&s, "a");
+        s.report(m, "1", &mut [], &json!({ "rules": 5 }), &Default::default()).unwrap();
+        s.db().execute("UPDATE machines SET last_seen = 7", []).unwrap();
+        let mut alerts = [json!({ "kind": "behavior", "rule_id": "sensor-tampering", "level": "high", "title": "x" })];
+        s.report_from_guard(m, "g1", &mut alerts, &Default::default()).unwrap();
+        s.report_from_guard(m, "g1", &mut alerts, &Default::default()).unwrap();
+        let there = &s.machines().unwrap()[0];
+        assert_eq!((there.last_seen, there.open), (7, 1), "and a repeat counts once");
+        assert_eq!(there.status["rules"], 5);
+        assert!(there.guard_seen > 7);
     }
 
     #[test]

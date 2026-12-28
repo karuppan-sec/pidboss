@@ -25,9 +25,33 @@ detection:
     filter_main_baseimage:
         TargetFilename|startswith: 'C:\ProgramData\Microsoft\Windows\Containers\BaseImages\'
         TargetFilename|contains: '\Windows\System32\winevt\Logs\'
+    filter_main_service:
+        Image: 'C:\Windows\System32\svchost.exe'
+        TargetFilename|re|i: '^[a-z]:\\windows\\temp\\[^\\]+_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.evtx$'
+    filter_main_copied_by_hand:
+        Image:
+            - 'C:\Windows\explorer.exe'
+            # Does it for the desktop where only administrators may read.
+            - 'C:\Windows\System32\dllhost.exe'
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - Administrator or backup activity
     - An unknown bug seems to trigger the Windows "svchost" process to drop EVTX files in the "C:\Windows\Temp" directory in the form "<log_name">_<uuid>.evtx". See https://superuser.com/questions/1371229/low-disk-space-after-filling-up-c-windows-temp-with-evtx-and-txt-files
 level: medium
 regression_tests_path: regression_data/rules/windows/file/file_event/file_event_win_create_evtx_non_common_locations/info.yml
+changed:
+  why: 'The log service itself leaves copies in the temporary folder of Windows, named after the log and a random number. Administrators copy logs to another drive by hand, with the desktop.'
+  was: '7151a4c7e480124e'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\wevtutil.exe'
+      TargetFilename: 'C:\Windows\Temp\Security.evtx'
+    - Image: 'C:\Users\anna\AppData\Local\Temp\x.exe'
+      TargetFilename: 'C:\Windows\Temp\System_9203C240-95FC-0000-27E8-0392FC95DD01.evtx'
+    - Image: 'C:\Windows\System32\cmd.exe'
+      TargetFilename: 'C:\Users\Public\Security.evtx'
+  ignore:
+    - Image: 'C:\Windows\System32\svchost.exe'
+      TargetFilename: 'C:\Windows\Temp\Microsoft-Windows-AppXDeploymentServer_Operational_9203C240-95FC-0000-27E8-0392FC95DD01.evtx'
+    - Image: 'C:\Windows\Explorer.EXE'
+      TargetFilename: 'E:\Logs\Application.evtx'

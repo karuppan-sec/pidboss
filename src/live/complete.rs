@@ -1,8 +1,9 @@
 //! Fills in what Windows' events leave out: readable paths, account names,
 //! what a program says about itself, and the data written to the registry.
 
-use super::windows::{self, Folders, VersionInfos};
-use crate::event::Event;
+use super::details::{self, Clerk};
+use super::windows::{self, Folders, Start, VersionInfos};
+use crate::event::{Event, Gaps};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -32,19 +33,29 @@ pub struct Completer {
     long_names: LongNames,
     folders: Folders,
     versions: VersionInfos,
+    /// Only if some rule asks about libraries.
+    clerk: Option<Clerk>,
     accounts: HashMap<String, String>,
     /// Processes whose image the engine has been told.
     known: HashSet<u32>,
 }
 
 impl Completer {
+    pub fn new(clerk: Option<Clerk>) -> Self {
+        Completer { clerk, ..Default::default() }
+    }
+
     /// How often something was left incomplete to save time.
     pub fn skipped(&self) -> u64 {
-        self.long_names.refused + self.folders.refused + self.versions.refused
+        let clerk = self.clerk.as_ref().map_or(0, Clerk::refused);
+        self.long_names.refused + self.folders.refused + self.versions.refused + clerk
     }
 
     pub fn complete(&mut self, e: &mut Event) {
-        let pid = e.number("ProcessId").unwrap_or(0);
+        let pid = e.number("ProcessId").or_else(|| e.number("SourceProcessId")).unwrap_or(0);
+        if let Some(path) = take(e, "ImageLoaded") {
+            put(e, "ImageLoaded", self.path(&path, None));
+        }
         for field in ["TargetFilename", "SourceFilename"] {
             if let Some(path) = take(e, field) {
                 put(e, field, self.path(&without(SAME_FILE, &path), None));
@@ -70,7 +81,7 @@ impl Completer {
                     self.drives_read = None;
                     let path = self.path(&path, None);
                     let near = self.on_disk(&path);
-                    for (field, text) in self.versions.get(&path, near) {
+                    for (field, text) in self.versions.get(&path, near).into_iter().flatten() {
                         put(e, field, text.clone());
                     }
                     put(e, "Image", path);
@@ -91,6 +102,15 @@ impl Completer {
             }
             _ => {}
         }
+        // The engine knows the image of every process it was told about.
+        if let Some(target) = e.number("TargetProcessId").filter(|pid| !self.known.contains(pid)) {
+            if let Some(image) = windows::process_image(target) {
+                put(e, "TargetImage", image);
+            }
+        }
+        if e.category == "create_remote_thread" {
+            self.start_of_thread(e);
+        }
         if let Some(key) = take(e, "KeyPath") {
             let mut target = key_path(&key);
             if let Some(name) = take(e, "ValueName") {
@@ -104,6 +124,45 @@ impl Completer {
             }
             put(e, "TargetObject", target);
         }
+    }
+
+    /// Which library the thread starts in, or that it starts in none.
+    fn start_of_thread(&mut self, e: &mut Event) {
+        let target = e.number("TargetProcessId").unwrap_or(0);
+        let address = e.text("StartAddress").and_then(|a| u64::from_str_radix(a.strip_prefix("0x")?, 16).ok());
+        match address.and_then(|a| windows::start_of(target, a)) {
+            Some(Start::File(path)) => {
+                put(e, "StartModule", self.path(&path, None));
+                if let Some(name) = address.and_then(windows::function_at) {
+                    put(e, "StartFunction", name.into());
+                }
+            }
+            Some(Start::Memory) => put(e, "StartModule", String::new()),
+            None => e.gaps = e.gaps.with(Gaps::START),
+        }
+    }
+
+    /// Looks up what a rule needs to know about a library. Tells whether there
+    /// is more to judge by at once. If not, the event may come again later, with
+    /// the answer.
+    pub fn look_closer(&mut self, e: &mut Event) -> bool {
+        let Some(clerk) = self.clerk.as_ref().filter(|_| e.category == "image_load") else { return false };
+        let Some(path) = e.text("ImageLoaded").map(|p| p.into_owned()) else { return false };
+        let near = self.on_disk(&path);
+        if e.gaps.has(Gaps::VERSION) && !self.hurry {
+            let Some(info) = self.versions.get(&path, near) else { return false };
+            details::describe(e, info);
+            return true;
+        }
+        if e.gaps.has(Gaps::VERSION) || e.gaps.has(Gaps::SIGNATURE) {
+            clerk.ask(e, near);
+        }
+        false
+    }
+
+    /// An event that had to wait for an answer.
+    pub fn answered(&self) -> Option<Event> {
+        self.clerk.as_ref()?.answer()
     }
 
     /// Replaces the account's SID with its name.

@@ -21,9 +21,27 @@ detection:
       - 19 # WmiEventFilter activity detected
       - 20 # WmiEventConsumer activity detected
       - 21 # WmiEventConsumerToFilter activity detected
-  condition: selection
+  filter_main_removed:
+    Operation: Deleted
+  condition: selection and not filter_main_removed
 falsepositives:
 - legitimate WMI class registration
 - monitoring products
 - Microsoft System Center or security products
 level: high
+changed:
+  why: 'Taking a subscription away is no attack. Only new and changed ones count now.'
+  was: '25e6f744173f293d'
+tests:
+  match:
+    - EventID: 19
+      Operation: 'Created'
+      Name: '"x"'
+    - EventID: 21
+      Operation: 'Created'
+    - EventID: 20
+      Operation: 'Modified'
+  ignore:
+    - EventID: 19
+      Operation: 'Deleted'
+      Name: '"BVTFilter"'

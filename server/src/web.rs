@@ -139,6 +139,9 @@ async fn enroll(State(app): Shared, Json(e): Json<Enroll>) -> Answer {
 
 #[derive(Deserialize)]
 struct Report {
+    /// Which part of PIDboss speaks. Older sensors do not say.
+    #[serde(default)]
+    from: String,
     batch: String,
     alerts: Vec<Value>,
     status: Value,
@@ -158,6 +161,10 @@ async fn report(State(app): Shared, headers: HeaderMap, Json(mut r): Json<Report
         return Ok(refuse(StatusCode::PAYLOAD_TOO_LARGE, "The report is too large."));
     }
     let tuning = app.store.tuning(&app.catalog(), &app.store.settings()?, machine)?;
+    if matches!(r.from.as_str(), "guard" | "check") {
+        app.store.report_from_guard(machine, &r.batch, &mut r.alerts, &tuning)?;
+        return ok(json!({}));
+    }
     app.store.report(machine, &r.batch, &mut r.alerts, &r.status, &tuning)?;
     app.store.keep_stories(machine, &r.stories)?;
     if app.catalog().rules.is_empty() {
@@ -197,6 +204,7 @@ pub fn portal(app: Arc<App>) -> Router {
         .merge(crate::admin::routes())
         .merge(crate::actions::routes())
         .merge(crate::own::routes())
+        .merge(crate::maker::routes())
         .layer(middleware::from_fn_with_state(app.clone(), signed_in));
     Router::new()
         .route("/", get(|| page("text/html; charset=utf-8", include_str!("../web/index.html"))))
@@ -205,6 +213,7 @@ pub fn portal(app: Arc<App>) -> Router {
         .route("/windows.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/windows.js"))))
         .route("/remote.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/remote.js"))))
         .route("/own.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/own.js"))))
+        .route("/maker.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/maker.js"))))
         .route("/matrix.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/matrix.js"))))
         .route("/rules.js", get(|| page("text/javascript; charset=utf-8", include_str!("../web/rules.js"))))
         .route("/style.css", get(|| page("text/css; charset=utf-8", include_str!("../web/style.css"))))
@@ -409,7 +418,11 @@ async fn investigate(State(app): Shared, Path(id): Path<i64>) -> Answer {
         story = app.store.story(alert.machine_id, &tree)?;
     }
     let rule_id = alert.body["rule_id"].as_str().unwrap_or("");
-    let rule = app.catalog().rules.get(rule_id).map(|r| rules::describe(&r.text));
+    let rule = app.catalog().rules.get(rule_id).map(|r| {
+        let mut about = rules::describe(&r.text);
+        about["category"] = json!(r.category);
+        about
+    });
     let machine = app.store.machines()?.into_iter().find(|m| m.id == alert.machine_id);
     ok(json!({
         "now": crate::store::now(),

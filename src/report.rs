@@ -52,7 +52,7 @@ struct Code {
 }
 
 /// Where to report and how to prove who we are.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Membership {
     pub address: String,
     pub(crate) certificate: String,
@@ -232,6 +232,12 @@ impl Reporter {
     /// With `follow`, the server also decides about rules, and what it decided
     /// earlier is kept in that folder.
     pub fn start(member: Membership, follow: Option<PathBuf>) -> Result<Reporter> {
+        Reporter::start_as("sensor", member, follow)
+    }
+
+    /// The server tells the parts of PIDboss on one PC apart: that the guard
+    /// is alive says nothing about the sensor.
+    pub fn start_as(from: &'static str, member: Membership, follow: Option<PathBuf>) -> Result<Reporter> {
         let http = client(&member.certificate)?;
         let (sender, inbox) = channel();
         let (news, updates) = channel();
@@ -244,7 +250,7 @@ impl Reporter {
         }
         let worker = std::thread::spawn(move || {
             let url = format!("https://{}/v1/report", member.address);
-            let mut line = Line::default();
+            let mut line = Line { from, ..Default::default() };
             line.run(&inbox, |body| {
                 let answer = post(&http, &url, Some(&member.key), body)?;
                 // The report has arrived, so trouble with rules must not repeat it.
@@ -285,6 +291,7 @@ impl Reporter {
 
 #[derive(Default)]
 struct Line {
+    from: &'static str,
     /// Alerts as they will be sent, with their size.
     waiting: VecDeque<(usize, Value)>,
     waiting_bytes: usize,
@@ -413,7 +420,7 @@ impl Line {
         let empty = (String::new(), Vec::new());
         let (name, alerts) = self.batch.as_ref().unwrap_or(&empty);
         let stories: Vec<&Value> = self.stories.values().take(MAX_STORIES).collect();
-        json!({ "batch": name, "alerts": alerts, "stories": stories, "status": self.status })
+        json!({ "from": self.from, "batch": name, "alerts": alerts, "stories": stories, "status": self.status })
     }
 }
 

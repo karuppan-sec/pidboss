@@ -1,0 +1,29 @@
+id: services-disabled
+title: Many services were switched off
+level: medium
+description: >
+  Before they encrypt files, attackers switch off backup, database and protection
+  services. Look at the names of the services.
+tags: [attack.impact, attack.t1489, attack.defense-impairment, attack.t1685]
+logsource: {service: system, product: windows}
+detection:
+  changed:
+    EventID: 7040
+    Provider_Name: Service Control Manager
+    # Windows writes this in its own language.
+    param3: [disabled, Deaktiviert, désactivé, disattivato, deshabilitado, desativado, uitgeschakeld]
+  # Windows Server switches these off by itself when it starts for the first time.
+  filter_first_start:
+    param4: [AxInstSV, DevicePickerUserSvc, dmwappushservice, GraphicsPerfSvc, lfsvc, lltdsvc,
+      MapsBroker, PushToInstall, RmSvc, ScDeviceEnum, SEMgrSvc, SensorDataService,
+      SharedAccess, WalletService, wisvc]
+  timeframe: 10m
+  condition: changed and not filter_first_start | count() >= 10
+falsepositives:
+  - Scripts that slim down Windows
+tests:
+  match:
+    - {EventID: 7040, Provider_Name: Service Control Manager, param1: Print Spooler, param3: disabled}
+  ignore:
+    - {EventID: 7040, Provider_Name: Service Control Manager, param1: WalletService, param3: disabled, param4: WalletService}
+    - {EventID: 7040, Provider_Name: Service Control Manager, param1: Print Spooler, param3: demand start}

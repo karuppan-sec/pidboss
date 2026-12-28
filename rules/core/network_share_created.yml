@@ -9,9 +9,14 @@ detection:
     EventType: 'SetValue'
   filter_printer:
     TargetObject|endswith: ['\print$', '\prnproc$']
-  condition: selection and not filter_printer
+  # Every domain controller has these two.
+  filter_domain:
+    Image: 'C:\Windows\System32\svchost.exe'
+    TargetObject|endswith: ['\Shares\SYSVOL', '\Shares\NETLOGON']
+  condition: selection and not 1 of filter_*
 tests:
   match:
     - {EventType: SetValue, TargetObject: 'HKLM\System\CurrentControlSet\Services\LanmanServer\Shares\staging'}
   ignore:
+    - {EventType: SetValue, Image: 'C:\Windows\System32\svchost.exe', TargetObject: 'HKLM\System\CurrentControlSet\Services\LanmanServer\Shares\SYSVOL'}
     - {EventType: SetValue, TargetObject: 'HKLM\System\CurrentControlSet\Services\LanmanServer\Shares\Security\staging'}

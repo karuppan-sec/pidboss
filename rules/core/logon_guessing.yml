@@ -1,0 +1,25 @@
+id: logon-guessing
+title: Many wrong passwords for one account
+level: medium
+description: >
+  Either somebody guesses the password of this account, or a program on the named
+  address still uses an old one. An old password fails at steady intervals.
+tags: [attack.credential-access, attack.t1110.001]
+logsource: {service: security, product: windows}
+detection:
+  # Wrong password, or the account is locked by now.
+  wrong_password:
+    - EventID: 4625
+      SubStatus: '0xc000006a'
+    - EventID: 4625
+      Status: '0xc0000234'
+  timeframe: 10m
+  condition: wrong_password | count() by TargetUserName, IpAddress >= 20
+falsepositives:
+  - A service, a phone or a mapped drive that still has the old password
+tests:
+  match:
+    - {EventID: 4625, SubStatus: '0xC000006A', TargetUserName: anna, IpAddress: 192.0.2.7}
+    - {EventID: 4625, Status: '0xC0000234', SubStatus: '0x0', TargetUserName: anna, IpAddress: 192.0.2.7}
+  ignore:
+    - {EventID: 4625, SubStatus: '0xc0000064', TargetUserName: nobody, IpAddress: 192.0.2.7}

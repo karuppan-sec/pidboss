@@ -1,0 +1,22 @@
+id: account-locked-again
+title: The same account is locked again and again
+level: medium
+description: >
+  Somebody keeps guessing the password of this account, or a program somewhere still uses
+  an old one. The event names the computer that the wrong passwords came from.
+tags: [attack.credential-access, attack.t1110.001]
+logsource: {service: security, product: windows}
+detection:
+  locked:
+    EventID: 4740
+  # A locked account must first open again, which takes 10 to 30 minutes with
+  # the usual settings.
+  timeframe: 4h
+  condition: locked | count() by TargetUserName >= 4
+falsepositives:
+  - A phone or a service that still has the old password
+tests:
+  match:
+    - {EventID: 4740, TargetUserName: anna}
+  ignore:
+    - {EventID: 4767, TargetUserName: anna}

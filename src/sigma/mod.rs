@@ -4,14 +4,16 @@
 //! matches is worse than one that refuses to load.
 
 mod condition;
+mod count;
 mod selection;
 
+pub use count::{Count, Tallies, TREE};
 pub use selection::View;
 
-use crate::event::Event;
+use crate::event::{Event, Gaps};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use condition::Expr;
-use selection::Selection;
+use selection::{all, any, Selection, Verdict};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Mapping;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -76,6 +78,8 @@ pub struct Rule {
     pub category: String,
     /// Whether the rule ships samples of both what it catches and what it ignores.
     pub tested: bool,
+    /// How many matching events it takes, if one is not enough.
+    pub count: Option<Count>,
     selections: Vec<Selection>,
     condition: Expr,
     /// Known harmless matches, from the exceptions file.
@@ -97,14 +101,14 @@ impl Rule {
 
         let mut names = Vec::new();
         let mut selections = Vec::new();
-        let mut condition = None;
+        let (mut condition, mut timeframe) = (None, None);
         for (key, value) in &raw.detection {
             let key = key.as_str().context("detection keys must be strings")?;
             match key {
                 "condition" => {
                     condition = Some(value.as_str().context("condition must be a single string")?)
                 }
-                "timeframe" => bail!("timeframe is not supported"),
+                "timeframe" => timeframe = Some(value.as_str().context("timeframe must be like 5m")?),
                 _ => {
                     let sel = Selection::compile(value)
                         .with_context(|| format!("in selection '{key}'"))?;
@@ -114,6 +118,15 @@ impl Rule {
             }
         }
         let condition = condition.context("detection.condition is missing")?;
+        let (condition, count) = match (condition.split_once('|'), timeframe) {
+            (Some((each, count)), Some(time)) => {
+                let count = Count::parse(count, time).with_context(|| format!("in condition '{condition}'"))?;
+                (each, Some(count))
+            }
+            (Some(_), None) => bail!("a count needs a timeframe"),
+            (None, Some(_)) => bail!("a timeframe needs a count in the condition"),
+            (None, None) => (condition, None),
+        };
         let condition = Expr::parse(condition, &names)
             .with_context(|| format!("in condition '{condition}'"))?;
         let rule = Rule {
@@ -125,16 +138,21 @@ impl Rule {
             tags: raw.tags,
             category,
             tested: !raw.tests.hits.is_empty() && !raw.tests.ignore.is_empty(),
+            count,
             selections,
             condition,
             exceptions: Vec::new(),
         };
         for (samples, want) in [(raw.tests.hits, true), (raw.tests.ignore, false)] {
             for (i, fields) in samples.into_iter().enumerate() {
-                let event = Event { ts: 0, category: rule.category.clone(), fields };
+                let event = Event { ts: 0, category: rule.category.clone(), gaps: Gaps::NONE, fields };
                 let list = if want { "match" } else { "ignore" };
                 let got = rule.matches(&View::new(&event));
                 ensure!(got == want, "own test failed: {list} #{}", i + 1);
+                let lacks = rule.count.iter().flat_map(Count::fields).find(|f| want && event.text(f).is_none());
+                if let Some(field) = lacks {
+                    bail!("own test failed: match #{} has no {field}, which is counted", i + 1);
+                }
             }
         }
         Ok(rule)
@@ -157,13 +175,35 @@ impl Rule {
         }
     }
 
+    /// For a rule that counts: whether the event is one that counts.
     pub fn matches(&self, view: &View) -> bool {
-        self.categories().contains(&view.category()) && self.detects(view)
+        self.categories().contains(&view.category()) && self.detects(view) == Some(true)
     }
 
-    fn detects(&self, view: &View) -> bool {
-        self.condition.eval(&self.selections, view)
-            && !self.exceptions.iter().any(|e| e.eval(view))
+    /// Like [`Rule::matches`], but `None` if the event does not say enough.
+    pub fn verdict(&self, view: &View) -> Option<bool> {
+        if self.categories().contains(&view.category()) { self.detects(view) } else { Some(false) }
+    }
+
+    fn detects(&self, view: &View) -> Verdict {
+        let excepted = || any(self.exceptions.iter().map(|e| e.eval(view)));
+        match self.condition.eval(&self.selections, view) {
+            Some(false) => Some(false),
+            // What is to be counted must be known, too.
+            Some(true) if self.counted().any(|f| view.hidden(f)) => None,
+            hit => all([hit, excepted().map(|e| !e)].into_iter()),
+        }
+    }
+
+    /// The fields that a rule with a count needs from each event.
+    pub fn counted(&self) -> impl Iterator<Item = &String> {
+        self.count.iter().flat_map(Count::fields).filter(|f| *f != TREE)
+    }
+
+    /// Whether the rule can fire on events that never tell certain things.
+    pub fn can_fire(&self, gaps: Gaps) -> bool {
+        gaps.is_empty()
+            || self.condition.outcomes(&self.selections, gaps).yes && !self.counted().any(|f| gaps.hide(f))
     }
 
     /// The field values that made the rule match, for showing to an analyst.
@@ -197,15 +237,23 @@ impl RuleSet {
     }
 
     pub fn matching<'a>(&'a self, event: &Event) -> Vec<(&'a Rule, Vec<String>)> {
-        let Some(ids) = self.by_category.get(&event.category) else {
-            return Vec::new();
-        };
+        self.judge(event).0
+    }
+
+    /// The rules that match, and whether others need to know more that can be
+    /// looked up.
+    pub fn judge<'a>(&'a self, event: &Event) -> (Vec<(&'a Rule, Vec<String>)>, bool) {
+        let (mut hits, mut open) = (Vec::new(), false);
+        let Some(ids) = self.by_category.get(&event.category) else { return (hits, open) };
         let view = View::new(event);
-        ids.iter()
-            .map(|i| &self.rules[*i])
-            .filter(|r| r.detects(&view))
-            .map(|r| (r, r.explain(&view)))
-            .collect()
+        for rule in ids.iter().map(|i| &self.rules[*i]) {
+            match rule.detects(&view) {
+                Some(true) => hits.push((rule, rule.explain(&view))),
+                Some(false) => {}
+                None => open |= event.gaps != event.gaps.for_good() && rule.can_fire(event.gaps.for_good()),
+            }
+        }
+        (hits, open)
     }
 }
 

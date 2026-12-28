@@ -10,8 +10,11 @@ use std::hash::{Hash, Hasher};
 
 /// The latest of each kind are kept for every process.
 const DOINGS: usize = 12;
-const DOING_CHARS: usize = 260;
-const COMMAND_CHARS: usize = 2_000;
+pub const DOING_CHARS: usize = 260;
+/// Rights to a process that allow asking about it, waiting for it and reading
+/// its security settings, but not reading its memory or changing anything.
+const JUST_LOOKING: u32 = 0x12_1400;
+pub const COMMAND_CHARS: usize = 2_000;
 const MAX_NODES: usize = 120;
 /// Processes that raised an alert, per tree.
 const MAX_ALERTED: usize = 40;
@@ -54,6 +57,23 @@ impl Doings {
             "file_rename" => ("renamed", format!("{} → {}", text("SourceFilename"), text("TargetFilename"))),
             "registry_set" | "registry_add" | "registry_delete" | "registry_event" => {
                 ("registry", text("TargetObject").into_owned())
+            }
+            "process_access" => {
+                let rights = event.number("GrantedAccess").unwrap_or(0);
+                if rights & !JUST_LOOKING == 0 {
+                    return;
+                }
+                ("opened", format!("{} ({})", text("TargetImage"), text("GrantedAccess")))
+            }
+            "create_remote_thread" => {
+                let module = text("StartModule");
+                let start = match (event.text("StartModule"), text("StartFunction")) {
+                    (None, _) => String::new(),
+                    (Some(m), _) if m.is_empty() => ", in memory that belongs to no file".into(),
+                    (Some(_), function) if function.is_empty() => format!(", in {module}"),
+                    (Some(_), function) => format!(", in {module} ({function})"),
+                };
+                ("injected", format!("{}{start}", text("TargetImage")))
             }
             _ => return,
         };
@@ -262,6 +282,24 @@ mod tests {
         assert_eq!(of("wrote").last(), Some(&"C:\\29"));
         assert_eq!(of("looked_up"), ["same.example"]);
         assert_eq!(of("connected"), ["a.example (192.0.2.1:443)"]);
+    }
+
+    #[test]
+    fn reaching_into_other_programs_is_told() {
+        let mut d = Doings::default();
+        let open = |rights| json!({ "TargetImage": "lsass.exe", "GrantedAccess": rights });
+        d.note(&event("process_access", open("0x1400")));
+        assert!(d.counts.is_empty(), "just looking");
+        d.note(&event("process_access", open("0x1410")));
+        for more in [json!({}), json!({ "StartModule": "" }), json!({ "StartModule": "k.dll", "StartFunction": "f" })] {
+            let mut fields = json!({ "TargetImage": "a.exe" });
+            fields.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            d.note(&event("create_remote_thread", fields));
+        }
+        let told: Vec<_> = d.latest.iter().map(|x| (x.kind, x.what.as_str())).collect();
+        let nowhere = "a.exe, in memory that belongs to no file";
+        let want = [("opened", "lsass.exe (0x1410)"), ("injected", "a.exe"), ("injected", nowhere), ("injected", "a.exe, in k.dll (f)")];
+        assert_eq!(told, want);
     }
 
     #[test]

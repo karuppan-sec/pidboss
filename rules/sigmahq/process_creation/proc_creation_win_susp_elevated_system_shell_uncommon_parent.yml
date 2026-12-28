@@ -48,6 +48,8 @@ detection:
             - ':\Windows\SysWOW64\'
             - ':\Windows\Temp\' # Installers
             - ':\Windows\WinSxS\'
+    filter_optional_azure_agent:
+        ParentImage|re|i: '^c:\\windowsazure\\guestagent_[0-9._-]+\\collectguestlogs\.exe$'
     filter_optional_manageengine:
         # Example:
         #   ParentImage: C:/ManageEngine/ADManager Plus/pgsql/bin/postgres.exe" --forkarch 5380
@@ -70,3 +72,24 @@ detection:
 falsepositives:
     - Some legitimate applications may spawn shells from uncommon parent locations. Apply additional filters and perform an initial baseline before deploying.
 level: medium
+changed:
+  why: 'Machines in the Azure cloud have an agent of Microsoft that collects logs with the command prompt.'
+  was: '6b40e5afeaff57a8'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\cmd.exe'
+      User: 'NT AUTHORITY\SYSTEM'
+      LogonId: '0x3e7'
+      CommandLine: 'C:\Windows\System32\cmd.exe'
+      ParentImage: 'C:\Users\Public\x.exe'
+    - Image: 'C:\Windows\System32\cmd.exe'
+      User: 'NT AUTHORITY\SYSTEM'
+      LogonId: '0x3e7'
+      CommandLine: 'C:\Windows\System32\cmd.exe'
+      ParentImage: 'C:\WindowsAzure\x.exe'
+  ignore:
+    - Image: 'C:\Windows\System32\cmd.exe'
+      User: 'NT AUTHORITY\SYSTEM'
+      LogonId: '0x3e7'
+      CommandLine: 'C:\Windows\System32\cmd.exe'
+      ParentImage: 'C:\WindowsAzure\GuestAgent_2.7.41491.1057_2022-09-18_091613\CollectGuestLogs.exe'

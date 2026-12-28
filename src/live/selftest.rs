@@ -7,17 +7,22 @@ use crate::event::Event;
 use anyhow::{Context, Result};
 use std::collections::HashSet;
 use std::fs;
-use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::time::{Duration, Instant};
+use windows_sys::Win32::Foundation::{CloseHandle, FreeLibrary};
+use windows_sys::Win32::System::LibraryLoader::LoadLibraryW;
 use windows_sys::Win32::System::Registry::*;
+use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ};
 
 /// Hidden command that makes this program act as the helper.
 pub const HELPER: &str = "self-test-helper";
 const NAME: &str = "edr-self-test";
 const HOST: &str = "edr-self-test.invalid";
+/// Comes with every Windows, and nothing else in the helper needs it.
+const LIBRARY: &str = r"\system32\msimg32.dll";
 /// Ends the helper's command line, far behind where Windows' event stops.
 const TAIL: &str = "edr-self-test-tail";
 /// Windows hands over events about once a second, but on a busy PC a program
@@ -31,16 +36,17 @@ fn has(e: &Event, field: &str, part: &str) -> bool {
 }
 
 /// What is checked, the kind of event that proves it, and what it must say.
-pub const CHECKS: [(&str, &str, Test); 15] = [
+pub const CHECKS: [(&str, &str, Test); 18] = [
     ("program start, with command line", "process_creation", |e| {
         has(e, "CommandLine", HELPER) && has(e, "Image", r":\") && has(e, "User", r"\")
     }),
     ("long command line, to its end", "process_creation", |e| has(e, "CommandLine", TAIL)),
     ("program exit", "process_termination", |_| true),
     ("network connection made", "network_connection", |e| {
-        has(e, "Initiated", "true") && has(e, "DestinationIp", "127.0.0.1")
+        has(e, "Protocol", "tcp") && has(e, "Initiated", "true") && has(e, "DestinationIp", "127.0.0.1")
     }),
     ("network connection received", "network_connection", |e| has(e, "Initiated", "false")),
+    ("datagram sent", "network_connection", |e| has(e, "Protocol", "udp") && has(e, "DestinationIp", "127.0.0.1")),
     ("name lookup", "dns_query", |e| has(e, "QueryName", HOST)),
     ("file created", "file_event", |e| has(e, "TargetFilename", "edr-self-test.txt")),
     ("file opened", "file_access", |e| has(e, "FileName", "edr-self-test.txt")),
@@ -53,6 +59,10 @@ pub const CHECKS: [(&str, &str, Test); 15] = [
         has(e, "TargetObject", r"edr-self-test\value") && has(e, "Details", "dword (0x00000005)")
     }),
     ("registry key deleted", "registry_delete", |e| has(e, "TargetObject", NAME)),
+    ("library loaded", "image_load", |e| has(e, "ImageLoaded", LIBRARY)),
+    ("another program opened, with rights", "process_access", |e| {
+        has(e, "TargetProcessId", "") && has(e, "GrantedAccess", "0x1410")
+    }),
     ("Windows event log record", "service:application", |e| has(e, "Provider_Name", NAME)),
     ("PowerShell start, from its own log", "ps_classic_start", |e| has(e, "Data", NAME)),
 ];
@@ -82,7 +92,8 @@ pub fn run() -> Result<Vec<(&'static str, bool)>> {
         let Some(event) = live.wait() else { continue };
         // Log records are not tied to the helper itself.
         let from_log = !super::supplies(&event.category);
-        if !from_log && event.number("ProcessId") != Some(pid) {
+        let actor = event.number("ProcessId").or_else(|| event.number("SourceProcessId"));
+        if !from_log && actor != Some(pid) {
             continue;
         }
         for (seen, (_, category, test)) in seen.iter_mut().zip(&CHECKS) {
@@ -124,13 +135,23 @@ pub fn helper() -> Result<()> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let _out = TcpStream::connect(listener.local_addr()?)?;
     listener.accept()?;
+    let datagrams = UdpSocket::bind("127.0.0.1:0")?;
+    datagrams.send_to(b"test", datagrams.local_addr()?)?;
     logs::write_test_record(NAME)?;
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    let status = Command::new(Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+    let mut shell = Command::new(Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
         .args(["-NoProfile", "-NonInteractive", "-Command", "$null = 'edr-self-test'"])
         .stdin(Stdio::null())
-        .status()?;
-    anyhow::ensure!(status.success(), "PowerShell failed");
+        .spawn()?;
+    // SAFETY: valid text in. What is loaded or opened is closed again.
+    unsafe {
+        let library = LoadLibraryW(wide(&format!("{}{LIBRARY}", root.to_string_lossy())).as_ptr());
+        FreeLibrary(library);
+        let opened = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, shell.id());
+        CloseHandle(opened);
+        anyhow::ensure!(!library.is_null() && !opened.is_null(), "loading a library or opening PowerShell failed");
+    }
+    anyhow::ensure!(shell.wait()?.success(), "PowerShell failed");
 
     // Names ending in .invalid never exist, so this is meant to fail.
     let _ = (HOST, 80).to_socket_addrs();

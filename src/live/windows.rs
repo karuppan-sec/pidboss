@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::LazyLock;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use windows_sys::Wdk::Foundation::NtQueryObject;
@@ -19,6 +20,9 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Security::Authorization::ConvertStringSidToSidW;
 use windows_sys::Win32::Security::*;
 use windows_sys::Win32::Storage::FileSystem::*;
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+use windows_sys::Win32::System::Memory::{VirtualQueryEx, MEMORY_BASIC_INFORMATION, MEM_COMMIT, MEM_IMAGE};
+use windows_sys::Win32::System::ProcessStatus::K32GetMappedFileNameW;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::IO::CancelSynchronousIo;
 use windows_sys::Win32::System::Threading::*;
@@ -201,11 +205,80 @@ pub fn account(sid: &str) -> Option<String> {
     }
 }
 
+/// Where a thread starts, as long as its process still runs.
+#[derive(Debug, PartialEq)]
+pub enum Start {
+    /// The kernel path of a program or library.
+    File(String),
+    /// Memory that belongs to no file: code that somebody wrote there.
+    Memory,
+}
+
+pub fn start_of(pid: u32, address: u64) -> Option<Start> {
+    let process = Handle::process(pid, PROCESS_QUERY_INFORMATION)?;
+    let address = address as *const c_void;
+    let mut buf = [0u16; 1024];
+    // SAFETY: Windows only looks the address up. The structure and the buffer
+    // are ours, and their sizes match.
+    unsafe {
+        let mut memory: MEMORY_BASIC_INFORMATION = zeroed();
+        let size = size_of::<MEMORY_BASIC_INFORMATION>();
+        if VirtualQueryEx(process.0, address, &mut memory, size) == 0 || memory.State != MEM_COMMIT {
+            return None;
+        }
+        if memory.Type != MEM_IMAGE {
+            return Some(Start::Memory);
+        }
+        let n = K32GetMappedFileNameW(process.0, address, buf.as_mut_ptr(), buf.len() as u32);
+        (n > 0).then(|| Start::File(narrow(&buf)))
+    }
+}
+
+/// The name of a function that injected threads often start with. Windows puts
+/// its own libraries at the same address in every 64-bit process.
+pub fn function_at(address: u64) -> Option<&'static str> {
+    const KNOWN: [(&str, &[&str]); 3] = [
+        ("kernel32.dll", &["LoadLibraryA", "LoadLibraryW", "LoadLibraryExA", "LoadLibraryExW", "GetCommandLineW"]),
+        ("kernelbase.dll", &["LoadLibraryA", "LoadLibraryW", "LoadLibraryExA", "LoadLibraryExW"]),
+        ("ntdll.dll", &["LdrLoadDll", "DbgUiRemoteBreakin"]),
+    ];
+    static PLACES: LazyLock<Vec<(u64, &str)>> = LazyLock::new(|| {
+        let mut out = Vec::new();
+        for (library, functions) in KNOWN {
+            // SAFETY: valid names. These libraries are never unloaded.
+            let module = unsafe { GetModuleHandleW(wide(library).as_ptr()) };
+            if module.is_null() {
+                continue;
+            }
+            for name in functions {
+                let text = format!("{name}\0");
+                // SAFETY: as above.
+                let place = unsafe { GetProcAddress(module, text.as_ptr()) };
+                out.extend(place.map(|p| (p as usize as u64, *name)));
+            }
+        }
+        out
+    });
+    PLACES.iter().find(|(place, _)| *place == address).map(|(_, name)| *name)
+}
+
+/// What we learn from a file itself. That takes time, so answers are kept.
+pub trait Fact: Send + 'static {
+    fn learn(path: &str) -> Self;
+}
+
 /// The description a program carries about itself. It survives renaming the
 /// file, which is what makes it useful.
 pub type VersionInfo = Vec<(&'static str, String)>;
+pub type VersionInfos = Facts<VersionInfo>;
 
-const VERSION_FIELDS: [(&str, &str); 5] = [
+impl Fact for VersionInfo {
+    fn learn(path: &str) -> VersionInfo {
+        version_info(path)
+    }
+}
+
+pub const VERSION_FIELDS: [(&str, &str); 5] = [
     ("OriginalFileName", "OriginalFilename"),
     ("Description", "FileDescription"),
     ("Product", "ProductName"),
@@ -216,34 +289,40 @@ const VERSION_FIELDS: [(&str, &str); 5] = [
 /// A file's size and time.
 type Stamp = (u64, u64);
 
-#[derive(Default)]
-pub struct VersionInfos {
-    cache: HashMap<String, (Stamp, VersionInfo)>,
+pub struct Facts<T> {
+    cache: HashMap<String, (Stamp, T)>,
     patience: Patience,
-    /// Programs we did not learn about, because reading them took too long.
+    /// Files we did not learn about, because reading them took too long.
     pub refused: u64,
 }
 
-/// What a look at a program's file showed.
-enum Look {
-    Gone,
-    Same,
-    New(Stamp, VersionInfo),
+impl<T> Default for Facts<T> {
+    fn default() -> Self {
+        Facts { cache: HashMap::new(), patience: Patience::default(), refused: 0 }
+    }
 }
 
-impl VersionInfos {
-    /// `near` says that the file is on a disk of this PC.
-    pub fn get(&mut self, path: &str, near: bool) -> &[(&'static str, String)] {
+/// What a look at a file showed.
+enum Look<T> {
+    Gone,
+    Same,
+    New(Stamp, T),
+}
+
+impl<T: Fact> Facts<T> {
+    /// `near` says that the file is on a disk of this PC. `None` if the file is
+    /// gone, or if learning about it took too long.
+    pub fn get(&mut self, path: &str, near: bool) -> Option<&T> {
         let known = self.cache.get(path).map(|(stamp, _)| *stamp);
         let look = move |path: &str, stamp| match stamp {
             None => Look::Gone,
             stamp if stamp == known => Look::Same,
-            Some(stamp) => Look::New(stamp, version_info(path)),
+            Some(stamp) => Look::New(stamp, T::learn(path)),
         };
         let file = path.to_string();
         let found = if near {
             match stamp(path) {
-                None => return &[],
+                None => return None,
                 stamp if stamp == known => Ok(Look::Same),
                 // Any user can lock a file so that opening it has to wait.
                 stamp => self.patience.ask(path, move || look(&file, stamp)),
@@ -252,7 +331,7 @@ impl VersionInfos {
             self.patience.ask(server(path), move || look(&file, stamp(&file)))
         };
         match found {
-            Ok(Look::Gone) => return &[],
+            Ok(Look::Gone) => return None,
             Ok(Look::Same) => {}
             Ok(Look::New(stamp, info)) => {
                 if self.cache.len() > 10_000 {
@@ -264,11 +343,11 @@ impl VersionInfos {
                 self.refused += 1;
                 if near {
                     // This is another file than the one we know.
-                    return &[];
+                    return None;
                 }
             }
         }
-        self.cache.get(path).map_or(&[], |(_, info)| info)
+        self.cache.get(path).map(|(_, fact)| fact)
     }
 }
 
@@ -675,19 +754,34 @@ mod tests {
     fn knows_a_windows_program() {
         let path = r"C:\Windows\System32\cmd.exe";
         let mut infos = VersionInfos::default();
-        let info = infos.get(path, true);
+        let info = infos.get(path, true).unwrap();
         let field = |f: &str| info.iter().find(|(n, _)| *n == f).map(|(_, v)| v.as_str());
         assert_eq!(field("OriginalFileName"), Some("Cmd.Exe"));
         assert_eq!(field("Company"), Some("Microsoft Corporation"));
-        assert!(infos.get(r"C:\no\such\file.exe", true).is_empty());
+        assert!(infos.get(r"C:\no\such\file.exe", true).is_none());
 
         // The same file over a slower way, and once no time is left for that.
-        let slow = VersionInfos::default().get(path, false).to_vec();
-        assert_eq!(slow, infos.get(path, true));
+        let slow = VersionInfos::default().get(path, false).cloned();
+        assert_eq!(slow.as_ref(), infos.get(path, true));
         infos.patience.spent.insert("C:".into(), Patience::EACH);
-        assert_eq!(slow, infos.get(path, false), "what we know is still told");
-        assert!(infos.get(r"C:\Windows\System32\where.exe", false).is_empty());
+        assert_eq!(slow.as_ref(), infos.get(path, false), "what we know is still told");
+        assert!(infos.get(r"C:\Windows\System32\where.exe", false).is_none());
         assert_eq!(infos.refused, 2);
+    }
+
+    #[test]
+    fn a_thread_start_is_found_in_its_library_or_in_none() {
+        let us = std::process::id();
+        // SAFETY: a valid name of a library that is always loaded.
+        let kernel32 = unsafe { GetModuleHandleW(wide("kernel32.dll").as_ptr()) };
+        // SAFETY: as above.
+        let load = unsafe { GetProcAddress(kernel32, c"LoadLibraryW".as_ptr().cast()) }.unwrap() as usize as u64;
+        let Some(Start::File(path)) = start_of(us, load) else { panic!("not found") };
+        assert!(path.to_lowercase().ends_with(r"\windows\system32\kernel32.dll"), "{path}");
+        assert_eq!((function_at(load), function_at(load + 1)), (Some("LoadLibraryW"), None));
+        let ours = vec![0u8; 100_000];
+        assert_eq!(start_of(us, ours.as_ptr() as u64), Some(Start::Memory));
+        assert_eq!(start_of(us, 0x10), None);
     }
 
     #[test]
@@ -794,11 +888,11 @@ mod tests {
 
         let mut infos = VersionInfos::default();
         let (start, held) = (Instant::now(), lock(&program));
-        assert!(infos.get(program.to_str().unwrap(), true).is_empty());
+        assert!(infos.get(program.to_str().unwrap(), true).is_none());
         let took = start.elapsed();
         assert!(took > Duration::from_millis(900) && took < Duration::from_secs(15), "{took:?}");
         assert_eq!((infos.refused, infos.patience.stuck.len()), (1, 0), "nothing keeps waiting");
-        assert!(!infos.get(r"C:\Windows\System32\cmd.exe", true).is_empty(), "others are read at once");
+        assert!(infos.get(r"C:\Windows\System32\cmd.exe", true).is_some(), "others are read at once");
         drop(held);
 
         let mut folders = Folders::default();
@@ -821,7 +915,7 @@ mod tests {
         rights(&["/inheritance:r", "/grant:r", "*S-1-5-18:F"]);
         let (start, held) = (Instant::now(), lock(&base));
         let mut infos = VersionInfos::default();
-        assert!(infos.get(program.to_str().unwrap(), true).is_empty());
+        assert!(infos.get(program.to_str().unwrap(), true).is_none_or(|info| info.is_empty()));
         let took = start.elapsed();
         drop(held);
         rights(&["/reset"]);
@@ -835,16 +929,16 @@ mod tests {
         let name = path.to_str().unwrap();
         let mut infos = VersionInfos::default();
         std::fs::copy(r"C:\Windows\System32\where.exe", &path).unwrap();
-        assert!(!infos.get(name, true).is_empty());
+        assert!(infos.get(name, true).is_some());
         std::fs::copy(r"C:\Windows\System32\cmd.exe", &path).unwrap();
         infos.patience.spent.insert(name.into(), Patience::EACH);
-        assert!(infos.get(name, true).is_empty());
+        assert!(infos.get(name, true).is_none());
         infos.patience.spent.clear();
         let field = |(name, value): &(&str, String)| *name == "OriginalFileName" && value.to_lowercase().starts_with("cmd");
-        assert!(infos.get(name, true).iter().any(field));
-        assert!(infos.get(name, false).iter().any(field));
+        assert!(infos.get(name, true).unwrap().iter().any(field));
+        assert!(infos.get(name, false).unwrap().iter().any(field));
         std::fs::remove_file(&path).unwrap();
-        assert!(infos.get(name, true).is_empty() && infos.get(name, false).is_empty(), "gone");
+        assert!(infos.get(name, true).is_none() && infos.get(name, false).is_none(), "gone");
     }
 
     #[test]

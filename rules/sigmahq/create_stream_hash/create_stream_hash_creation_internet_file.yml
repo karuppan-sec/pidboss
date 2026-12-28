@@ -33,6 +33,14 @@ detection:
             - '.wsc'
             - '.wsf'
             - '.xlsx'
+    filter_optional_7zip:
+        Image|startswith:
+            - 'C:\Program Files\'
+            - 'C:\Program Files (x86)\'
+        Image|endswith:
+            - '\7z.exe'
+            - '\7zFM.exe'
+            - '\7zG.exe'
     filter_optional_brave:
         Image|endswith: '\brave.exe'
     filter_optional_chrome:
@@ -85,3 +93,15 @@ falsepositives:
     - Other legitimate browsers not currently included in the filter (please add them)
     - Legitimate downloads via scripting or command-line tools (Investigate to determine if it's legitimate)
 level: medium
+changed:
+  why: '7-Zip hands the mark "from the internet" of an archive on to the files in it, which is good.'
+  was: 'c5d973e154b732f1'
+tests:
+  match:
+    - Image: 'C:\Users\Public\7z.exe'
+      TargetFilename: 'C:\Users\anna\x.exe:Zone.Identifier'
+      Contents: '[ZoneTransfer]  ZoneId=3  HostUrl=https://example.com/a.zip'
+  ignore:
+    - Image: 'C:\Program Files\7-Zip\7zG.exe'
+      TargetFilename: 'C:\Users\anna\x.exe:Zone.Identifier'
+      Contents: '[ZoneTransfer]  ZoneId=3  HostUrl=https://example.com/a.zip'

@@ -7,9 +7,9 @@ use anyhow::{Context, Result};
 use std::io;
 use std::path::Path;
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::*;
@@ -19,6 +19,7 @@ use windows_sys::Win32::System::Threading::*;
 
 /// Windows signals new records. We also look unasked, in case it does not.
 const LOOK_MS: u32 = 1_000;
+/// How often we try again to follow a log that we lost or that was not there.
 const RETRY: Duration = Duration::from_secs(30);
 
 /// Closes an event log handle when dropped.
@@ -149,6 +150,26 @@ pub fn read_file(path: &Path, mut each: impl FnMut(Event)) -> Result<u64> {
     }
 }
 
+/// The newest records that a structured query finds, newest first.
+pub fn latest(query: &str, most: usize) -> Result<Vec<Event>> {
+    let flags = EvtQueryChannelPath | EvtQueryReverseDirection;
+    // SAFETY: the text is null-terminated. The query itself names its log.
+    let source = Handle::new(unsafe { EvtQuery(0, null(), wide(query).as_ptr(), flags) }).context("asking an event log")?;
+    let mut buffer = Vec::new();
+    let mut found = Vec::new();
+    while found.len() < most {
+        let batch = next(&source, INFINITE)?;
+        if batch.is_empty() {
+            break;
+        }
+        for record in batch {
+            found.extend(winlog::from_xml(&render(&record, &mut buffer)?));
+        }
+    }
+    found.truncate(most);
+    Ok(found)
+}
+
 /// Whether a log exists and is switched on.
 fn enabled(channel: &str) -> io::Result<bool> {
     // SAFETY: the text is null-terminated, and for this property Windows
@@ -184,18 +205,46 @@ fn powershell_records(policy: &str, switch: &str) -> bool {
     super::windows::dword(HKEY_LOCAL_MACHINE, &key, switch) == Some(1)
 }
 
-/// One log we follow. `source` is empty while Windows does not let us.
+/// One log we want to follow. `source` is empty while Windows does not let us,
+/// or while the log is off or belongs to something that is not installed yet.
 struct Subscription {
     channel: &'static str,
+    service: &'static str,
     source: Option<Handle>,
+}
+
+/// Every log we know, not followed yet.
+fn all() -> Vec<Subscription> {
+    winlog::channels().map(|(channel, service)| Subscription { channel, service, source: None }).collect()
+}
+
+/// What the follower and the others tell each other, in Sigma's names of logs.
+#[derive(Default)]
+struct Shared {
+    /// Logs that rules ask for. The list only grows.
+    wanted: Mutex<Vec<&'static str>>,
+    /// Logs that can deliver records.
+    followed: Mutex<Vec<&'static str>>,
+    /// How often the latter changed.
+    changes: AtomicUsize,
+}
+
+impl Shared {
+    fn now_followed(&self, subscriptions: &[Subscription]) {
+        let now: Vec<_> = subscriptions.iter().filter(|s| s.source.is_some()).map(|s| s.service).collect();
+        let mut followed = self.followed.lock().unwrap();
+        if *followed != now {
+            *followed = now;
+            self.changes.fetch_add(1, Relaxed);
+        }
+    }
 }
 
 pub struct Logs {
     /// Records with the time they reached us.
     pub records: Receiver<(Instant, Event)>,
-    /// Sigma names of the logs that can deliver records.
-    services: Vec<&'static str>,
-    /// Logs that rules ask for but that are switched off on this PC.
+    shared: Arc<Shared>,
+    /// Logs that rules ask for but that were switched off when we started.
     pub switched_off: Vec<(&'static str, &'static str)>,
     /// Whether PowerShell records every script, not just suspicious ones.
     pub all_scripts: bool,
@@ -209,34 +258,52 @@ impl Logs {
     /// events that are not wanted from logs.
     pub fn start(needs: impl Fn(&str) -> bool, skip: fn(&str) -> bool) -> Result<Logs> {
         let signal = Signal::new().context("preparing to follow event logs")?;
-        let (mut services, mut switched_off, mut subscriptions) = (Vec::new(), Vec::new(), Vec::new());
-        for (channel, service) in winlog::channels().filter(|(_, service)| needs(service)) {
-            match enabled(channel) {
-                Ok(true) => match subscribe(channel, &signal) {
-                    Ok(source) => {
-                        services.push(service);
-                        subscriptions.push(Subscription { channel, source: Some(source) });
-                    }
-                    Err(e) => eprintln!("warning: cannot follow the log {channel}: {e}"),
+        let (mut switched_off, mut subscriptions) = (Vec::new(), all());
+        let mut wanted = Vec::new();
+        for s in subscriptions.iter_mut().filter(|s| needs(s.service)) {
+            wanted.push(s.service);
+            match enabled(s.channel) {
+                Ok(true) => match subscribe(s.channel, &signal) {
+                    Ok(source) => s.source = Some(source),
+                    Err(e) => eprintln!("warning: cannot follow the log {}: {e}", s.channel),
                 },
-                Ok(false) => switched_off.push((channel, service)),
+                Ok(false) => switched_off.push((s.channel, s.service)),
                 // Belongs to a Windows feature or program this PC lacks.
                 Err(_) => {}
             }
         }
+        Ok(Logs::follow(subscriptions, wanted, switched_off, signal, skip, RETRY))
+    }
+
+    fn follow(
+        subscriptions: Vec<Subscription>,
+        wanted: Vec<&'static str>,
+        switched_off: Vec<(&'static str, &'static str)>,
+        signal: Signal,
+        skip: fn(&str) -> bool,
+        retry: Duration,
+    ) -> Logs {
+        let shared = Arc::new(Shared { wanted: Mutex::new(wanted), ..Shared::default() });
+        shared.now_followed(&subscriptions);
         let (sender, records) = channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let stopping = Arc::clone(&stop);
-        let follower = std::thread::spawn(move || follow(&stopping, subscriptions, &signal, skip, &sender));
-        Ok(Logs {
+        let (stopping, known) = (Arc::clone(&stop), Arc::clone(&shared));
+        let follower = std::thread::spawn(move || follow(&stopping, subscriptions, &known, &signal, skip, retry, &sender));
+        Logs {
             records,
-            services,
+            shared,
             switched_off,
             all_scripts: powershell_records("ScriptBlockLogging", "EnableScriptBlockLogging"),
             all_commands: powershell_records("ModuleLogging", "EnableModuleLogging"),
             stop,
             follower,
-        })
+        }
+    }
+
+    /// Counts how often other logs than before could deliver records, as when
+    /// Sysmon is switched on or off while we watch.
+    pub fn changes(&self) -> usize {
+        self.shared.changes.load(Relaxed)
     }
 
     pub fn supplies(&self, category: &str) -> bool {
@@ -244,14 +311,17 @@ impl Logs {
         if category == "ps_module" && !self.all_commands {
             return false;
         }
-        self.services.iter().any(|service| winlog::feeds(service, category))
+        self.shared.followed.lock().unwrap().iter().any(|service| winlog::feeds(service, category))
     }
 
-    /// Whether starting anew would also follow some other log that is needed.
-    pub fn lacks(&self, needs: impl Fn(&str) -> bool) -> bool {
-        winlog::channels().any(|(channel, service)| {
-            needs(service) && !self.services.contains(&service) && matches!(enabled(channel), Ok(true))
-        })
+    /// Has these logs followed as well, within about a second if they are on.
+    pub fn want(&self, needs: impl Fn(&str) -> bool) {
+        let mut wanted = self.shared.wanted.lock().unwrap();
+        for (_, service) in winlog::channels() {
+            if needs(service) && !wanted.contains(&service) {
+                wanted.push(service);
+            }
+        }
     }
 
     pub fn stop(self) {
@@ -263,12 +333,15 @@ impl Logs {
 fn follow(
     stop: &AtomicBool,
     mut subscriptions: Vec<Subscription>,
+    shared: &Shared,
     signal: &Signal,
     skip: fn(&str) -> bool,
+    retry: Duration,
     sender: &Sender<(Instant, Event)>,
 ) {
     let mut buffer = Vec::new();
     let mut retried = Instant::now();
+    let mut asked = shared.wanted.lock().unwrap().len();
     while !stop.load(Relaxed) {
         signal.wait();
         let mut lost = Vec::new();
@@ -299,17 +372,37 @@ fn follow(
             // Stopping the log service is also what attackers do.
             eprintln!("warning: lost these logs, trying again: {}", lost.join(", "));
         }
-        if retried.elapsed() > RETRY {
+        let wanted = shared.wanted.lock().unwrap().clone();
+        if retried.elapsed() > retry || wanted.len() != asked {
             retried = Instant::now();
-            let mut back = Vec::new();
-            for s in subscriptions.iter_mut().filter(|s| s.source.is_none()) {
-                if let Ok(source) = subscribe(s.channel, signal) {
-                    back.push(s.channel);
-                    s.source = Some(source);
+            asked = wanted.len();
+            let (mut back, mut gone) = (Vec::new(), Vec::new());
+            for s in subscriptions.iter_mut().filter(|s| wanted.contains(&s.service)) {
+                match (enabled(s.channel), &s.source) {
+                    (Ok(true), None) => {
+                        if let Ok(source) = subscribe(s.channel, signal) {
+                            back.push(s.channel);
+                            s.source = Some(source);
+                        }
+                    }
+                    // Windows need not say so to those who follow a log.
+                    (Ok(false), Some(_)) => {
+                        gone.push(s.channel);
+                        s.source = None;
+                    }
+                    (Err(e), Some(_)) if e.raw_os_error() == Some(ERROR_EVT_CHANNEL_NOT_FOUND as i32) => {
+                        gone.push(s.channel);
+                        s.source = None;
+                    }
+                    _ => {}
                 }
             }
+            shared.now_followed(&subscriptions);
             if !back.is_empty() {
-                eprintln!("These logs can be read again: {}", back.join(", "));
+                eprintln!("These logs can be read now: {}", back.join(", "));
+            }
+            if !gone.is_empty() {
+                eprintln!("warning: these logs were switched off or removed: {}", gone.join(", "));
             }
         }
     }
@@ -343,8 +436,6 @@ mod tests {
         const SOURCE: &str = "edr-unit-test";
         let logs = Logs::start(|service| service == "application", |_| false).unwrap();
         assert!(logs.supplies("service:application") && !logs.supplies("service:system"));
-        assert!(logs.lacks(|service| service == "system"));
-        assert!(!logs.lacks(|service| service == "application" || service == "no such log"));
         for _ in 0..2 {
             // Longer than one look, so that the log has nothing new to give.
             std::thread::sleep(Duration::from_millis(u64::from(LOOK_MS) + 500));
@@ -360,6 +451,38 @@ mod tests {
                 }
             }
         }
+        // New rules can ask for more.
+        let before = logs.changes();
+        logs.want(|service| service == "system" || service == "no such log");
+        let give_up = Instant::now() + Duration::from_secs(10);
+        while logs.changes() == before && Instant::now() < give_up {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(logs.supplies("service:application") && logs.supplies("service:system"));
+        logs.stop();
+    }
+
+    #[test]
+    fn follows_a_log_that_comes_later() {
+        let wait = |logs: &Logs| {
+            let give_up = Instant::now() + Duration::from_secs(10);
+            while logs.changes() == 0 && Instant::now() < give_up {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        let late = |channel, service| {
+            let one = vec![Subscription { channel, service, source: None }];
+            Logs::follow(one, vec![service], Vec::new(), Signal::new().unwrap(), |_| false, Duration::from_millis(100))
+        };
+        let logs = late("Application", "application");
+        assert!(!logs.supplies("service:application"));
+        wait(&logs);
+        assert!(logs.supplies("service:application"));
+        logs.stop();
+
+        let logs = late("PIDboss-No-Such-Log/Operational", "sysmon");
+        std::thread::sleep(Duration::from_millis(u64::from(LOOK_MS) * 2));
+        assert_eq!(logs.changes(), 0);
         logs.stop();
     }
 }

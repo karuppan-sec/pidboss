@@ -1,0 +1,24 @@
+id: ntlm-many-accounts-unnamed
+title: Many accounts tried over NTLM by computers without a name
+level: medium
+description: >
+  A domain controller sees many user names through the same server, and none of them says from
+  which computer. Tools that guess passwords often leave the name out, and so do some ordinary
+  programs. The record does not say whether the password was right.
+tags: [attack.credential-access, attack.t1110.003]
+logsource: {service: ntlm, product: windows}
+detection:
+  asked:
+    EventID: 8004
+    WorkstationName: 'NULL'
+  filter_computers:
+    UserName|endswith: '$'
+  timeframe: 10m
+  condition: asked and not filter_computers | count(UserName) by SChannelName >= 30
+falsepositives:
+  - A server that Mac or Linux computers sign in to
+tests:
+  match:
+    - {EventID: 8004, UserName: anna, WorkstationName: 'NULL', SChannelName: FILES}
+  ignore:
+    - {EventID: 8004, UserName: anna, WorkstationName: PC-7, SChannelName: FILES}

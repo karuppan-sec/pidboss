@@ -93,4 +93,14 @@ detection:
     condition: all of selection_*
 falsepositives:
     - Some false positives might occur with binaries download via Github
-level: high
+level: medium
+changed:
+  why: 'The list also has GitHub, from which people get ordinary programs every day.'
+  was: '6cd6c3ba5cf0c418'
+tests:
+  match:
+    - TargetFilename: 'C:\Users\anna\Downloads\x.exe:Zone.Identifier'
+      Contents: '[ZoneTransfer]  ZoneId=3  HostUrl=https://transfer.sh/x.exe'
+  ignore:
+    - TargetFilename: 'C:\Users\anna\Downloads\x.exe:Zone.Identifier'
+      Contents: '[ZoneTransfer]  ZoneId=3  HostUrl=https://example.com/x.exe'

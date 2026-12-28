@@ -37,6 +37,11 @@ detection:
         Image:
             - 'C:\Program Files (x86)\Mozilla Firefox\firefox.exe'
             - 'C:\Program Files\Mozilla Firefox\firefox.exe'
+    filter_optional_browsers_opera:
+        Image:
+            - 'C:\Program Files (x86)\Opera\opera.exe'
+            - 'C:\Program Files\Opera\opera.exe'
+        TargetFilename|contains: '\Temp\scoped_dir'
     filter_optional_browsers_msedge:
         Image:
             - 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -45,3 +50,15 @@ detection:
 falsepositives:
     - Other third party applications not listed.
 level: medium
+changed:
+  why: 'Opera is a browser like the others.'
+  was: 'f2abce24fa676c96'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\cmd.exe'
+      TargetFilename: 'C:\Users\anna\Downloads\x.exe:Zone.Identifier'
+    - Image: 'C:\Program Files\Opera\opera.exe'
+      TargetFilename: 'C:\Users\anna\Downloads\x.exe:Zone.Identifier'
+  ignore:
+    - Image: 'C:\Program Files\Opera\opera.exe'
+      TargetFilename: 'C:\Users\anna\AppData\Local\Temp\scoped_dir10148_239439855\x.exe:Zone.Identifier'

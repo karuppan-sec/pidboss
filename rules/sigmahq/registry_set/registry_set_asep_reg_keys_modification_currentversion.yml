@@ -119,6 +119,10 @@ detection:
             - '{A8E52322-8734-481D-A7E2-27B309EF8D56}'
             - '{C973DA94-CBDF-4E77-81D1-E5B794FBD146}'
             - '{51EF1569-67EE-4AD6-9646-E726C3FFC8A2}'
+    filter_optional_onedrive_itself:
+        Image|endswith: '\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+        TargetObject|endswith: '\Software\Microsoft\Windows\CurrentVersion\Run\OneDrive'
+        Details|re: '^"C:\\Users\\[^\\"]+\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive\.exe" /background$'
     filter_optional_onedrive:
         Details|startswith:
             - 'C:\Windows\system32\cmd.exe /q /c rmdir /s /q "C:\Users\'
@@ -188,3 +192,21 @@ simulation:
       name: Reg Key RunOnce
       technique: T1547.001
       atomic_guid: 554cbd88-cde1-4b56-8168-0be552eed9eb
+changed:
+  why: 'On a new Windows 11, OneDrive enters itself so that it starts when someone signs in.'
+  was: '8324d46811589e4e'
+tests:
+  match:
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Run\OneDrive'
+      Details: '"C:\Users\Public\x.exe" /background'
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Run\Updater'
+      Details: '"C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background'
+    - Image: 'C:\Temp\x.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Run\OneDrive'
+      Details: '"C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background'
+  ignore:
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1001\Software\Microsoft\Windows\CurrentVersion\Run\OneDrive'
+      Details: '"C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background'

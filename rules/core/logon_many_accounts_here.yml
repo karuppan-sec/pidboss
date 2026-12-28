@@ -1,0 +1,22 @@
+id: logon-many-accounts-here
+title: A program on this machine tried many accounts
+level: high
+description: >
+  A program tried to sign in to many accounts, and Windows knows of no other computer that
+  asked for it. It guesses passwords here, or passes on what somebody types into a web page.
+tags: [attack.credential-access, attack.t1110.003]
+logsource: {service: security, product: windows}
+detection:
+  failed:
+    EventID: 4625
+    IpAddress: '-'
+  filter_computers:
+    TargetUserName|endswith: '$'
+  timeframe: 10m
+  condition: failed and not filter_computers | count(TargetUserName) by ProcessName >= 8
+tests:
+  match:
+    - {EventID: 4625, TargetUserName: anna, IpAddress: '-', ProcessName: 'C:\Users\Public\x.exe'}
+  ignore:
+    - {EventID: 4625, TargetUserName: anna, IpAddress: 192.0.2.7, ProcessName: 'C:\Windows\System32\svchost.exe'}
+    - {EventID: 4625, TargetUserName: 'PC-7$', IpAddress: '-', ProcessName: 'C:\Users\Public\x.exe'}

@@ -17,11 +17,26 @@ detection:
       - 'C:\Windows\System32\msiexec.exe'
       - 'C:\Windows\SysWOW64\msiexec.exe'
       - 'C:\Windows\System32\MRT.exe'
+      # Lists the libraries of every program, and asks for as much as it can get.
+      - 'C:\Windows\System32\tasklist.exe'
+  # These show every program with its command line, and read it from its memory.
+  # Whoever dumps memory with Task Manager asks for more, and leaves a file that
+  # other rules watch for.
+  filter_viewers:
+    SourceImage:
+      - 'C:\Windows\System32\Taskmgr.exe'
+      - 'C:\Windows\System32\perfmon.exe'
+      - 'C:\Windows\System32\NETSTAT.EXE'
+      - 'C:\Windows\System32\snmp.exe'
+    GrantedAccess: ['0x1010', '0x1410', '0x1418', '0x21010', '0x21410']
   # Antivirus, updaters and other installed software do this all day. The gap
   # this leaves is a dumping tool placed in Program Files, which other rules
   # watch for by its call trace, its command line and the dump file it writes.
   filter_installed:
     SourceImage|startswith: ['C:\Program Files\', 'C:\Program Files (x86)\']
+  # Sysmon looks at every program. Only administrators can write there.
+  filter_sysmon:
+    SourceImage: ['C:\Windows\Sysmon64.exe', 'C:\Windows\Sysmon64a.exe', 'C:\Windows\Sysmon.exe']
   filter_defender:
     SourceImage|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
     SourceImage|endswith: '\MsMpEng.exe'
@@ -33,7 +48,14 @@ tests:
     - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1010'}
     - {SourceImage: 'C:\Temp\x.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}
     - {SourceImage: 'C:\Temp\csrss.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Windows\System32\Taskmgr.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}
+    - {SourceImage: 'C:\Users\Public\Taskmgr.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Users\Public\Sysmon64.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
   ignore:
+    - {SourceImage: 'C:\Windows\Sysmon64.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Windows\System32\tasklist.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}
     - {SourceImage: 'C:\Program Files (x86)\Dropbox\Update\DropboxUpdate.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1418'}
     - {SourceImage: 'C:\Windows\System32\Taskmgr.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1000'}
+    - {SourceImage: 'C:\Windows\System32\Taskmgr.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1410'}
+    - {SourceImage: 'C:\Windows\System32\perfmon.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1010'}
     - {SourceImage: 'C:\Windows\System32\csrss.exe', TargetImage: 'C:\Windows\System32\lsass.exe', GrantedAccess: '0x1FFFFF'}

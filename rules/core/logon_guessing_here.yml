@@ -1,0 +1,26 @@
+id: logon-guessing-here
+title: A program on this machine tried many passwords for one account
+level: medium
+description: >
+  Windows knows of no other computer that asked for it. Either the program guesses the
+  password, or it still uses an old one, which then fails at steady intervals.
+tags: [attack.credential-access, attack.t1110.001]
+logsource: {service: security, product: windows}
+detection:
+  # Wrong password, or the account is locked by now.
+  wrong_password:
+    - EventID: 4625
+      SubStatus: '0xc000006a'
+      IpAddress: '-'
+    - EventID: 4625
+      Status: '0xc0000234'
+      IpAddress: '-'
+  timeframe: 10m
+  condition: wrong_password | count() by TargetUserName, ProcessName >= 20
+falsepositives:
+  - A service that still has the old password
+tests:
+  match:
+    - {EventID: 4625, SubStatus: '0xC000006A', TargetUserName: anna, IpAddress: '-', ProcessName: 'C:\Users\Public\x.exe'}
+  ignore:
+    - {EventID: 4625, SubStatus: '0xC000006A', TargetUserName: anna, IpAddress: 192.0.2.7, ProcessName: 'C:\Windows\System32\svchost.exe'}

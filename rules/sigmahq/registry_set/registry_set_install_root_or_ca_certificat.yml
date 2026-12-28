@@ -28,7 +28,31 @@ detection:
             - '\SOFTWARE\Microsoft\EnterpriseCertificates\AuthRoot\Certificates\'
         TargetObject|endswith: '\Blob'
         Details: 'Binary Data'
-    condition: selection
+    # Windows brings its own list of roots up to date.
+    filter_main_update:
+        Image: 'C:\Windows\System32\svchost.exe'
+        TargetObject|contains: '\Microsoft\SystemCertificates\AuthRoot\Certificates\'
+    filter_main_telemetry:
+        Image: 'C:\Windows\System32\CompatTelRunner.exe'
+    # Certificates between a root and a site give no trust on their own. Windows
+    # keeps those that a program came across.
+    filter_main_seen:
+        TargetObject|contains: '\Microsoft\SystemCertificates\CA\Certificates\'
+    # But who puts one there on purpose is worth a look.
+    selection_tools:
+        Image|endswith:
+            - '\certmgr.exe'
+            - '\certutil.exe'
+            - '\cscript.exe'
+            - '\mmc.exe'
+            - '\mshta.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\reg.exe'
+            - '\regedit.exe'
+            - '\rundll32.exe'
+            - '\wscript.exe'
+    condition: selection and not filter_main_update and not filter_main_telemetry and (not filter_main_seen or selection_tools)
 falsepositives:
     - Unknown
 level: medium
@@ -38,3 +62,31 @@ simulation:
       technique: T1553.004
       atomic_guid: ca20a3f1-42b5-4e21-ad3f-1049199ec2e0
 regression_tests_path: regression_data/rules/windows/registry/registry_set/registry_set_install_root_or_ca_certificat/info.yml
+changed:
+  why: 'Windows itself keeps the list of trusted roots up to date. Certificates in the store "CA" are not trusted for being there; every program that opens a secure connection may leave some.'
+  was: '0b6148c036766a76'
+tests:
+  match:
+    - Details: 'Binary Data'
+      Image: 'C:\Users\anna\AppData\Local\Temp\x.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\Root\Certificates\0F1E\Blob'
+    - Details: 'Binary Data'
+      Image: 'C:\Windows\System32\certutil.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\CA\Certificates\0F1E\Blob'
+    - Details: 'Binary Data'
+      Image: 'C:\Temp\svchost.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\Certificates\0F1E\Blob'
+    # Somebody else's registry editor works through svchost.
+    - Details: 'Binary Data'
+      Image: 'C:\Windows\System32\svchost.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\Root\Certificates\0F1E\Blob'
+  ignore:
+    - Details: 'Binary Data'
+      Image: 'C:\Windows\System32\svchost.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\Certificates\0F1E\Blob'
+    - Details: 'Binary Data'
+      Image: 'C:\Windows\System32\CompatTelRunner.exe'
+      TargetObject: 'HKLM\SOFTWARE\Microsoft\SystemCertificates\Root\Certificates\0F1E\Blob'
+    - Details: 'Binary Data'
+      Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1000\Software\Microsoft\SystemCertificates\CA\Certificates\0F1E\Blob'

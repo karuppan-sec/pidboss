@@ -1,0 +1,20 @@
+id: accounts-disabled
+title: Many accounts were switched off
+level: medium
+description: >
+  Attackers switch off accounts so that nobody can stop them. Administrators do it for
+  people who left, but rarely for so many at once.
+tags: [attack.impact, attack.t1531]
+logsource: {service: security, product: windows}
+detection:
+  disabled:
+    EventID: 4725
+  timeframe: 10m
+  condition: disabled | count(TargetUserName) by SubjectUserName >= 10
+falsepositives:
+  - Cleaning up old accounts with a script
+tests:
+  match:
+    - {EventID: 4725, TargetUserName: anna, SubjectUserName: admin}
+  ignore:
+    - {EventID: 4722, TargetUserName: anna, SubjectUserName: admin}

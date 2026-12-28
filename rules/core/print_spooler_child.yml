@@ -10,9 +10,22 @@ detection:
     Image|endswith: ['\splwow64.exe', '\PrintIsolationHost.exe', '\spoolsv.exe', '\WerFault.exe', '\conhost.exe']
   filter_installed:
     Image|startswith: ['C:\Program Files\', 'C:\Program Files (x86)\', 'C:\Windows\System32\spool\drivers\']
+  # Sets up its own library when a printer is added or Windows was updated.
+  filter_setup:
+    Image: ['C:\Windows\System32\regsvr32.exe', 'C:\Windows\SysWOW64\regsvr32.exe']
+    CommandLine|re|i: '^"?c:\\windows\\(?:system32|syswow64)\\regsvr32\.exe"? /s "c:\\windows\\(?:system32\\spool\\drivers\\(?:x64|w32x86|arm64)\\3|syswow64|system32)\\printconfig\.dll"$'
   condition: spooler and not 1 of filter_*
 tests:
   match:
     - {ParentImage: 'C:\Windows\System32\spoolsv.exe', Image: 'C:\Windows\System32\notepad.exe'}
+    - ParentImage: 'C:\Windows\System32\spoolsv.exe'
+      Image: 'C:\Windows\System32\regsvr32.exe'
+      CommandLine: 'C:\Windows\system32\regsvr32.exe /s "C:\Users\Public\PrintConfig.dll"'
   ignore:
+    - ParentImage: 'C:\Windows\System32\spoolsv.exe'
+      Image: 'C:\Windows\System32\regsvr32.exe'
+      CommandLine: 'C:\Windows\system32\regsvr32.exe /s "C:\Windows\system32\spool\drivers\x64\3\PrintConfig.dll"'
+    - ParentImage: 'C:\Windows\System32\spoolsv.exe'
+      Image: 'C:\Windows\SysWOW64\regsvr32.exe'
+      CommandLine: 'C:\Windows\SysWOW64\regsvr32.exe /s "C:\Windows\SysWOW64\PrintConfig.dll"'
     - {ParentImage: 'C:\Windows\System32\spoolsv.exe', Image: 'C:\Windows\splwow64.exe'}

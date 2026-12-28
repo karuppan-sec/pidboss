@@ -3,6 +3,7 @@
 //! A frozen program does nothing any more, but keeps its memory, which may hold
 //! the only traces of what it did. It can go on later as if nothing happened.
 
+use crate::service::Part;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use std::io;
@@ -88,8 +89,9 @@ impl Target {
         let mut critical = 0;
         // SAFETY: we own the handle; plain data out.
         unsafe { IsProcessCritical(self.handle.as_raw_handle(), &mut critical) };
-        if self.pid == std::process::id() {
-            Some("that is the PIDboss sensor itself")
+        let guard = Part::Guard.program();
+        if self.pid == std::process::id() || self.image.eq_ignore_ascii_case(&guard.to_string_lossy()) {
+            Some("that is PIDboss itself")
         } else if critical != 0 || NEVER.contains(&name.as_str()) {
             Some("Windows cannot run without it")
         } else {
@@ -311,7 +313,7 @@ mod tests {
         assert!(stop(4, "System", now(), false).is_err());
         assert!(freeze(4, "System", now(), false).is_err());
         let me = open(std::process::id(), 0).unwrap();
-        assert!(stop(me.pid, &me.image, now(), true).unwrap_err().to_string().contains("sensor itself"));
-        assert!(freeze(me.pid, &me.image, now(), true).unwrap_err().to_string().contains("sensor itself"));
+        assert!(stop(me.pid, &me.image, now(), true).unwrap_err().to_string().contains("PIDboss itself"));
+        assert!(freeze(me.pid, &me.image, now(), true).unwrap_err().to_string().contains("PIDboss itself"));
     }
 }

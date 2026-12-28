@@ -13,10 +13,16 @@ detection:
     TargetObject|endswith: '\LanmanServer\Parameters\NullSessionPipes'
   filter_setup:
     Image|endswith: ['\TiWorker.exe', '\poqexec.exe', '\setup.exe', '\svchost.exe']
-  condition: (language_mode or null_session) and not filter_setup
+  # A server that becomes a domain controller opens such connections to itself.
+  filter_domain:
+    Image: 'C:\Windows\System32\lsass.exe'
+    TargetObject|endswith: '\LanmanServer\Parameters\NullSessionPipes'
+  condition: (language_mode or null_session) and not 1 of filter_*
 tests:
   match:
     - {EventType: DeleteValue, Image: 'C:\W\powershell.exe', TargetObject: 'HKLM\System\CurrentControlSet\Control\SESSION MANAGER\Environment\__PSLockdownPolicy'}
     - {EventType: SetValue, Image: 'C:\Windows\system32\reg.exe', TargetObject: 'HKLM\System\CurrentControlSet\services\LanmanServer\Parameters\NullSessionPipes'}
+    - {EventType: SetValue, Image: 'C:\Temp\lsass.exe', TargetObject: 'HKLM\System\CurrentControlSet\services\LanmanServer\Parameters\NullSessionPipes'}
   ignore:
+    - {EventType: SetValue, Image: 'C:\Windows\system32\lsass.exe', TargetObject: 'HKLM\System\CurrentControlSet\services\LanmanServer\Parameters\NullSessionPipes'}
     - {EventType: SetValue, Image: 'C:\Windows\regedit.exe', TargetObject: 'HKLM\System\CurrentControlSet\Control\Session Manager\Environment\Path'}

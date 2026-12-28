@@ -72,6 +72,13 @@ UPDATE alerts SET rule = coalesce(json_extract(body, '$.rule_id'), ''),
 CREATE INDEX alerts_by_rule ON alerts (rule, state, id);
 ";
 
+/// When a machine's guard last reported, and until when its services may be
+/// stopped.
+const GUARD_COLUMNS: &str = "
+ALTER TABLE machines ADD COLUMN guard_seen INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE machines ADD COLUMN open_until INTEGER NOT NULL DEFAULT 0;
+";
+
 /// Matches kept of each rule on trial.
 const MAX_QUIET: i64 = 200;
 
@@ -110,6 +117,10 @@ pub struct Machine {
     pub last_seen: i64,
     pub status: Value,
     pub open: i64,
+    /// When its guard last reported, or 0.
+    pub guard_seen: i64,
+    /// Until when it lets itself be stopped.
+    pub open_until: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -172,9 +183,11 @@ impl Store {
         db.execute_batch(crate::actions::SCHEMA).context("preparing the database")?;
         db.execute_batch(crate::own::SCHEMA).context("preparing the database")?;
         // Databases from before rules could be managed lack these.
-        let sql = "SELECT 1 FROM pragma_table_info('alerts') WHERE name = 'rule'";
-        if db.query_row(sql, [], |_| Ok(())).optional()?.is_none() {
-            db.execute_batch(&format!("BEGIN; {RULE_COLUMNS} COMMIT;")).context("extending the database")?;
+        for (table, column, change) in [("alerts", "rule", RULE_COLUMNS), ("machines", "open_until", GUARD_COLUMNS)] {
+            let sql = "SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2";
+            if db.query_row(sql, [table, column], |_| Ok(())).optional()?.is_none() {
+                db.execute_batch(&format!("BEGIN; {change} COMMIT;")).context("extending the database")?;
+            }
         }
         Ok(Store(Mutex::new(db)))
     }
@@ -276,7 +289,8 @@ impl Store {
         let db = self.db();
         let mut query = db.prepare(
             "SELECT id, name, enrolled, last_seen, status,
-                    (SELECT count(*) FROM alerts WHERE machine = machines.id AND state = 'open')
+                    (SELECT count(*) FROM alerts WHERE machine = machines.id AND state = 'open'),
+                    guard_seen, open_until
              FROM machines WHERE key_hash IS NOT NULL ORDER BY name, id",
         )?;
         let rows = query.query_map([], |r| {
@@ -287,9 +301,35 @@ impl Store {
                 last_seen: r.get(3)?,
                 status: json(r, 4)?,
                 open: r.get(5)?,
+                guard_seen: r.get(6)?,
+                open_until: r.get(7)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Lets a machine's services be stopped until then, or not any more.
+    pub fn open_until(&self, machine: i64, until: i64) -> Result<()> {
+        self.db().execute("UPDATE machines SET open_until = ?2 WHERE id = ?1", params![machine, until])?;
+        Ok(())
+    }
+
+    /// For how many milliseconds a machine's services may still be stopped.
+    pub fn open_for(&self, machine: i64) -> Result<i64> {
+        let sql = "SELECT open_until FROM machines WHERE id = ?1";
+        let until: i64 = self.db().query_row(sql, [machine], |r| r.get(0))?;
+        Ok((until - now()).max(0))
+    }
+
+    /// The guard of a machine, or its check, reports beside the sensor. That
+    /// says nothing about how the sensor is.
+    pub fn report_from_guard(&self, machine: i64, batch: &str, alerts: &mut [Value], tuning: &Tuning) -> Result<()> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        tx.execute("UPDATE machines SET guard_seen = ?2 WHERE id = ?1", params![machine, now()])?;
+        Store::keep_alerts(&tx, machine, batch, alerts, tuning)?;
+        tx.commit()?;
+        Ok(())
     }
 
     // --- alerts
@@ -314,6 +354,12 @@ impl Store {
             "UPDATE machines SET last_seen = ?2, status = CASE ?3 WHEN 'null' THEN status ELSE ?3 END WHERE id = ?1",
             params![machine, now(), status.to_string()],
         )?;
+        Store::keep_alerts(&tx, machine, batch, alerts, tuning)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn keep_alerts(tx: &Connection, machine: i64, batch: &str, alerts: &mut [Value], tuning: &Tuning) -> Result<()> {
         for (i, alert) in alerts.iter_mut().enumerate() {
             let (state, exception) = crate::rules::judge(tuning, alert);
             let rule = alert["rule_id"].as_str().unwrap_or("");
@@ -348,7 +394,6 @@ impl Store {
                 )?;
             }
         }
-        tx.commit()?;
         Ok(())
     }
 

@@ -32,9 +32,28 @@ detection:
         # Note: Since we're using the raw data field to match. There is no easy way to filter out cases where the "HostApplication" field is null (i.e doesn't exist). We're practically forced to use a regex.
         # If you're already mapping and extracting the field, then obviously use that directly.
         Data|re: 'HostId=[a-zA-Z0-9-]{36}\s+EngineVersion='
+    filter_main_windows:
+        Data|contains:
+            - 'HostApplication=C:\Windows\System32\dsac.exe'
+            - 'HostApplication=C:\Windows\System32\ServerManager.exe'
+            - 'HostApplication=C:\Windows\System32\wsmprovhost.exe -Embedding'
     filter_optional_hexnode:
         Data|contains: 'HostApplication=C:\Hexnode\Hexnode Agent\Current\HexnodeAgent.exe'
     condition: selection and not 1 of filter_main_* and not 1 of filter_optional_*
 falsepositives:
     - Unknown
 level: medium
+changed:
+  why: 'The management programs of Windows Server use this, too, and so does the program that carries a remote PowerShell session, for which there is a rule of its own.'
+  was: 'ff1ee3d95e3fd825'
+tests:
+  match:
+    - EventID: 600
+      Data: "WSMan\nStarted\n\tProviderName=WSMan\n\tNewProviderState=Started\n\n\tSequenceNumber=15\n\n\tHostName=Default Host\n\tHostVersion=1.0.0.0\n\tHostId=57c40482-fc6a-4dbd-a0db-d68679bd5749\n\tHostApplication=C:\\Users\\Public\\x.exe\n\tEngineVersion="
+  ignore:
+    - EventID: 600
+      Data: "WSMan\nStarted\n\tProviderName=WSMan\n\tNewProviderState=Started\n\n\tSequenceNumber=15\n\n\tHostName=ServerRemoteHost\n\tHostVersion=1.0.0.0\n\tHostId=57c40482-fc6a-4dbd-a0db-d68679bd5749\n\tHostApplication=C:\\Windows\\system32\\wsmprovhost.exe -Embedding\n\tEngineVersion="
+    - EventID: 600
+      Data: "WSMan\nStarted\n\tProviderName=WSMan\n\tNewProviderState=Started\n\n\tSequenceNumber=15\n\n\tHostName=ADMUX\n\tHostVersion=1.0.0.0\n\tHostId=57c40482-fc6a-4dbd-a0db-d68679bd5749\n\tHostApplication=C:\\Windows\\system32\\dsac.exe\n\tEngineVersion="
+    - EventID: 600
+      Data: "WSMan\nStarted\n\tProviderName=WSMan\n\tNewProviderState=Started\n\n\tSequenceNumber=15\n\n\tHostName=Default Host\n\tHostVersion=1.0.0.0\n\tHostId=57c40482-fc6a-4dbd-a0db-d68679bd5749\n\tHostApplication=C:\\Windows\\system32\\ServerManager.exe\n\tEngineVersion="

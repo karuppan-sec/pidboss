@@ -26,10 +26,31 @@ detection:
             - 'Software\Microsoft\Windows\CurrentVersion\Run'
             - '\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
             - '\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run'
-    condition: selection
+    filter_optional_discord:
+        ParentImage|re|i: '^c:\\users\\[^\\]+\\appdata\\local\\discord\\app-[0-9.]+\\discord\.exe$'
+        CommandLine|re|i: ' /v discord /d "(?:\\")?c:\\users\\[^\\]+\\appdata\\local\\discord\\update\.exe(?:\\")? --processstart discord\.exe" /f$'
+    condition: selection and not 1 of filter_optional_*
 falsepositives:
     - Legitimate software automatically (mostly, during installation) sets up autorun keys for legitimate reasons.
     - Legitimate administrator sets up autorun keys for legitimate reasons.
     - Discord
 level: medium
 regression_tests_path: regression_data/rules/windows/process_creation/proc_creation_win_reg_add_run_key/info.yml
+changed:
+  why: 'Discord uses this command to start with Windows.'
+  was: 'b375fe609f80b29f'
+tests:
+  match:
+    - Image: 'C:\Windows\System32\reg.exe'
+      CommandLine: 'reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v x /d C:\Users\Public\x.exe'
+      ParentImage: 'C:\Users\anna\AppData\Local\Discord\app-1.0.9005\Discord.exe'
+    - Image: 'C:\Windows\System32\reg.exe'
+      CommandLine: 'reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Discord /d "C:\Users\anna\AppData\Local\Discord\Update.exe --processStart Discord.exe" /f'
+      ParentImage: 'C:\Windows\System32\cmd.exe'
+  ignore:
+    - Image: 'C:\Windows\System32\reg.exe'
+      CommandLine: 'C:\Windows\System32\reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Discord /d "\"C:\Users\anna\AppData\Local\Discord\Update.exe\" --processStart Discord.exe" /f'
+      ParentImage: 'C:\Users\anna\AppData\Local\Discord\app-1.0.9005\Discord.exe'
+    - Image: 'C:\Windows\SysWOW64\reg.exe'
+      CommandLine: 'reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Discord /d "C:\Users\anna\AppData\Local\Discord\Update.exe --processStart Discord.exe" /f'
+      ParentImage: 'C:\Users\anna\AppData\Local\Discord\app-1.0.9005\Discord.exe'

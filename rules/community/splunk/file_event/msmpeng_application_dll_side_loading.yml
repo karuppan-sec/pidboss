@@ -23,17 +23,29 @@ detection:
       TargetFilename|re|i: '^[a-z]:\\(?:program files(?: \(x86\))?|programdata\\microsoft)\\windows defender\\|\\winsxs\\'
     filter_update:
       Image|re|i: ^[a-z]:\\windows\\(?:softwaredistribution\\download\\install\\[^\\]+|system32\\(?:svchost|mpsigstub|mrt|wuauclt)|winsxs\\.*\\tiworker)\.exe$
+    filter_engine:
+      Image|re|i: '^[a-z]:\\windows\\serviceprofiles\\networkservice\\appdata\\local\\temp\\mpam-[0-9a-f]+\.exe$'
+      TargetFilename|re|i: '^[a-z]:\\windows\\serviceprofiles\\networkservice\\appdata\\local\\temp\\\{?[0-9a-f-]{36}\}?\\mpsvc\.dll$'
     condition: selection and not 1 of filter_*
 level: high
 changed:
-  why: Defender's own updates unpack these files under Temp and into ProgramData.
+  why: "Defender's own updates unpack these files under Temp and into ProgramData. Defender also updates its engine with a file mpam-\u2026.exe that Windows starts from the temporary folder of its services."
   was: '129f093101ea3c01'
 tests:
   match:
-    - Image: C:\Windows\System32\cmd.exe
-      TargetFilename: C:\Windows\mpsvc.dll
+    - Image: 'C:\Windows\System32\cmd.exe'
+      TargetFilename: 'C:\Windows\mpsvc.dll'
+    - Image: 'C:\Users\anna\AppData\Local\Temp\mpam-1a2b3c4d.exe'
+      TargetFilename: 'C:\Users\anna\AppData\Local\Temp\mpsvc.dll'
+    - Image: 'C:\Windows\Temp\mpam-1a2b3c4d.exe'
+      TargetFilename: 'C:\Windows\mpsvc.dll'
+    # Everybody may write here.
+    - Image: 'C:\Windows\Temp\mpam-1a2b3c4d.exe'
+      TargetFilename: 'C:\Windows\Temp\11111111-1111-1111-1111-111111111111\mpsvc.dll'
   ignore:
-    - Image: C:\Windows\SoftwareDistribution\Download\Install\updateplatform.exe
-      TargetFilename: C:\Windows\SystemTemp\{1}\MpSvc.dll
-    - Image: C:\Program Files\Windows Defender\MsMpEng.exe
-      TargetFilename: C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MsMpEng.exe
+    - Image: 'C:\Windows\SoftwareDistribution\Download\Install\updateplatform.exe'
+      TargetFilename: 'C:\Windows\SystemTemp\{1}\MpSvc.dll'
+    - Image: 'C:\Program Files\Windows Defender\MsMpEng.exe'
+      TargetFilename: 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.1-0\MsMpEng.exe'
+    - Image: 'C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Temp\mpam-85b4b3d2.exe'
+      TargetFilename: 'C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Temp\471AE49D-8A70-4E06-A89F-DC3D1924A54D\MpSvc.dll'

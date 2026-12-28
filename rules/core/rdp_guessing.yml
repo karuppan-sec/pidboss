@@ -1,0 +1,22 @@
+id: rdp-guessing
+title: One address keeps connecting to Remote Desktop
+level: medium
+description: >
+  Programs that guess passwords open a new connection for each try. Look for failed
+  sign-ins at the same time, and close Remote Desktop to the internet.
+tags: [attack.credential-access, attack.t1110.001, attack.lateral-movement, attack.t1021.001]
+logsource: {category: network_connection, product: windows}
+detection:
+  incoming:
+    Initiated: 'false'
+    DestinationPort: 3389
+  timeframe: 6m
+  condition: incoming | count() by SourceIp >= 20
+falsepositives:
+  - A gateway, load balancer or monitoring system, for which every connection has the same address
+tests:
+  match:
+    - {Initiated: 'false', DestinationPort: 3389, SourceIp: 203.0.113.9}
+  ignore:
+    - {Initiated: 'true', DestinationPort: 3389, SourceIp: 192.0.2.7}
+    - {Initiated: 'false', DestinationPort: 443, SourceIp: 203.0.113.9}

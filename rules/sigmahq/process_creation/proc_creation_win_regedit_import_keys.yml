@@ -34,8 +34,31 @@ detection:
             - ' -c '
     filter_2:
         CommandLine|re: ':[^ \\]'     # to avoid intersection with ADS rule
-    condition: all of selection_* and not all of filter_*
+    installer:
+        ParentImage:
+            - 'C:\Windows\System32\msiexec.exe'
+            - 'C:\Windows\SysWOW64\msiexec.exe'
+        CommandLine|re|i: '^"?(?:c:\\windows\\(?:syswow64\\)?)?regedit(?:\.exe)?"?\s+/s\s+"c:\\program files(?: \(x86\))?\\(?:[^"\\.][^"\\]*\\)+[^"\\]+\.reg"$'
+    condition: all of selection_* and not all of filter_* and not installer
 falsepositives:
     - Legitimate import of keys
     - Evernote
 level: medium
+changed:
+  why: 'Installed programs bring such files along, and Windows Installer imports them.'
+  was: 'a04892747bc57fc5'
+tests:
+  match:
+    - Image: 'C:\Windows\regedit.exe'
+      CommandLine: 'regedit.exe /s "C:\Program Files\..\Users\Public\x.reg"'
+      ParentImage: 'C:\Windows\System32\msiexec.exe'
+    - Image: 'C:\Windows\regedit.exe'
+      CommandLine: 'regedit.exe "C:\Users\Public\x.reg" /s "C:\Program Files\a\b.reg"'
+      ParentImage: 'C:\Windows\System32\msiexec.exe'
+    - Image: 'C:\Windows\regedit.exe'
+      CommandLine: 'regedit.exe /s C:\Users\Public\x.reg'
+      ParentImage: 'C:\Windows\System32\msiexec.exe'
+  ignore:
+    - Image: 'C:\Windows\regedit.exe'
+      CommandLine: 'regedit.exe /s "C:\Program Files (x86)\Evernote\Evernote\EvernoteOLRD_install.reg"'
+      ParentImage: 'C:\Windows\System32\msiexec.exe'

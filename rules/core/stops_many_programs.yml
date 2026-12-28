@@ -1,0 +1,57 @@
+id: stops-many-programs
+title: Databases, backups or protection are ended, one after another
+level: high
+description: >
+  Ransomware ends databases, mail, backup and protection programs first, so that their files
+  are free to encrypt. Isolate the machine if you do not know what does this.
+tags: [attack.impact, attack.t1489, attack.defense-impairment, attack.t1685]
+logsource: {category: process_creation, product: windows}
+detection:
+  # By name. Developer tools end their own helpers by number all the time.
+  taskkill:
+    Image|endswith: '\taskkill.exe'
+    CommandLine|contains|windash: '/im'
+  net:
+    Image|endswith: '\net.exe'
+    CommandLine|contains: ' stop '
+  sc:
+    Image|endswith: '\sc.exe'
+    CommandLine|re|i: '\s(?:stop|delete)\s|\sconfig\s.*start=\s*disabled'
+  # Without this it would report installers, which stop many services of their own.
+  worth_it:
+    CommandLine|contains:
+      - sql
+      - oracle
+      - postgres
+      - mongodb
+      - firebird
+      - msexchange
+      - outlook
+      - winword
+      - quickbooks
+      - backup
+      - veeam
+      - acronis
+      - arcserve
+      - vss
+      - windefend
+      - mbamservice
+      - raccine
+      - sophos
+      - mcafee
+      - symantec
+      - kaspersky
+  timeframe: 5m
+  condition: (taskkill or net or sc) and worth_it | count(CommandLine) by ProcessTree >= 4
+falsepositives:
+  - Scripts that stop a database and its helpers for maintenance
+tests:
+  match:
+    - {Image: 'C:\Windows\System32\taskkill.exe', CommandLine: taskkill /f /im sqlservr.exe, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\net.exe', CommandLine: net stop "Veeam Backup" /y, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\sc.exe', CommandLine: sc config VSS start= disabled, ProcessTree: 100-1}
+  ignore:
+    - {Image: 'C:\Windows\System32\sc.exe', CommandLine: sc query VSS, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\taskkill.exe', CommandLine: taskkill /pid 14820 /T /F, ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\net.exe', CommandLine: net stop "TeamViewer 15", ProcessTree: 100-1}
+    - {Image: 'C:\Windows\System32\net.exe', CommandLine: net start MSSQLSERVER, ProcessTree: 100-1}

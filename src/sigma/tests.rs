@@ -189,3 +189,82 @@ fn exceptions_silence_only_what_they_describe() {
     };
     assert!(hit("stop backup") && !hit("stop viewer"));
 }
+
+/// A library of which nobody has said yet who signed it.
+fn library(gaps: Gaps, more: &[(&str, &str)]) -> Event {
+    let fields = [("Image", r"C:\Windows\System32\rundll32.exe"), ("ImageLoaded", r"C:\a\x.dll")];
+    let fields = fields.iter().chain(more).map(|(k, v)| (k.to_string(), json!(v))).collect();
+    Event { ts: 0, category: "image_load".into(), gaps, fields }
+}
+
+#[test]
+fn what_nobody_knows_neither_matches_nor_excludes() {
+    let rule = |detection: &str| {
+        let head = "{title: t, id: x, level: high, logsource: {product: windows, category: image_load}, detection: ";
+        let mut rule = Rule::parse(&format!("{head}{detection}}}")).unwrap();
+        rule.id = "x".into();
+        rule
+    };
+    let judge = |detection: &str, event: &Event| {
+        let rules = RuleSet::new(vec![rule(detection)]);
+        let (hits, open) = rules.judge(event);
+        (!hits.is_empty(), open)
+    };
+    let unknown = Gaps::SIGNATURE.with(Gaps::HASHES);
+    let (unsigned, not_signed) =
+        ("{s: {ImageLoaded|endswith: '.dll', Signed: 'false'}, condition: s}",
+         "{s: {ImageLoaded|endswith: '.dll'}, f: {Signed: 'true'}, condition: s and not f}");
+    for detection in [unsigned, not_signed, "{s: {ImageLoaded|endswith: .dll}, f: {Signed: null}, condition: s and not f}"] {
+        assert_eq!(judge(detection, &library(unknown, &[])), (false, true), "{detection}");
+    }
+    // Once it is known, or was never in question, the rule decides as always.
+    for detection in [unsigned, not_signed] {
+        assert_eq!(judge(detection, &library(Gaps::HASHES, &[("Signed", "false")])), (true, false));
+        assert_eq!(judge(detection, &library(unknown, &[("Signed", "true")])), (false, false));
+    }
+    assert_eq!(judge(not_signed, &library(Gaps::NONE, &[])), (true, false));
+    // The same goes for a comparison with a field that nobody knows.
+    let renamed = "{s: {ImageLoaded|endswith: .dll}, f: {Image|endswith|fieldref: OriginalFileName}, condition: s and not f}";
+    assert_eq!(judge(renamed, &library(Gaps::VERSION, &[])), (false, true));
+    assert_eq!(judge(renamed, &library(Gaps::NONE, &[("OriginalFileName", "rundll32.exe")])), (false, false));
+    assert_eq!(judge(renamed, &library(Gaps::NONE, &[("OriginalFileName", "other.exe")])), (true, false));
+
+    // Where the answer cannot change the outcome, nobody needs to look.
+    for (detection, hit) in [
+        ("{s: {ImageLoaded|endswith: '.exe', Signed: 'false'}, condition: s}", false),
+        ("{s: [{Signed: 'false'}, {ImageLoaded|endswith: '.dll'}], condition: s}", true),
+        ("{a: {Signed: 'false'}, b: {Image|endswith: '32.exe'}, condition: 1 of them}", true),
+        ("{a: {Signed: 'false'}, b: {Image|endswith: no}, condition: all of them}", false),
+        ("{a: {Signed: 'false'}, b: {Image|endswith: no}, c: {Image: no}, condition: 2 of them}", false),
+    ] {
+        assert_eq!(judge(detection, &library(unknown, &[])), (hit, false), "{detection}");
+    }
+    let two = "{a: {Signed: 'false'}, b: {Image|endswith: '32.exe'}, c: {Image: no}, condition: 2 of them}";
+    assert_eq!(judge(two, &library(unknown, &[])), (false, true));
+
+    // Nobody needs to look for what will never be known.
+    let hashes = "{s: {Hashes|contains: abc}, condition: s}";
+    assert_eq!(judge(hashes, &library(unknown, &[])), (false, false));
+    assert_eq!(judge("{s: {Hashes: a}, t: {Signed: 'false'}, condition: s or t}", &library(unknown, &[])), (false, true));
+    assert_eq!(judge("{s: {Hashes: a}, t: {Signed: 'false'}, condition: s and t}", &library(unknown, &[])), (false, false));
+
+    // A known harmless match that hinges on it is not ruled out either.
+    let mut rules = [rule("{s: {ImageLoaded|endswith: '.dll'}, condition: s}")];
+    super::apply_exceptions("- {rule: x, reason: r, when: {Signature: Us}}", &mut rules).unwrap();
+    let rules = RuleSet::new(rules.into());
+    assert!(matches!(rules.judge(&library(unknown, &[])), (hits, true) if hits.is_empty()));
+}
+
+#[test]
+fn tells_which_rules_can_never_fire() {
+    let can = |detection: &str| rule(detection).unwrap().can_fire(Gaps::CALL_TRACE);
+    assert!(can("{s: {TargetImage: x}, condition: s}"));
+    assert!(!can("{s: {TargetImage: x, CallTrace|contains: ntdll}, condition: s}"));
+    assert!(!can("{s: {CallTrace|contains: a}, t: {CallTrace|contains: b}, condition: 1 of them}"));
+    assert!(can("{s: {CallTrace|contains: a}, t: {TargetImage: b}, condition: 1 of them}"));
+    assert!(!can("{s: {CallTrace|contains: a}, t: {TargetImage: b}, condition: all of them}"));
+    assert!(can("{s: {TargetImage: x}, f: {CallTrace|contains: a, SourceImage: b}, condition: s and not f}"));
+    assert!(!can("{s: {TargetImage: x}, f: {CallTrace|contains: a}, condition: s and not f}"));
+    assert!(!can("{a: {CallTrace: a}, b: {CallTrace: b}, c: {Image: c}, condition: 2 of them}"));
+    assert!(rule("{s: {CallTrace: a}, condition: s}").unwrap().can_fire(Gaps::NONE));
+}

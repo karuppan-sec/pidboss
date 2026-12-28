@@ -4,7 +4,7 @@
 
 mod xml;
 
-use crate::event::Event;
+use crate::event::{Event, Gaps};
 use anyhow::{Context, Result};
 use evtx::{EvtxParser, ParserSettings};
 use serde_json::{Map, Value};
@@ -204,7 +204,8 @@ fn from_flat(mut record: Map<String, Value>) -> Vec<Event> {
     let mut fields = BTreeMap::new();
     flatten(record, &mut fields);
     let id = fields.get("EventID").and_then(number).unwrap_or(0);
-    classify(ts, id, logged_by, fields)
+    let channel = fields.get("Channel").and_then(Value::as_str).unwrap_or("").to_string();
+    classify(ts, id, &channel, logged_by, fields)
 }
 
 /// `written` is used if the record does not say when the event happened.
@@ -236,6 +237,9 @@ fn convert(written: u64, mut record: Value) -> Vec<Event> {
     let provider = attribute(&system, "Provider", "Name");
     let logged_by = attribute(&system, "Execution", "ProcessID");
     let id = system.get("EventID").and_then(plain).as_ref().and_then(number).unwrap_or(0);
+    // A record about a cleared log has a `Channel` of its own, which names that
+    // log. Rules look at that one, but the record belongs where it was written.
+    let written_to = system.get("Channel").and_then(Value::as_str).unwrap_or("").to_string();
     for name in ["Channel", "Computer", "Level", "Task", "Opcode", "Keywords", "Version"] {
         if let Some(v) = system.remove(name) {
             fields.entry(name.to_string()).or_insert(v);
@@ -246,7 +250,7 @@ fn convert(written: u64, mut record: Value) -> Vec<Event> {
         fields.insert("Provider_Name".into(), p);
     }
 
-    classify(ts, id, logged_by, fields)
+    classify(ts, id, &written_to, logged_by, fields)
 }
 
 /// One log record can feed two kinds of rule: those for its category
@@ -254,10 +258,10 @@ fn convert(written: u64, mut record: Value) -> Vec<Event> {
 fn classify(
     ts: u64,
     id: u64,
+    channel: &str,
     logged_by: Option<Value>,
     fields: BTreeMap<String, Value>,
 ) -> Vec<Event> {
-    let channel = fields.get("Channel").and_then(Value::as_str).unwrap_or("");
     let service = SERVICES.iter().find(|(c, _)| c.eq_ignore_ascii_case(channel)).map(|(_, s)| *s);
     let mut out = Vec::new();
     if let Some(category) = category(service, id, &fields) {
@@ -272,10 +276,10 @@ fn classify(
             }
             _ => {}
         }
-        out.push(Event { ts, category: category.to_string(), fields });
+        out.push(Event { ts, category: category.to_string(), gaps: Gaps::NONE, fields });
     }
     if let Some(service) = service {
-        out.push(Event { ts, category: format!("service:{service}"), fields });
+        out.push(Event { ts, category: format!("service:{service}"), gaps: Gaps::NONE, fields });
     }
     out
 }
@@ -391,6 +395,18 @@ mod tests {
         let cat = |t: &str| convert(1, record(ch, 12, json!({"EventType": t})))[0].category.clone();
         assert_eq!(cat("DeleteValue"), "registry_delete");
         assert_eq!(cat("CreateKey"), "registry_add");
+    }
+
+    #[test]
+    fn a_cleared_log_is_reported_where_it_was_written() {
+        for cleared in ["Application", "Security", "System", "Microsoft-Windows-Sysmon/Operational"] {
+            let mut r = record("System", 104, Value::Null);
+            r["Event"]["UserData"] = json!({"LogFileCleared": {"SubjectUserName": "a", "Channel": cleared}});
+            let events = convert(1, r);
+            assert_eq!(events.len(), 1, "{cleared}");
+            assert_eq!(events[0].category, "service:system", "{cleared}");
+            assert_eq!(events[0].text("Channel").unwrap(), cleared, "rules ask which log it was");
+        }
     }
 
     #[test]

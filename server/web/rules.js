@@ -11,7 +11,10 @@ const MODE_HELP = {
 };
 const FIELDS = { program: "Program", command: "Command line", parent: "Started by", ancestor: "Any program above it", detail: "Reason or log record" };
 const HOWS = { is: "is", starts: "starts with", ends: "ends with", contains: "contains" };
-const TABS = { list: "All rules", matrix: "ATT&CK matrix", suggestions: "Suggestions", exceptions: "Exceptions", dismissed: "Dismissed alerts", history: "History" };
+const TABS = { list: "Rulesets", suggestions: "Suggestions", exceptions: "Exceptions", dismissed: "Dismissed alerts", history: "History" };
+// Ways to look at the same rules, and the page that makes new ones.
+const VIEWS = { list: "List", matrix: "ATT&CK matrix" };
+const SOURCES_SHOWN = { Ours: ["pidboss", "PIDboss"], "Your own": ["own", "Your own"], SigmaHQ: ["sigmahq", "SigmaHQ"], Splunk: ["splunk", "Splunk"], Microsoft: ["microsoft", "Microsoft"] };
 const SHOWN = 150;
 // Longer commands tend to hold parts that differ each time.
 const SAME_COMMAND = 300;
@@ -21,6 +24,8 @@ let ruleSelected = null;
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
+const sourceName = (source) => SOURCES_SHOWN[source]?.[1] ?? source;
+const sourceBadge = (source) => el("span", { class: `source ${SOURCES_SHOWN[source]?.[0] ?? ""}` }, sourceName(source));
 const programName = (path) => (path ? fileName(path) : "a log record");
 
 function openRule(id) {
@@ -222,12 +227,30 @@ function firedText(rule) {
 }
 
 function ruleRow(rule, onclick) {
-  const about = [rule.source, rule.unseen && rule.mode !== "off" ? "no machine records this data" : null, rule.exceptions && plural(rule.exceptions, "exception"), firedText(rule), rule.mode === "off" && rule.why_off];
-  return el("button", { class: "row", "aria-pressed": String(ruleSelected === rule.id), onclick },
+  const about = [rule.unseen && rule.mode !== "off" ? "no machine records this data" : null, rule.exceptions && plural(rule.exceptions, "exception"), firedText(rule), rule.mode === "off" && rule.why_off];
+  return el("button", { class: `row ${rule.mode}`, "aria-pressed": String(ruleSelected === rule.id), onclick },
     levelLabel({ level: levelOf(rule) }),
-    el("span", {}, rule.title),
+    el("span", { class: "name" }, rule.title),
     el("span", { class: `mode ${rule.mode}` }, MODES[rule.mode]),
-    el("span", { class: "sub" }, about.filter(Boolean).join(" · ")));
+    el("span", { class: "sub" }, sourceBadge(rule.source), " ", about.filter(Boolean).join(" · ")));
+}
+
+/// How many rules run, as numbers and as a bar. A click shows only those.
+function shares(rules, chosen, pick) {
+  const n = Object.fromEntries(Object.keys(MODES).map((mode) => [mode, rules.filter((r) => r.mode === mode).length]));
+  const bar = document.createElementNS(SVG, "svg");
+  for (const [name, value] of Object.entries({ class: "share", viewBox: "0 0 1000 6", preserveAspectRatio: "none", "aria-hidden": "true" })) bar.setAttribute(name, value);
+  let x = 0;
+  for (const mode of Object.keys(MODES)) {
+    const width = (1000 * n[mode]) / Math.max(1, rules.length);
+    const part = document.createElementNS(SVG, "rect");
+    for (const [name, value] of Object.entries({ class: mode, x, width, height: 6 })) part.setAttribute(name, value);
+    x += width;
+    bar.append(part);
+  }
+  const button = (mode) => el("button", { class: `ring ${mode}`, title: MODE_HELP[mode], "aria-pressed": String(chosen === mode), onclick: () => pick(chosen === mode ? "" : mode) },
+    el("b", {}, n[mode].toLocaleString()), MODES[mode].toLowerCase());
+  return [el("div", { class: "shares", role: "group", "aria-label": "Show only rules that are" }, Object.keys(MODES).map(button)), bar];
 }
 
 function ruleDetail(rule, days, close, done) {
@@ -246,10 +269,10 @@ function ruleDetail(rule, days, close, done) {
   return el("section", { class: "detail", "aria-label": "Rule details" },
     levelLabel({ level: levelOf(rule) }),
     el("h1", {}, rule.title),
-    el("p", { class: "dim" }, `${rule.source} · looks at ${rule.category.replace("service:", "the log ").replaceAll("_", " ")}`),
+    el("p", { class: "dim" }, sourceBadge(rule.source), ` looks at ${rule.category.replace("service:", "the log ").replaceAll("_", " ")}`),
     el("div", { class: "modes", role: "group", "aria-label": "What the rule does" },
       Object.entries(MODES).map(([mode, text]) =>
-        el("button", { "aria-pressed": String(rule.mode === mode), onclick: () => rule.mode !== mode && decide([rule], mode, done) }, text))),
+        el("button", { class: `ring ${mode}`, "aria-pressed": String(rule.mode === mode), onclick: () => rule.mode !== mode && decide([rule], mode, done) }, text))),
     el("p", { class: "dim" }, MODE_HELP[rule.mode]),
     rule.why_off && el("p", { class: "note" }, `Off as delivered: ${rule.why_off}.`),
     rule.unseen && el("p", { class: "note" }, "None of your machines records what this rule looks at, so it cannot fire. It may need Sysmon or a log that is switched off."),
@@ -274,6 +297,7 @@ function ruleDetail(rule, days, close, done) {
     links.length > 0 && section("Read more", el("ul", {}, links.map((l) => el("li", {}, el("a", { href: l, target: "_blank", rel: "noopener noreferrer" }, l))))),
     section("Source", el("div", { class: "dim" }, [rule.id, rule.author && `by ${rule.author}`, rule.license].filter(Boolean).join(", "))),
     el("div", { class: "actions" },
+      rule.source === OWN && el("button", { onclick: () => { location.hash = `rules/edit/${encodeURIComponent(rule.id)}`; } }, "Change this rule…"),
       rule.source === OWN && el("button", { onclick: () => removeOwnRule(rule, done) }, "Remove this rule…"),
       el("button", { class: "plain", onclick: close }, "Close")));
 }
@@ -310,9 +334,17 @@ function fillSplit(holder, rows, chosen, days, close, done) {
   holder.dataset.rule = chosen?.id ?? "";
 }
 
+/// Above every way to look at the rules: which one, and how to add rules.
+const viewBar = (current, done) => el("div", { class: "bar" },
+  el("nav", { class: "modes", "aria-label": "View" }, Object.entries(VIEWS).map(([name, text]) =>
+    el("a", { href: name === "list" ? "#rules" : `#rules/${name}`, "aria-current": name === current ? "page" : null }, text))),
+  el("div", { class: "grow" }),
+  el("button", { onclick: () => uploadRules(done) }, "Upload rules…"),
+  el("button", { class: "main", onclick: () => { location.hash = "rules/new"; } }, "Make a rule"));
+
 async function ruleList(view) {
   const holder = el("div", { class: "split" });
-  const summary = el("p", { class: "dim" });
+  const summary = el("div");
   const bulk = el("div", { class: "bar" });
   let rules = [];
   let days = 30;
@@ -337,8 +369,7 @@ async function ruleList(view) {
   };
   const draw = () => {
     const all = found();
-    const n = (mode) => rules.filter((r) => r.mode === mode).length;
-    summary.textContent = `${n("on").toLocaleString()} on, ${n("quiet").toLocaleString()} watch only, ${n("off").toLocaleString()} off.`;
+    summary.replaceChildren(...shares(rules, ruleFilter.mode, (mode) => { ruleFilter.mode = mode; sources(); again(); }));
     const rows = all.slice(0, limit).map((r) => ruleRow(r, run(() => pick(r.id))));
     if (all.length > limit) rows.push(el("button", { class: "row", onclick: () => { limit += SHOWN; draw(); } }, el("span"), `Show more of ${all.length.toLocaleString()}`));
     if (!rows.length) rows.push(el("p", { class: "empty" }, "No rules match."));
@@ -367,12 +398,14 @@ async function ruleList(view) {
     pickers.replaceChildren(
       pickFor("Status", "mode", { "": "All", ...MODES, changed: "Changed by you" }),
       pickFor("Level", "level", { "": "Any", ...Object.fromEntries([...LEVELS].reverse().map((l) => [l, capital(l)])) }),
-      pickFor("Source", "source", { "": "All", ...Object.fromEntries(names.map((s) => [s, s])) }),
+      pickFor("Source", "source", { "": "All", ...Object.fromEntries(names.map((s) => [s, sourceName(s)])) }),
       pickFor("Matches", "fired", { "": "Any", yes: "Raised alerts lately", noisy: "Had alerts dismissed", recorded: "Recorded matches", unseen: "No data to look at" }),
       el("label", { class: "grow" }, "Search", search));
   };
   await load();
-  view.append(el("div", { class: "bar" }, el("div", { class: "grow" }, summary), el("button", { class: "main", onclick: () => uploadRules(load) }, "Upload rules…")), pickers, bulk, holder);
+  // As wide as the matrix, so that nothing jumps between the two views.
+  view.classList.add("wide");
+  view.append(viewBar("list", load), summary, pickers, bulk, holder);
   return async () => {};
 }
 
@@ -466,7 +499,9 @@ async function historyList(view, reload) {
 
 async function rulesView(view) {
   const wanted = location.hash.split("/")[1];
-  const tab = Object.hasOwn(TABS, wanted) ? wanted : "list";
+  const draws = { list: ruleList, matrix: matrixView, new: makerView, edit: makerView, suggestions: suggestionList, exceptions: exceptionList, dismissed: dismissedList, history: historyList };
+  const page = Object.hasOwn(draws, wanted) ? wanted : "list";
+  const tab = Object.hasOwn(TABS, page) ? page : "list";
   const pending = await api("/api/suggestions");
   const content = el("div");
   view.replaceChildren(
@@ -474,8 +509,7 @@ async function rulesView(view) {
       el("a", { href: name === "list" ? "#rules" : `#rules/${name}`, "aria-current": name === tab ? "page" : null },
         text, name === "suggestions" && pending.length > 0 && el("b", {}, ` ${pending.length}`)))),
     content);
-  const draw = { list: ruleList, matrix: matrixView, suggestions: suggestionList, exceptions: exceptionList, dismissed: dismissedList, history: historyList }[tab];
-  await draw(content, () => show());
+  await draws[page](content, () => show());
   view.classList.toggle("wide", content.classList.contains("wide"));
   // Nothing here changes by itself in a way worth losing one's place for.
   return async () => {};

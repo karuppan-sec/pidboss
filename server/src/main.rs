@@ -3,9 +3,11 @@
 mod actions;
 mod admin;
 mod attack;
+mod maker;
 mod own;
 mod rules;
 mod store;
+mod trial;
 mod web;
 
 use anyhow::{bail, Context, Result};

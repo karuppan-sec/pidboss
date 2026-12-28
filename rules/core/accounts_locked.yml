@@ -1,0 +1,18 @@
+id: accounts-locked
+title: Many accounts were locked
+level: high
+description: >
+  Many accounts had too many wrong passwords within minutes. Somebody guesses
+  passwords, or wants to keep people out.
+tags: [attack.credential-access, attack.t1110, attack.impact, attack.t1531]
+logsource: {service: security, product: windows}
+detection:
+  locked:
+    EventID: 4740
+  timeframe: 10m
+  condition: locked | count(TargetUserName) >= 5
+tests:
+  match:
+    - {EventID: 4740, TargetUserName: anna}
+  ignore:
+    - {EventID: 4767, TargetUserName: anna}

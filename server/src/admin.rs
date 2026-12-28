@@ -2,7 +2,7 @@
 
 use crate::attack;
 use crate::rules::{describe, suggestions, Change, Known, Setting, WINDOW_MS};
-use crate::store::now;
+use crate::store::{now, Machine};
 use crate::web::{ok, refuse, Answer, App, Shared};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -51,7 +51,14 @@ async fn list(State(app): Shared) -> Answer {
     // A rule whose data no machine records can never fire.
     let machines = app.store.machines()?;
     let blind: Vec<&Vec<Value>> = machines.iter().filter_map(|m| m.status["blind"].as_array()).collect();
-    let unseen = |category: &str| !blind.is_empty() && blind.iter().all(|b| b.iter().any(|c| c == category));
+    let starved = |m: &Machine, id: &str| m.status["starved"].as_array().is_some_and(|s| s.iter().any(|r| r == id));
+    let unseen = |id: &str, category: &str| {
+        !blind.is_empty()
+            && machines.iter().all(|m| {
+                let blind = m.status["blind"].as_array();
+                blind.is_none_or(|b| b.iter().any(|c| c == category)) || starved(m, id)
+            })
+    };
     let catalog = app.catalog();
     let rules: Vec<Value> = catalog
         .rules
@@ -64,7 +71,7 @@ async fn list(State(app): Shared) -> Answer {
             rule["chosen_level"] = json!(set.level);
             rule["counts"] = json!(counts.get(id.as_str()));
             rule["exceptions"] = json!(exceptions.get(id));
-            rule["unseen"] = json!(unseen(&entry.category));
+            rule["unseen"] = json!(unseen(id, &entry.category));
             rule["techniques"] = json!(attack::techniques(id, entry).0);
             rule
         })

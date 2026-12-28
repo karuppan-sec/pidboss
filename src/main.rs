@@ -1,16 +1,18 @@
 use anyhow::{bail, Context, Result};
 use edr::engine::{Alert, Engine, Kind};
 use edr::event::Event;
+use edr::guard;
 use edr::live::{self, selftest, Live, Summary};
 use edr::report::{Membership, Reporter};
 use edr::respond;
-use edr::service::{self, Mode};
+use edr::service::{self, Mode, Part};
 use edr::sigma::{self, Rule, RuleSet};
 use edr::winlog;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -21,8 +23,9 @@ from the portal.
 Usage:
   edr watch [--for <seconds>] [--record <file>] [--offline] [--rules <dir>] [--json]
   edr self-test
+  edr sysmon <file>
   edr enroll <code>
-  edr install [--mode <user | kernel>] [--driver <pidboss.sys>] [--rules <dir>]
+  edr install [--mode <user | kernel>] [--driver <pidboss.sys>] [--rules <dir>] [--no-guard]
   edr mode <user | kernel> [--driver <pidboss.sys>]
   edr uninstall
   edr release
@@ -54,13 +57,28 @@ The first time, it asks how deep PIDboss should sit in Windows:
                Windows' driver signature checks for it.
 mode changes that later. An update keeps it.
 
-uninstall removes the service and ends an isolation. release only ends the
+install also sets up a guard, a second small service, and a check that Windows
+makes every minute. They keep the sensor running, even against someone with
+administrator rights. Before you update, stop or uninstall it, open Machines in
+the portal and choose \"Allow stopping\" for this PC. If the server is gone for
+good, start Windows in safe mode and uninstall there. --no-guard leaves all that
+out, so that anyone with administrator rights can stop the sensor.
+
+uninstall removes the services and ends an isolation. release only ends the
 isolation, for when the server cannot be reached.
+
+sysmon writes settings for Sysmon, Microsoft's own recorder, into a file. With
+Sysmon next to it, PIDboss can say who tried to switch it off, and more rules
+get data. The command also says how to switch Sysmon on; it does not do that.
 
 remote allow lets the portal run any PowerShell command here, with full rights.
 Without it, the portal's commands can only look.
 
 The rules folder defaults to ./rules.";
+
+/// Whether this is the service of a PC with a guard. Then each looks after the
+/// other.
+static GUARDED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> Result<()> {
     let mut chosen_rules: Option<PathBuf> = None;
@@ -71,6 +89,7 @@ fn main() -> Result<()> {
     let mut report: Option<PathBuf> = None;
     let mut mode: Option<String> = None;
     let mut driver: Option<PathBuf> = None;
+    let mut guarded = true;
     let mut words = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -78,6 +97,7 @@ fn main() -> Result<()> {
             "--rules" => chosen_rules = Some(args.next().context("--rules needs a folder")?.into()),
             "--json" => json = true,
             "--offline" => offline = true,
+            "--no-guard" => guarded = false,
             "--report" => report = Some(args.next().context("--report needs a file")?.into()),
             "--mode" => mode = Some(args.next().context("--mode needs user or kernel")?),
             "--driver" => driver = Some(args.next().context("--driver needs a file")?.into()),
@@ -104,21 +124,23 @@ fn main() -> Result<()> {
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["watch" | "self-test"] if service::running() => bail!(
             "the PIDboss service is already watching this PC, and only one can. \
-             To use this command, first run: Stop-Service EdrSensor"
+             To use this command, choose \"Allow stopping\" for this PC in the portal, then run: \
+             Stop-Service EdrGuard, EdrSensor"
         ),
         ["watch"] => watch(&rules_dir, follow, json, limit, record.as_deref(), report.as_deref()),
         ["self-test"] => self_test(),
+        ["sysmon", file] => sysmon(Path::new(file)),
         [selftest::HELPER, _] => selftest::helper(),
         ["replay", source] => replay(source, &rules_dir, follow, json, report.as_deref()),
         ["scan-log", file] => scan_log(Path::new(file), &rules_dir, json),
         ["enroll", code] => enroll(code, report.as_deref()),
-        ["install"] => install(&rules_dir, mode.as_deref(), driver),
+        ["install"] => install(&rules_dir, mode.as_deref(), driver, guarded),
         ["mode", choice] => change_mode(choice, driver),
         ["uninstall"] => {
+            service::uninstall()?;
             // Nobody could end the isolation from the portal any more.
             respond::isolate::release().context("putting this PC back on the network")?;
             respond::remote::allow_run(false)?;
-            service::uninstall()?;
             println!("The service is removed. This PC is no longer watched.");
             Ok(())
         }
@@ -135,8 +157,24 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
-        [service::COMMAND] => {
-            service::run(|rules| watch(rules, true, false, None, None, Some(&Membership::default_path())))
+        [command, ref how @ ..] if command == Part::Sensor.command() => {
+            if how.contains(&service::ALONE) {
+                guard::permit::set(guard::permit::Permit::Always);
+            } else {
+                GUARDED.store(true, Relaxed);
+            }
+            let watch = |rules: &Path| watch(rules, true, false, None, None, Some(&Membership::default_path()));
+            service::run(Part::Sensor, how.contains(&service::BARE), watch)
+        }
+        [command, ref how @ ..] if command == Part::Guard.command() => {
+            let guard = |_: &Path| guard::run(Membership::load(&Membership::default_path())?);
+            service::run(Part::Guard, how.contains(&service::BARE), guard)
+        }
+        [guard::task::COMMAND] => {
+            for tale in guard::check(Membership::load(&Membership::default_path()).ok())? {
+                println!("{}", tale.line());
+            }
+            Ok(())
         }
         ["check-rules"] => {
             let (rules, bad) = load(&rules_dir)?;
@@ -144,6 +182,15 @@ fn main() -> Result<()> {
                 eprintln!("warning: {} has no match and ignore tests", r.id);
             }
             println!("{} rules loaded, {bad} rejected", rules.len());
+            let hungry = |r: &&Rule| {
+                let kinds = r.categories();
+                kinds.iter().all(|kind| live::gaps(kind).is_some_and(|gaps| !r.can_fire(gaps)))
+            };
+            let hungry: Vec<&Rule> = rules.iter().filter(hungry).collect();
+            if !hungry.is_empty() {
+                println!("{} can only match events from Sysmon's log or a file, because Windows does not tell what they ask for:", hungry.len());
+                hungry.iter().for_each(|r| println!("  {}", r.title));
+            }
             if bad > 0 {
                 std::process::exit(1);
             }
@@ -231,7 +278,7 @@ fn tell_mode() {
     );
 }
 
-fn install(rules_dir: &Path, mode: Option<&str>, driver: Option<PathBuf>) -> Result<()> {
+fn install(rules_dir: &Path, mode: Option<&str>, driver: Option<PathBuf>, guarded: bool) -> Result<()> {
     // Better to find out now than from a service that keeps failing.
     let (rules, bad) = load(rules_dir)?;
     if rules.is_empty() || bad > 0 {
@@ -247,8 +294,14 @@ fn install(rules_dir: &Path, mode: Option<&str>, driver: Option<PathBuf>) -> Res
         None if !service::installed() && io::stdin().is_terminal() => ask_mode(&mut io::stdin().lock(), driver)?,
         None => Mode::User,
     };
-    let mode = service::install(rules_dir, &mode)?;
+    let mode = service::install(rules_dir, &mode, guarded)?;
     println!("The service runs from {} and starts with Windows.", service::folder().display());
+    if guarded {
+        println!(
+            "A guard keeps it running. To update, stop or uninstall it later, first choose \"Allow stopping\" for this PC \
+             in the portal, under Machines."
+        );
+    }
     tell_mode();
     mode.context("the sensor runs, but the wanted mode did not work")
 }
@@ -274,6 +327,10 @@ fn watch(
     if let Some(file) = report {
         respond::start(Membership::load(file)?);
     }
+    let guard = match report {
+        Some(file) if GUARDED.load(Relaxed) => Some(guard::begin(Membership::load(file)?)),
+        _ => None,
+    };
     let mut session = Session::start(rules_dir, follow, json, report)?;
     let mut record = match record {
         Some(path) => Some(BufWriter::new(
@@ -283,14 +340,15 @@ fn watch(
     };
     let mut watched = session.wanted();
     let mut live = Live::start(&watched)?;
-    let (all, mut fed) = session.coverage(|category| live.supplies(category));
+    let mut logs = live.log_changes();
+    let (all, mut fed) = session.coverage(|rule| live.feeds(rule));
     eprintln!("Watching this PC with {fed} of {all} rules. Press Ctrl+C to stop.");
     explain_gaps(&session, &live, all - fed);
 
     let start = Instant::now();
     let started = SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as u64);
     // Counted by earlier sessions, if new rules needed another one.
-    let mut before = Summary { seen: 0, lost: 0, unnamed: 0 };
+    let mut before = Summary::default();
     let cpu_before = live::cpu_time();
     let load = |start: Instant| {
         (live::cpu_time() - cpu_before).as_secs_f64() / start.elapsed().as_secs_f64() * 100.0
@@ -298,12 +356,19 @@ fn watch(
     let mut lost = 0;
     let mut checked: Option<Instant> = None;
     while !live.stopping() && limit.is_none_or(|l| start.elapsed() < l) {
+        guard::went_round();
+        for alert in guard.iter().flat_map(|alerts| alerts.try_iter()) {
+            session.pass_on(alert);
+        }
         if let Some(event) = live.wait() {
+            if event.category == "process_creation" {
+                guard::saw_a_start();
+            }
             if let Some(file) = &mut record {
                 serde_json::to_writer(&mut *file, &event)?;
                 file.write_all(b"\n")?;
             }
-            session.handle(event);
+            session.handle_with(event, |event| live.look_closer(event));
         }
         session.tell(SystemTime::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as u64));
         if session.follow() {
@@ -312,16 +377,29 @@ fn watch(
             if live.lacks(&wanted) {
                 let s = live.stop()?;
                 before = before + s;
-                watched.extend(wanted);
+                watched.extend(wanted.iter().cloned());
                 live = Live::start(&watched)?;
             }
+            live.want(&wanted);
+            // Before looking at the rules, so that a change meanwhile counts.
+            logs = live.log_changes();
             let all;
-            (all, fed) = session.coverage(|category| live.supplies(category));
+            (all, fed) = session.coverage(|rule| live.feeds(rule));
             eprintln!("The server changed the rules: now {fed} of {all}.");
             checked = None;
         }
-        if checked.is_none_or(|c| c.elapsed() > Duration::from_secs(30)) {
+        if live.log_changes() != logs {
+            logs = live.log_changes();
+            let all;
+            (all, fed) = session.coverage(|rule| live.feeds(rule));
+            eprintln!("Other event logs than before can be read: now {fed} of {all} rules get data.");
+            checked = None;
+        }
+        if respond::isolate::changed() || checked.is_none_or(|c| c.elapsed() > Duration::from_secs(30)) {
             checked = Some(Instant::now());
+            if let Err(e) = live.insist() {
+                eprintln!("warning: a source of events could not be switched on again: {e}");
+            }
             let summary = before + live.summary();
             let blind: Vec<_> = session.wanted().into_iter().filter(|c| !live.supplies(c)).collect();
             session.status(serde_json::json!({
@@ -331,6 +409,7 @@ fn watch(
                 "policy": session.policy,
                 "rejected": session.rejected,
                 "blind": blind,
+                "starved": session.starved(&live),
                 "excepted": session.engine.excepted,
                 "seen": summary.seen,
                 "missed": summary.lost,
@@ -341,6 +420,7 @@ fn watch(
                 "kernel": respond::kernel::status(),
                 "kernel_trouble": respond::kernel::trouble(),
                 "remote_run": respond::remote::run_allowed(),
+                "guard": guard::status(),
             }));
             let now = summary.lost;
             if now > lost {
@@ -355,6 +435,11 @@ fn watch(
     let (time, cpu) = (start.elapsed().as_secs(), load(start));
     let s = before + live.stop()?;
     session.finish(&format!("{} missed", s.lost));
+    if s.lost > 0 {
+        let [windows, share] = s.dropped;
+        let details = s.lost - windows - share;
+        eprintln!("missed: {windows} dropped by Windows, {share} of programs that did too much, {details} lack a detail");
+    }
     eprintln!(
         "{time} s, {} raw events, {cpu:.1}% of one processor core, {} registry changes without a name",
         s.seen,
@@ -363,9 +448,27 @@ fn watch(
     Ok(())
 }
 
+/// Writes down what Sysmon should record. Switching it on is for the person at
+/// the PC: it adds a driver to Windows and has terms of its own to accept.
+fn sysmon(file: &Path) -> Result<()> {
+    std::fs::write(file, guard::witness::SETTINGS).with_context(|| format!("writing {}", file.display()))?;
+    let path = std::path::absolute(file)?;
+    println!("Settings written to {}.", path.display());
+    if guard::witness::here() {
+        println!("Sysmon runs here already. To have it use them instead of its present settings, as administrator:");
+        println!("  sysmon -c \"{}\"", path.display());
+    } else {
+        println!("Sysmon does not run here. On Windows 11, in a PowerShell window as administrator:");
+        println!("  Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -All");
+        println!("  sysmon -i \"{}\"", path.display());
+        println!("The second command shows Microsoft's terms first. PIDboss notices Sysmon within a minute or two.");
+    }
+    Ok(())
+}
+
 /// Says which rules wait for data this PC does not record, and why.
 fn explain_gaps(session: &Session, live: &Live, idle: usize) {
-    let (_, scripts) = session.coverage(|c| c == "ps_script");
+    let (_, scripts) = session.coverage(|r| r.category == "ps_script");
     if scripts > 0 && !live.logs.all_scripts {
         eprintln!("PowerShell records only scripts it finds suspicious; {scripts} rules see just those.");
     }
@@ -374,7 +477,7 @@ fn explain_gaps(session: &Session, live: &Live, idle: usize) {
     }
     eprintln!("{idle} rules get no data here. Most need Sysmon or a driver.");
     for (channel, service) in &live.logs.switched_off {
-        let (_, n) = session.coverage(|c| c.strip_prefix("service:") == Some(service));
+        let (_, n) = session.coverage(|r| r.category.strip_prefix("service:") == Some(service));
         if n > 0 && !live.supplies(&format!("service:{service}")) {
             eprintln!("  {n} wait for a log that is switched off: {channel}");
         }
@@ -512,26 +615,40 @@ impl Session {
     }
 
     /// How many rules there are, and how many a source can feed.
-    fn coverage(&self, supplies: impl Fn(&str) -> bool) -> (usize, usize) {
+    fn coverage(&self, feeds: impl Fn(&Rule) -> bool) -> (usize, usize) {
         let rules = self.engine.rules();
-        (rules.len(), rules.iter().filter(|r| r.categories().into_iter().any(&supplies)).count())
+        (rules.len(), rules.iter().filter(|r| feeds(r)).count())
+    }
+
+    /// Rules that see the right kind of event, but never what they need of it.
+    fn starved(&self, live: &Live) -> Vec<&str> {
+        let kind = |r: &Rule| r.categories().into_iter().any(|category| live.supplies(category));
+        self.engine.rules().iter().filter(|r| kind(r) && !live.feeds(r)).map(|r| r.id.as_str()).collect()
     }
 
     fn handle(&mut self, event: Event) {
-        for alert in self.engine.process(event) {
-            match alert.kind {
-                _ if alert.quiet => {}
-                Kind::Incident => self.incidents += 1,
-                _ => self.alerts += 1,
-            }
-            if let Some(reporter) = &self.reporter {
-                reporter.alert(&alert);
-            }
-            if self.json {
-                println!("{}", serde_json::to_string(&alert).expect("alerts are plain data"));
-            } else if !alert.quiet {
-                print(&alert);
-            }
+        self.handle_with(event, |_| false);
+    }
+
+    fn handle_with(&mut self, event: Event, look_closer: impl FnMut(&mut Event) -> bool) {
+        for alert in self.engine.process_with(event, look_closer) {
+            self.pass_on(alert);
+        }
+    }
+
+    fn pass_on(&mut self, alert: Alert) {
+        match alert.kind {
+            _ if alert.quiet => {}
+            Kind::Incident => self.incidents += 1,
+            _ => self.alerts += 1,
+        }
+        if let Some(reporter) = &self.reporter {
+            reporter.alert(&alert);
+        }
+        if self.json {
+            println!("{}", serde_json::to_string(&alert).expect("alerts are plain data"));
+        } else if !alert.quiet {
+            print(&alert);
         }
     }
 

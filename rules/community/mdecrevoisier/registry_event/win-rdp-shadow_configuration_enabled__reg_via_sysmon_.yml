@@ -22,8 +22,28 @@ logsource:
   category: registry_event
 detection: # reg add "HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" /v Shadow /t REG_DWORD /d 4
   selection:
-    TargetObject|endswith: '\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
-  condition: selection
+    EventType: SetValue
+    TargetObject|endswith: '\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\Shadow'
+  filter_off:
+    Details: 'DWORD (0x00000000)'
+  condition: selection and not filter_off
 falsepositives:
 - administrator changing RDP configuration
 level: high
+changed:
+  why: 'It reported the creation of the key, which group policy does by itself, and not the setting it is about.'
+  was: '299806752019728c'
+tests:
+  match:
+    - EventType: 'SetValue'
+      TargetObject: 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\Shadow'
+      Details: 'DWORD (0x00000004)'
+  ignore:
+    - EventType: 'DeleteValue'
+      TargetObject: 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\Shadow'
+    - EventType: 'CreateKey'
+      TargetObject: 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+      Details: ''
+    - EventType: 'SetValue'
+      TargetObject: 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\Shadow'
+      Details: 'DWORD (0x00000000)'

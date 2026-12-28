@@ -91,7 +91,31 @@ detection:
         Image|contains|all:
             - '\Temp'
             - '\TeamViewer'
+    filter_optional_onedrive:
+        Image|contains: '\AppData\Local\Microsoft\OneDrive\'
+        Image|endswith:
+            - '\OneDrive.exe'
+            - '\OneDriveSetup.exe'
+        TargetObject|endswith:
+            - '\odopen\shell\open\command'
+            - '\grvopen\shell\open\command'
+            - '\mssharepointclient\shell\open\command'
+            - '\msonedrivesyncserviceclient\shell\open\command'
     condition: selection and not 1 of filter_main_* and not 1 of filter_optional_*
 falsepositives:
     - Legitimate software (un)installations are known to cause false positives. Please add them as a filter when encountered
 level: medium
+changed:
+  why: 'OneDrive removes its own link types whenever it updates itself.'
+  was: 'a1a479e7de39070e'
+tests:
+  match:
+    - Image: 'C:\Users\anna\AppData\Local\Temp\x.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1000_Classes\ms-settings\shell\open\command'
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1000_Classes\ms-settings\shell\open\command'
+  ignore:
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\OneDrive.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1000_Classes\odopen\shell\open\command'
+    - Image: 'C:\Users\anna\AppData\Local\Microsoft\OneDrive\Update\OneDriveSetup.exe'
+      TargetObject: 'HKU\S-1-5-21-1-2-3-1000_Classes\msonedrivesyncserviceclient\shell\open\command'

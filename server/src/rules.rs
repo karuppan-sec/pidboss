@@ -638,16 +638,17 @@ pub fn suggestions(catalog: &Catalog, store: &Store) -> Result<Vec<Value>> {
         }
     }
     let machines = store.machines()?;
-    let sees = |category: &str| {
+    let sees = |id: &str, category: &str| {
         machines.iter().any(|m| {
-            let blind = m.status["blind"].as_array();
-            blind.is_some_and(|b| !b.iter().any(|c| c == category))
+            let lists = |list: &str, name: &str| m.status[list].as_array().map(|l| l.iter().any(|c| c == name));
+            // Older sensors do not say which rules lack a detail.
+            lists("blind", category) == Some(false) && lists("starved", id) != Some(true)
         })
     };
     let ready: Vec<&String> = settings
         .iter()
         .filter(|(s, changed)| s.mode == Some(Mode::Quiet) && *changed < now() - TRIAL_MS)
-        .filter(|(s, _)| catalog.rules.get(&s.rule).is_some_and(|e| sees(&e.category)))
+        .filter(|(s, _)| catalog.rules.get(&s.rule).is_some_and(|e| sees(&s.rule, &e.category)))
         .filter(|(s, _)| count(&s.rule, None, "quiet") == 0)
         .map(|(s, _)| &s.rule)
         .collect();
@@ -851,5 +852,24 @@ pub mod tests {
         store.remove_exception(id, "").unwrap();
         store.report(machine, "b", &mut [], &json!({"rules": 5}), &Tuning::default()).unwrap();
         assert_eq!(kinds(), ["dismissed", "old_sensor"]);
+    }
+
+    #[test]
+    fn a_silent_trial_counts_only_where_the_rule_could_fire() {
+        let (catalog, store) = (small_catalog(), Store::in_memory());
+        let key = store.enroll(&store.new_enrollment().unwrap(), "pc").unwrap().unwrap();
+        let machine = store.machine_by_key(&key).unwrap().unwrap();
+        let category = &catalog.rules["trial"].category;
+        store.change_rules(&[set("trial", Some(Mode::Quiet), None)], "").unwrap();
+        store.db().execute("UPDATE rule_settings SET changed = 0", []).unwrap();
+        let ready = |status: Value| {
+            let status = json!({"rules": 5, "policy": "x", "rejected": 0, "blind": status["blind"], "starved": status["starved"]});
+            store.report(machine, &status.to_string(), &mut [], &status, &Tuning::default()).unwrap();
+            suggestions(&catalog, &store).unwrap().iter().any(|s| s["kind"] == "ready")
+        };
+        assert!(ready(json!({"blind": []})), "an older sensor");
+        assert!(ready(json!({"blind": [], "starved": ["other"]})));
+        assert!(!ready(json!({"blind": [category], "starved": []})), "no such events there");
+        assert!(!ready(json!({"blind": [], "starved": ["trial"]})), "they lack what the rule asks for");
     }
 }

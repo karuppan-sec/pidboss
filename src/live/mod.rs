@@ -8,19 +8,23 @@
 //! never hold up the listeners.
 
 mod complete;
+mod details;
 pub mod etw;
 mod kinds;
 pub mod logs;
 mod reader;
 pub mod selftest;
+mod signature;
 mod windows;
 
 use crate::event::Event;
+use crate::sigma::Rule;
 use anyhow::{Context, Result};
 use complete::Completer;
+use details::Clerk;
 use etw::{Decoder, Session};
 use logs::Logs;
-use reader::{Origin, Reader};
+use reader::{Extras, Origin, Reader};
 use std::collections::{HashSet, VecDeque};
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -29,7 +33,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
-use windows_sys::Win32::System::Diagnostics::Etw::EVENT_TRACE_FLAG_PROCESS;
 
 const SESSION: &str = "EdrLive";
 /// Events waiting for the engine. When full, Windows' own buffers fill up
@@ -95,16 +98,19 @@ impl Losses {
     }
 }
 
-pub use kinds::supplies;
-pub use windows::{cpu_time, restrict_to_administrators};
+pub use kinds::{gaps, supplies};
+pub use windows::{cpu_time, enable_debug_privilege, restrict_to_administrators};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Summary {
     /// Events Windows delivered, before discarding.
     pub seen: u64,
     /// Events that Windows or we dropped, or left incomplete, because we could
     /// not keep up.
     pub lost: u64,
+    /// How many of those are events that Windows dropped, or that we left out
+    /// because one program made too many. The others lack a detail.
+    pub dropped: [u64; 2],
     /// Registry changes whose key could not be named.
     pub unnamed: u64,
 }
@@ -116,6 +122,7 @@ impl std::ops::Add for Summary {
         Summary {
             seen: self.seen + more.seen,
             lost: self.lost + more.lost,
+            dropped: [0, 1].map(|i| self.dropped[i] + more.dropped[i]),
             unnamed: self.unnamed + more.unnamed,
         }
     }
@@ -123,12 +130,16 @@ impl std::ops::Add for Summary {
 
 /// Whether rules for these kinds of events need this log.
 fn from_log(wanted: &HashSet<String>, service: &str) -> bool {
-    wanted.iter().any(|category| !supplies(category) && crate::winlog::feeds(service, category))
+    wanted.iter().any(|category| !kinds::covers(category) && crate::winlog::feeds(service, category))
+}
+
+fn switch_on(session: &Session, extras: Extras) -> io::Result<()> {
+    reader::sources(extras).into_iter().try_for_each(|(provider, keywords, ids)| session.enable(provider, keywords, &ids))
 }
 
 pub struct Live {
     session: Session,
-    file_access: bool,
+    extras: Extras,
     events: Receiver<Event>,
     listener: JoinHandle<io::Result<()>>,
     counters: Arc<Counters>,
@@ -141,7 +152,8 @@ pub struct Live {
 impl Live {
     /// Starts watching for the given kinds of events.
     pub fn start(wanted: &HashSet<String>) -> Result<Live> {
-        let session = Session::start(SESSION, EVENT_TRACE_FLAG_PROCESS).map_err(|e| {
+        let extras = Extras::of(wanted);
+        let session = Session::start(SESSION, reader::classic(extras)).map_err(|e| {
             // ERROR_ACCESS_DENIED
             let denied = e.raw_os_error() == Some(5);
             let e = anyhow::Error::from(e);
@@ -155,19 +167,16 @@ impl Live {
         if let Err(e) = windows::enable_debug_privilege() {
             eprintln!("warning: cannot inspect other accounts' processes: {e}");
         }
-        for (provider, keywords, ids) in reader::SOURCES {
-            session.enable(provider, keywords, ids).context("switching a provider on")?;
-        }
+        switch_on(&session, extras).context("switching a provider on")?;
         // SAFETY: the handler only sets a flag.
         unsafe { SetConsoleCtrlHandler(Some(on_ctrl_c), 1) };
 
         let (sender, events) = sync_channel(QUEUE);
         let counters = Arc::new(Counters::default());
         let shared = Arc::clone(&counters);
-        let file_access = wanted.contains("file_access");
         let listener = std::thread::spawn(move || {
             let mut decoder = Decoder::default();
-            let mut reader = Reader::new(std::process::id(), file_access, windows::open_keys);
+            let mut reader = Reader::new(std::process::id(), extras, windows::open_keys);
             Session::listen(SESSION, |record| {
                 shared.seen.fetch_add(1, Relaxed);
                 let from = Origin {
@@ -190,15 +199,15 @@ impl Live {
                 shared.skipped.store(reader.skipped, Relaxed);
             })
         });
-        let logs = Logs::start(|service| from_log(wanted, service), supplies)?;
+        let logs = Logs::start(|service| from_log(wanted, service), kinds::covers)?;
         Ok(Live {
             session,
-            file_access,
+            extras,
             events,
             listener,
             counters,
             losses: Losses::default(),
-            completer: Completer::default(),
+            completer: Completer::new(extras.image_load.then(Clerk::start)),
             logs,
             held: VecDeque::new(),
         })
@@ -211,6 +220,10 @@ impl Live {
             let full = self.counters.full.swap(false, Relaxed);
             self.counters.dropping.store(full && more, Relaxed);
             self.completer.hurry = full;
+        }
+        // Complete already, and judged once. Only some rule needed more.
+        if let Some(event) = self.completer.answered() {
+            return Some(event);
         }
         self.held.extend(self.logs.records.try_iter());
         if self.held.front().is_some_and(|(arrived, _)| arrived.elapsed() > LOG_DELAY) {
@@ -238,10 +251,39 @@ impl Live {
         supplies(category) || self.logs.supplies(category)
     }
 
+    /// Whether that data is enough for the rule to fire.
+    pub fn feeds(&self, rule: &Rule) -> bool {
+        rule.categories().into_iter().any(|category| {
+            gaps(category).is_some_and(|gaps| rule.can_fire(gaps)) || self.logs.supplies(category)
+        })
+    }
+
+    /// Looks up details of an event that a rule asks for. Tells whether there
+    /// is more to judge by than before.
+    pub fn look_closer(&mut self, event: &mut Event) -> bool {
+        self.completer.look_closer(event)
+    }
+
+    /// Switches on again what may have been switched off from outside. Anyone
+    /// with administrator rights can do that to a running session, and it stays
+    /// silent then, without an end that we would notice.
+    pub fn insist(&self) -> io::Result<()> {
+        switch_on(&self.session, self.extras)
+    }
+
+    /// Changes whenever other event logs than before can be read.
+    pub fn log_changes(&self) -> usize {
+        self.logs.changes()
+    }
+
+    /// Follows the event logs that these kinds of events come from as well.
+    pub fn want(&self, wanted: &HashSet<String>) {
+        self.logs.want(|service| from_log(wanted, service));
+    }
+
     /// Whether starting anew would deliver more of these kinds of events.
     pub fn lacks(&self, wanted: &HashSet<String>) -> bool {
-        (wanted.contains("file_access") && !self.file_access)
-            || self.logs.lacks(|service| from_log(wanted, service))
+        !self.extras.cover(Extras::of(wanted))
     }
 
     /// Whether Ctrl+C was pressed or the session was ended from outside.
@@ -250,9 +292,11 @@ impl Live {
     }
 
     pub fn summary(&self) -> Summary {
+        let dropped = [self.session.lost(), self.counters.skipped.load(Relaxed)];
         Summary {
             seen: self.counters.seen.load(Relaxed),
-            lost: self.session.lost() + self.counters.skipped.load(Relaxed) + self.completer.skipped(),
+            lost: dropped.iter().sum::<u64>() + self.completer.skipped(),
+            dropped,
             unnamed: self.counters.unnamed.load(Relaxed),
         }
     }

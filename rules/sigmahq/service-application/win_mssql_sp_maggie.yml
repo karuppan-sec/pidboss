@@ -18,8 +18,20 @@ detection:
     selection:
         Provider_Name: 'MSSQLSERVER'
         EventID: 8128
-        Message|contains: 'maggie'
+        Data|contains: 'maggie'
     condition: selection
 falsepositives:
     - Legitimate extended stored procedures named maggie
 level: high
+changed:
+  why: 'The records of SQL Server carry their texts without names. The field Message exists only in what other tools make of them, so the rule could never fire here.'
+  was: 'dd6bfc6d74d11c9a'
+tests:
+  match:
+    - EventID: 8128
+      Provider_Name: 'MSSQLSERVER'
+      Data: 'Using ''maggie.dll'' version ''2009.0.0'' to execute extended stored procedure ''maggie''.'
+  ignore:
+    - EventID: 8128
+      Provider_Name: 'MSSQLSERVER'
+      Data: 'Using ''xpstar.dll'' version ''2019.150.2000'' to execute extended stored procedure ''xp_instance_regread''.'

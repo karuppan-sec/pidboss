@@ -8,12 +8,14 @@ pub mod behavior;
 pub mod engine;
 pub mod event;
 #[cfg(windows)]
+pub mod guard;
+#[cfg(windows)]
 pub mod live;
 /// Live monitoring needs Windows. Elsewhere, only testing rules works.
 #[cfg(not(windows))]
 pub mod live {
     mod kinds;
-    pub use kinds::supplies;
+    pub use kinds::{gaps, supplies};
 }
 pub mod orders;
 pub mod policy;

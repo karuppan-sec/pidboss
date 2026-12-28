@@ -25,8 +25,17 @@ detection:
             - 'Microsoft.PowerShell.Core\Export-ModuleMember'
             - 'ROOT/Microsoft/Windows/Storage/MSFT_FileShare'
             - 'ObjectModelWrapper'
-            - 'Cmdletization.MethodParameter'
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - Administrators or Power users may remove their shares via cmd line
 level: medium
+changed:
+  why: 'Any command about disks makes Windows load a long script of its own that defines Remove-FileShare. PowerShell records it in pieces, and the exception asked for words from two of them.'
+  was: '5e7ba3e79fb126c5'
+tests:
+  match:
+    - ScriptBlockText: 'Remove-SmbShare -Name backup$ -Force'
+    - ScriptBlockText: 'Remove-FileShare -Name x # FileShare.cdxml'
+  ignore:
+    - ScriptBlockText: '$script:MyModule = $MyInvocation.MyCommand.ScriptBlock.Module $script:ClassName = ''ROOT/Microsoft/Windows/Storage/MSFT_FileShare'' $script:ObjectModelWrapper = [Microsoft.PowerShell.Cmdletization.Cim.CimCmdletAdapter] # .EXTERNALHELP FileShare.cdxml-Help.xml Microsoft.PowerShell.Core\Export-ModuleMember -Function ''Get-FileShare'' -Alias ''*'' function Remove-FileShare {'
+    - ScriptBlockText: 'Get-SmbShare'

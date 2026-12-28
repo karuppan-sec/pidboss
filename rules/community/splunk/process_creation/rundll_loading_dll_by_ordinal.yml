@@ -28,22 +28,28 @@ detection:
     - \Tracker.exe
     - \MSBuild.exe
     CommandLine|re|i: \\FileTracker(?:32|64|A4)?\.dll["']?,#1\s*$
-  condition: selection and selection_2 and not filter
+  filter_store:
+    CommandLine|re|i: ^"?(?:c:\\windows\\(?:system32|syswow64)\\)?rundll32(?:\.exe)?"?\s+"?c:\\windows\\(?:system32|syswow64)\\edgehtml\.dll"?,#141(?:\s|$)
+  condition: selection and selection_2 and not filter and not filter_store
 level: high
 changed:
-  why: '''rundll32.+#\d+'' finds #3 anywhere later, e.g. in a photo name opened with Windows Photo Viewer, or a C#7 folder. MSBuild''s Tracker.exe also loads FileTracker32/64.dll,#1 by design.'
-  was: 335f89bdf1daa4be
+  why: '''rundll32.+#\d+'' finds #3 anywhere later, e.g. in a photo name opened with Windows Photo Viewer, or a C#7 folder. MSBuild''s Tracker.exe also loads FileTracker32/64.dll,#1 by design. Store apps clear the traces of their built-in browser with EDGEHTML.dll,#141.'
+  was: '335f89bdf1daa4be'
 tests:
   match:
-  - Image: C:\Windows\System32\rundll32.exe
-    CommandLine: rundll32.exe C:\Users\Public\a.dll,#1
-    ParentImage: C:\Windows\System32\cmd.exe
-  - Image: C:\Windows\System32\rundll32.exe
-    CommandLine: '"C:\Windows\System32\rundll32.exe" "C:\Users\my user\a.dat", #12'
-    ParentImage: C:\Windows\System32\cmd.exe
-  - Image: C:\Windows\System32\rundll32.exe
-    CommandLine: 'rundll32 C:\Users\my user\a.dll #1'
-    ParentImage: C:\Windows\System32\cmd.exe
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: 'rundll32.exe C:\Users\Public\a.dll,#1'
+      ParentImage: 'C:\Windows\System32\cmd.exe'
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: '"C:\Windows\System32\rundll32.exe" "C:\Users\my user\a.dat", #12'
+      ParentImage: 'C:\Windows\System32\cmd.exe'
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: 'rundll32 C:\Users\my user\a.dll #1'
+      ParentImage: 'C:\Windows\System32\cmd.exe'
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: 'rundll32.exe C:\Users\Public\edgehtml.dll,#141'
   ignore:
-  - Image: C:\Windows\System32\rundll32.exe
-    CommandLine: 'C:\Windows\System32\rundll32.exe "C:\Program Files\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen D:\Photos\Birthday #3.jpg'
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: 'C:\Windows\System32\rundll32.exe "C:\Program Files\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen D:\Photos\Birthday #3.jpg'
+    - Image: 'C:\Windows\System32\rundll32.exe'
+      CommandLine: '"C:\Windows\system32\rundll32.exe" "C:\Windows\SYSTEM32\EDGEHTML.dll",#141 Microsoft.Services.Store.Engagement_8wekyb3d8bbwe'

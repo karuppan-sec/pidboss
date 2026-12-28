@@ -15,7 +15,23 @@ logsource:
 detection:
     selection:
         TargetFilename|fieldref: Image
-    condition: selection
+    filter_main_package_cache:
+        Image|re|i: '^c:\\programdata\\package cache\\\{[0-9a-f-]{36}\}\\[^\\]+\.exe$'
+    filter_main_office_update:
+        Image|re|i: '^c:\\program files\\common files\\microsoft shared\\clicktorun\\updates\\[0-9.]+\\officeclicktorun\.exe$'
+    condition: selection and not 1 of filter_main_*
 falsepositives:
     - Some false positives are to be expected from uninstallers.
 level: medium
+changed:
+  why: 'A widespread kind of setup program keeps a copy of itself in a protected folder and removes it in the end. So does the updater of Office.'
+  was: 'afe95d2f82e98778'
+tests:
+  match:
+    - Image: 'C:\Users\Public\x.exe'
+      TargetFilename: 'C:\Users\Public\x.exe'
+    - Image: 'C:\ProgramData\x.exe'
+      TargetFilename: 'C:\ProgramData\x.exe'
+  ignore:
+    - Image: 'C:\ProgramData\Package Cache\{d7448cef-bc09-4692-98f6-3bfdb43e7773}\setup.exe'
+      TargetFilename: 'C:\ProgramData\Package Cache\{d7448cef-bc09-4692-98f6-3bfdb43e7773}\setup.exe'

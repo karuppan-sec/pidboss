@@ -21,7 +21,7 @@ detection:
             - 3002 # Real-Time Protection feature has encountered an error and failed
             - 3007 # Real-time Protection feature has restarted
     filter_optional_network_inspection:
-        Feature_Name: '%%886' # Network Inspection System
+        FeatureName: '%%886' # Network Inspection System
         Reason:
             - '%%892' # The system is missing updates that are required for running Network Inspection System.  Install the required updates and restart the device.
             - '%%858' # Antimalware security intelligence has stopped functioning for an unknown reason. In some instances, restarting the service may resolve the problem.
@@ -29,3 +29,18 @@ detection:
 falsepositives:
     - Some crashes can occur sometimes and the event doesn't provide enough information to tune out these cases. Manual exception is required
 level: medium
+changed:
+  why: 'The field is written without a gap here, as in all other rules about Defender. The harmless case was never recognised.'
+  was: 'a80758aa4d4dfa83'
+tests:
+  match:
+    - EventID: 3002
+      FeatureName: '%%834'
+      Reason: '%%892'
+    - EventID: 3007
+      FeatureName: '%%886'
+      Reason: '%%840'
+  ignore:
+    - EventID: 3002
+      FeatureName: '%%886'
+      Reason: '%%892'

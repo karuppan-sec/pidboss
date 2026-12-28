@@ -37,6 +37,11 @@ fn current(tag: &str) -> Option<&'static str> {
     known(id).or_else(moved).or_else(|| known(id.split_once('.')?.0))
 }
 
+/// The techniques that a rule's own tags name.
+pub fn named(tags: &[String]) -> Vec<String> {
+    tags.iter().filter_map(|tag| current(tag)).map(String::from).collect()
+}
+
 /// What a rule looks for, and whether that is our reading of it.
 pub fn techniques(id: &str, rule: &Entry) -> (Vec<&'static str>, bool) {
     let mut found: Vec<_> = rule.tags.iter().filter_map(|tag| current(tag)).collect();

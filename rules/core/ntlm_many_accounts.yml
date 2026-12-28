@@ -1,0 +1,27 @@
+id: ntlm-many-accounts
+title: One computer tried many accounts over NTLM
+level: medium
+description: >
+  A domain controller sees many user names from the same computer. Tools that guess
+  passwords often use NTLM, and their computer names look made up. The record does not say
+  whether the password was right.
+tags: [attack.credential-access, attack.t1110.003]
+logsource: {service: ntlm, product: windows}
+detection:
+  asked:
+    EventID: 8004
+  # Many programs do not name their computer.
+  filter_unnamed:
+    WorkstationName: 'NULL'
+  filter_computers:
+    UserName|endswith: '$'
+  timeframe: 10m
+  condition: asked and not 1 of filter_* | count(UserName) by WorkstationName >= 10
+falsepositives:
+  - A server where many people work at the same time
+tests:
+  match:
+    - {EventID: 8004, UserName: anna, WorkstationName: WIN-N9RJEHRSK8P}
+  ignore:
+    - {EventID: 8004, UserName: anna, WorkstationName: 'NULL'}
+    - {EventID: 8004, UserName: 'PC-7$', WorkstationName: PC-7}

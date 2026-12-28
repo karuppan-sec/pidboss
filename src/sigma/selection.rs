@@ -1,6 +1,6 @@
 //! Selections: which fields must hold which values.
 
-use crate::event::{value_text, Event};
+use crate::event::{value_text, Event, Gaps};
 use anyhow::{bail, ensure, Context, Result};
 use memchr::memmem::Finder;
 use regex::Regex;
@@ -34,6 +34,11 @@ impl<'a> View<'a> {
         &self.event.category
     }
 
+    /// Whether nobody can say what this field holds.
+    pub(super) fn hidden(&self, field: &str) -> bool {
+        self.event.gaps.hide(field) && !self.fields.iter().any(|(name, ..)| *name == field)
+    }
+
     fn get(&self, field: &str) -> Option<Text<'_>> {
         let i = self.fields.binary_search_by_key(&field, |(name, ..)| name).ok()?;
         let (_, value, lower) = &self.fields[i];
@@ -41,6 +46,27 @@ impl<'a> View<'a> {
         let lower = lower.get_or_init(|| raw.to_lowercase());
         Some(Text { raw, lower })
     }
+}
+
+/// The outcome of a test. `None`: the event's source could not tell.
+pub type Verdict = Option<bool>;
+
+/// True if all are, false as soon as one is.
+pub fn all(verdicts: impl Iterator<Item = Verdict>) -> Verdict {
+    let mut out = Some(true);
+    for v in verdicts {
+        match v {
+            Some(false) => return Some(false),
+            None => out = None,
+            Some(true) => {}
+        }
+    }
+    out
+}
+
+/// True as soon as one is.
+pub fn any(verdicts: impl Iterator<Item = Verdict>) -> Verdict {
+    all(verdicts.map(|v| v.map(|v| !v))).map(|v| !v)
 }
 
 #[derive(Debug)]
@@ -74,21 +100,74 @@ impl Selection {
         }
     }
 
-    pub fn eval(&self, view: &View) -> bool {
+    pub fn eval(&self, view: &View) -> Verdict {
         match self {
-            Selection::All(fields) => fields.iter().all(|f| f.eval(view)),
-            Selection::Any(items) => items.iter().any(|s| s.eval(view)),
+            Selection::All(fields) => all(fields.iter().map(|f| f.eval(view))),
+            Selection::Any(items) => any(items.iter().map(|s| s.eval(view))),
+        }
+    }
+
+    /// What can come out for events with these gaps.
+    pub fn outcomes(&self, gaps: Gaps) -> Outcomes {
+        match self {
+            Selection::All(fields) => Outcomes::all(fields.iter().map(|f| match &f.field {
+                Some(name) if gaps.hide(name) => Outcomes::UNKNOWN,
+                Some(_) if f.matchers.iter().all(|m| matches!(m, Matcher::Field(_, other) if gaps.hide(other))) => {
+                    Outcomes::UNKNOWN
+                }
+                _ => Outcomes::KNOWN,
+            })),
+            Selection::Any(items) => Outcomes::any(items.iter().map(|s| s.outcomes(gaps))),
         }
     }
 
     /// Lists the field values behind a match.
     pub fn explain(&self, view: &View, out: &mut Vec<String>) {
-        if !self.eval(view) {
+        if self.eval(view) != Some(true) {
             return;
         }
         match self {
             Selection::All(fields) => fields.iter().for_each(|f| f.explain(view, out)),
             Selection::Any(items) => items.iter().for_each(|s| s.explain(view, out)),
+        }
+    }
+}
+
+/// Every way a test can come out, for telling whether a rule can fire at all.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Outcomes {
+    pub yes: bool,
+    pub no: bool,
+    pub unknown: bool,
+}
+
+impl Outcomes {
+    const YES: Outcomes = Outcomes { yes: true, no: false, unknown: false };
+    const KNOWN: Outcomes = Outcomes { yes: true, no: true, unknown: false };
+    const UNKNOWN: Outcomes = Outcomes { yes: false, no: false, unknown: true };
+
+    pub fn not(self) -> Outcomes {
+        Outcomes { yes: self.no, no: self.yes, unknown: self.unknown }
+    }
+
+    pub fn all(items: impl Iterator<Item = Outcomes>) -> Outcomes {
+        items.fold(Outcomes::YES, |a, b| Outcomes {
+            yes: a.yes && b.yes,
+            no: a.no || b.no,
+            unknown: (a.unknown && (b.yes || b.unknown)) || (a.yes && b.unknown),
+        })
+    }
+
+    pub fn any(items: impl Iterator<Item = Outcomes>) -> Outcomes {
+        Outcomes::all(items.map(Outcomes::not)).not()
+    }
+
+    /// At least `n` of them.
+    pub fn at_least(n: usize, items: &[Outcomes]) -> Outcomes {
+        match n {
+            1 => Outcomes::any(items.iter().copied()),
+            n if n == items.len() => Outcomes::all(items.iter().copied()),
+            n => Outcomes { yes: items.iter().filter(|o| o.yes).count() >= n, no: true, unknown: true },
         }
     }
 }
@@ -225,7 +304,35 @@ impl FieldMatch {
         Ok(FieldMatch { field, require_all, matchers })
     }
 
-    fn eval(&self, view: &View) -> bool {
+    fn eval(&self, view: &View) -> Verdict {
+        if self.field.as_ref().is_some_and(|f| view.hidden(f)) {
+            return None;
+        }
+        if self.field.as_ref().is_some_and(|f| view.event.is_cut(f)) {
+            return self.holds_with_any_end(view);
+        }
+        let holds = self.holds(view);
+        // A comparison with a field that the source cannot tell stays open,
+        // unless another value of the list already fits. A search in all fields
+        // cannot find what the server does not keep.
+        let open = match &self.field {
+            Some(_) => self.matchers.iter().any(|m| matches!(m, Matcher::Field(_, other) if view.hidden(other))),
+            None => view.event.gaps.has(Gaps::UNKEPT),
+        };
+        if open && !(holds && !self.require_all) {
+            return None;
+        }
+        Some(holds)
+    }
+
+    /// The same for a text whose end is missing: only what is certain counts.
+    fn holds_with_any_end(&self, view: &View) -> Verdict {
+        let text = self.field.as_ref().and_then(|f| view.get(f))?;
+        let tests = self.matchers.iter().map(|m| m.test_beginning(&text));
+        if self.require_all { all(tests) } else { any(tests) }
+    }
+
+    fn holds(&self, view: &View) -> bool {
         let test = |m: &Matcher| match &self.field {
             Some(f) => m.test(view.get(f).as_ref(), view),
             None => view.fields.iter().any(|(f, ..)| m.test(view.get(f).as_ref(), view)),
@@ -240,6 +347,7 @@ impl FieldMatch {
     fn explain(&self, view: &View, out: &mut Vec<String>) {
         let mut add = |name: &str| {
             let value = view.event.text(name).unwrap_or("(missing)".into());
+            let value = if value.is_empty() { "(empty)".into() } else { value };
             let line = format!("{name} = {value}");
             if !out.contains(&line) {
                 out.push(line);
@@ -282,6 +390,29 @@ impl Matcher {
             (Matcher::Cidr(net, bits), Some(t)) => {
                 t.raw.trim().parse().is_ok_and(|ip: IpAddr| in_cidr(ip, *net, *bits))
             }
+        }
+    }
+}
+
+impl Matcher {
+    /// What a test says about a text of which only the beginning is known.
+    fn test_beginning(&self, text: &Text) -> Verdict {
+        let known = |anchor: Anchor, text: &str, needle: &Finder| {
+            let (text, wanted) = (text.as_bytes(), needle.needle());
+            match anchor {
+                Anchor::Contains => needle.find(text).map(|_| true),
+                Anchor::Start if text.starts_with(wanted) => Some(true),
+                Anchor::Start | Anchor::Exact if !wanted.starts_with(text) => Some(false),
+                _ => None,
+            }
+        };
+        match self {
+            Matcher::Null => Some(false),
+            Matcher::Exists(want) => Some(*want),
+            Matcher::Literal(anchor, needle) => known(*anchor, text.lower, needle),
+            Matcher::CasedLiteral(anchor, needle) => known(*anchor, &text.raw, needle),
+            Matcher::AnyOf(items) => any(items.iter().map(|m| m.test_beginning(text))),
+            Matcher::Regex(_) | Matcher::Field(..) | Matcher::Compare(..) | Matcher::Cidr(..) => None,
         }
     }
 }

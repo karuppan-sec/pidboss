@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS own_rules (
 
 pub const SOURCE: &str = "Your own";
 const MAX_UPLOAD: usize = 4 * 1024 * 1024;
-const MAX_TEXT: usize = 64 * 1024;
+pub const MAX_TEXT: usize = 64 * 1024;
 const MAX_AT_ONCE: usize = 500;
 const MAX_KEPT: usize = 2_000;
 
@@ -131,20 +131,21 @@ struct Upload {
 
 /// One rule of an upload, and what there is to say about it.
 #[derive(Debug, Serialize)]
-struct Finding {
+pub struct Finding {
     file: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    rule: Option<String>,
+    pub rule: Option<String>,
     title: String,
     level: Option<Level>,
     category: String,
     /// Takes the place of an uploaded rule with the same id.
-    replaces: bool,
+    pub replaces: bool,
     /// Why it cannot be used.
-    problem: Option<String>,
-    hints: Vec<String>,
+    pub problem: Option<String>,
+    pub hints: Vec<String>,
+    /// With the id it was given, if it had none.
     #[serde(skip)]
-    text: String,
+    pub text: String,
 }
 
 /// One file may hold several rules, with lines of three dashes in between.
@@ -172,7 +173,7 @@ fn with_id(text: String) -> Result<String> {
     Ok(format!("id: own-{id}\n{text}"))
 }
 
-fn read(catalog: &Catalog, text: String, file: &str) -> Finding {
+pub fn read(catalog: &Catalog, text: String, file: &str) -> Finding {
     let mut f = Finding {
         file: file.into(), rule: None, title: String::new(), level: None, category: String::new(), replaces: false,
         problem: None, hints: Vec::new(), text: String::new(),
@@ -200,6 +201,11 @@ fn read(catalog: &Catalog, text: String, file: &str) -> Finding {
         }
         if !catalog.rules.values().any(|e| e.category == rule.category) {
             f.hints.push(format!("No other rule looks at \"{}\". If that is a typing mistake, it never fires.", rule.category));
+        }
+        // Without this field in an event, the rule would never count it.
+        let known = |field: &str| catalog.rules.values().any(|e| e.category == rule.category && e.text.contains(field));
+        for field in rule.counted().filter(|field| !known(field)) {
+            f.hints.push(format!("No other rule of this kind looks at \"{field}\". If that is a typing mistake, the rule never counts anything."));
         }
         Ok(())
     })();

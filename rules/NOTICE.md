@@ -16,8 +16,8 @@ that:
   in the `author` field, and any future console or export must keep it.
 
 `rules/exceptions.yml` and `rules/demoted.txt` hold this project's own tuning,
-kept apart from the public rules. On 2026-12-26 we also corrected 64 rules in
-`rules/sigmahq` that matched ordinary work. Each of these says under `changed` what we
+kept apart from the public rules. On 2026-12-26 and 27 we also corrected 92 rules in
+`rules/sigmahq` that matched ordinary work or asked for a field that does not exist. Each of these says under `changed` what we
 changed and why. All others are unmodified.
 
 24 rules in `rules/core` follow the idea of a public rule or query that did not fit as it
@@ -59,8 +59,8 @@ object to, without letting it touch them:
 
 The folders `tsale` and `joesecurity` are under the GPL-3.0, not this project's Apache
 License. Each holds the license text. Their rules are copies that `rulelab adopt` changed
-on 2026-12-25 as described above. On 2026-12-26 we also corrected two rules in
-`joesecurity`, and five in `mdecrevoisier` and one in `hayabusa`, which say so under `changed`. Passing them on, changed or not, means keeping their
+on 2026-12-25 as described above. On 2026-12-26 and 27 we also corrected two rules in
+`joesecurity`, and seven in `mdecrevoisier` and one in `hayabusa`, which say so under `changed`. Passing them on, changed or not, means keeping their
 authors, that text and the GPL-3.0. They are separate files that the program only reads,
 so they can be left out without changing it.
 
